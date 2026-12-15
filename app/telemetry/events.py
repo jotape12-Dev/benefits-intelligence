@@ -1,0 +1,25 @@
+import json
+import logging
+from time import monotonic_ns
+from uuid import UUID
+
+from app.domain.models import Outcome
+
+
+def record(request_id: UUID, started_ns: int, result: Outcome | int, reads: int = 0) -> None:
+    if not isinstance(request_id, UUID) or type(reads) is not int or not 0 <= reads <= 3:
+        raise ValueError("Metadados inválidos")
+    if isinstance(result, Outcome):
+        label = result.value
+    elif type(result) is int and result in {401, 403, 404, 422, 429, 503}:
+        label = str(result)
+    else:
+        raise ValueError("Resultado inválido")
+    event = {
+        "requestId": str(request_id),
+        "durationMs": (monotonic_ns() - started_ns) // 1_000_000,
+        "mode": "RULES",
+        "result": label,
+        "javaReads": reads,
+    }
+    logging.getLogger("app.telemetry").info("%s", json.dumps(event))
