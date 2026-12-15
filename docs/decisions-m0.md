@@ -36,3 +36,6 @@ Medição real no dev mostrou Fidelidade 6/14 idêntica em A/B/C porque rules.py
 (c) Transições de estado definidas no README: aprovadas sob revisão da Mira.
 (d) `/v1/merchants/nearby` exige JWT do colaborador validado no Java: aprovado.
 (e) Arquivo de alertas como base de estado/versão: aprovado; o exemplo do contrato NÃO vale para o aceite — a demo do M6 usa a saída do detector e os relatos da Vitral.
+
+## D13 (CTO, 15/12/2026) — detector do M5
+Manter a REGRA como detector principal; mediana/MAD roda apenas em sombra (comparação, sem gerar alerta operacional). Parecer da Mira (docs/review-wire.md): orçamento top-10/dia não saturou, cobertura (2/4) e tempo até detecção empatam, e a queda de falsos (3→1 no teste) ocorre em ruído estacionário do mesmo simulador, sem prova sob mudança de regime. Alternativa: adotar MAD. Custo: possivelmente mais falsos alertas que o MAD teria evitado. Reavaliar com incidentes e ruído de outra origem.

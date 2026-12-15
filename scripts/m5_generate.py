@@ -17,7 +17,7 @@ import json
 import math
 import random
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -32,14 +32,19 @@ START_DATE = date(2026, 9, 21)
 NUM_WEEKS = 12
 NUM_DAYS = NUM_WEEKS * 7  # 84 dias
 
-# Feriados nacionais públicos do Brasil em 2026 dentro da janela (calendário público, não dado de negócio)
+# Feriados nacionais públicos do Brasil em 2026 dentro da janela (calendário público, não dado de
+# negócio)
 BR_NATIONAL_HOLIDAYS_2026 = {
     date(2026, 10, 12): "Nossa Senhora Aparecida (feriado nacional público BR 2026)",
     date(2026, 11, 2): "Finados (feriado nacional público BR 2026)",
-    date(2026, 11, 20): "Dia Nacional de Zumbi e da Consciência Negra (feriado nacional público BR 2026)",
+    date(
+        2026, 11, 20
+    ): "Dia Nacional de Zumbi e da Consciência Negra (feriado nacional público BR 2026)",
 }
 SYNTHETIC_MUNICIPAL_HOLIDAY = {
-    date(2026, 12, 8): "Aniversário da Cidade Sintética (feriado municipal fictício de controle no split test)",
+    date(
+        2026, 12, 8
+    ): "Aniversário da Cidade Sintética (feriado municipal fictício de controle no split test)",
 }
 
 NEIGHBORHOODS = [
@@ -52,16 +57,40 @@ NEIGHBORHOODS = [
 ]
 
 REFEICAO_PREFIXES = [
-    "Cantina", "Bistrô", "Restaurante", "Cozinha", "Refeitório",
-    "Sabor", "Mesa", "Prato", "Espaço", "Casa",
+    "Cantina",
+    "Bistrô",
+    "Restaurante",
+    "Cozinha",
+    "Refeitório",
+    "Sabor",
+    "Mesa",
+    "Prato",
+    "Espaço",
+    "Casa",
 ]
 ALIMENTACAO_PREFIXES = [
-    "Mercado", "Empório", "Mercearia", "Hortifruti", "Armazém",
-    "Quitanda", "Despensa", "Feira", "MiniMercado", "SuperSintético",
+    "Mercado",
+    "Empório",
+    "Mercearia",
+    "Hortifruti",
+    "Armazém",
+    "Quitanda",
+    "Despensa",
+    "Feira",
+    "MiniMercado",
+    "SuperSintético",
 ]
 NAME_SUFFIXES = [
-    "Central", "Norte", "Sul", "Leste", "Oeste",
-    "da Praça", "do Parque", "Estação", "Jardim", "Avenida",
+    "Central",
+    "Norte",
+    "Sul",
+    "Leste",
+    "Oeste",
+    "da Praça",
+    "do Parque",
+    "Estação",
+    "Jardim",
+    "Avenida",
 ]
 
 WEEKDAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -137,7 +166,8 @@ def build_units(rng: random.Random) -> list[dict[str, Any]]:
             nb_name = "Parque Cedro"
         else:
             prefixes = REFEICAO_PREFIXES if category == "REFEICAO" else ALIMENTACAO_PREFIXES
-            name = f"{prefixes[i % len(prefixes)]} {NAME_SUFFIXES[(i // 3) % len(NAME_SUFFIXES)]} {i + 1:02d}"
+            suffix = NAME_SUFFIXES[(i // 3) % len(NAME_SUFFIXES)]
+            name = f"{prefixes[i % len(prefixes)]} {suffix} {i + 1:02d}"
 
         # Perfis de volume: 12 high, 40 medium, 8 low
         if i in (0, 2, 4, 6, 8, 10, 30, 32, 34, 36, 38, 40):
@@ -157,8 +187,8 @@ def build_units(rng: random.Random) -> list[dict[str, Any]]:
 
         # Horários por dia da semana (almoço/jantar ou mercado)
         if category == "REFEICAO":
-            closes_sunday = (i % 3 != 0)
-            closes_saturday = (i % 5 == 0)
+            closes_sunday = i % 3 != 0
+            closes_saturday = i % 5 == 0
             opening_hours = {
                 "mon": {"open": "11:00", "close": "19:00"},
                 "tue": {"open": "11:00", "close": "19:00"},
@@ -169,7 +199,7 @@ def build_units(rng: random.Random) -> list[dict[str, Any]]:
                 "sun": None if closes_sunday else {"open": "11:00", "close": "15:00"},
             }
         else:
-            closes_sunday = (i % 4 == 0)
+            closes_sunday = i % 4 == 0
             opening_hours = {
                 "mon": {"open": "08:00", "close": "20:00"},
                 "tue": {"open": "08:00", "close": "20:00"},
@@ -211,10 +241,13 @@ def build_incidents(units: list[dict[str, Any]]) -> list[dict[str, Any]]:
         params: dict[str, Any],
         calendar_source: str | None = None,
     ) -> None:
-        start_dt = datetime(start_d.year, start_d.month, start_d.day, 0, 0, tzinfo=SP_TZ).astimezone(timezone.utc)
+        start_dt = datetime(
+            start_d.year, start_d.month, start_d.day, 0, 0, tzinfo=SP_TZ
+        ).astimezone(UTC)
         end_dt = (
-            datetime(start_d.year, start_d.month, start_d.day, 0, 0, tzinfo=SP_TZ) + timedelta(days=duration_days)
-        ).astimezone(timezone.utc)
+            datetime(start_d.year, start_d.month, start_d.day, 0, 0, tzinfo=SP_TZ)
+            + timedelta(days=duration_days)
+        ).astimezone(UTC)
         unit = units[unit_idx] if unit_idx is not None else None
         row: dict[str, Any] = {
             "incidentId": inc_id,
@@ -234,24 +267,71 @@ def build_incidents(units: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
     # TERMINAL_OUTAGE (6 positivos: 2 train, 2 validation, 2 test)
     add_inc("INC-TERM-01", "TERMINAL_OUTAGE", True, 2, date(2026, 10, 5), 2, {"techFailProb": 0.52})
-    add_inc("INC-TERM-02", "TERMINAL_OUTAGE", True, 32, date(2026, 10, 21), 2, {"techFailProb": 0.48})
+    add_inc(
+        "INC-TERM-02", "TERMINAL_OUTAGE", True, 32, date(2026, 10, 21), 2, {"techFailProb": 0.48}
+    )
     add_inc("INC-TERM-03", "TERMINAL_OUTAGE", True, 4, date(2026, 11, 5), 2, {"techFailProb": 0.55})
-    add_inc("INC-TERM-04", "TERMINAL_OUTAGE", True, 34, date(2026, 11, 16), 2, {"techFailProb": 0.46})
-    add_inc("INC-TERM-05", "TERMINAL_OUTAGE", True, 6, date(2026, 11, 26), 2, {"techFailProb": 0.58})
-    add_inc("INC-TERM-06", "TERMINAL_OUTAGE", True, 36, date(2026, 12, 4), 2, {"techFailProb": 0.50})
+    add_inc(
+        "INC-TERM-04", "TERMINAL_OUTAGE", True, 34, date(2026, 11, 16), 2, {"techFailProb": 0.46}
+    )
+    add_inc(
+        "INC-TERM-05", "TERMINAL_OUTAGE", True, 6, date(2026, 11, 26), 2, {"techFailProb": 0.58}
+    )
+    add_inc(
+        "INC-TERM-06", "TERMINAL_OUTAGE", True, 36, date(2026, 12, 4), 2, {"techFailProb": 0.50}
+    )
 
     # CATEGORY_MISMATCH_DRIFT (4 positivos: 2 train, 1 validation, 1 test)
-    add_inc("INC-CAT-01", "CATEGORY_MISMATCH_DRIFT", True, 8, date(2026, 10, 14), 3, {"categoryDeclineProb": 0.42})
-    add_inc("INC-CAT-02", "CATEGORY_MISMATCH_DRIFT", True, 38, date(2026, 10, 27), 3, {"categoryDeclineProb": 0.40})
-    add_inc("INC-CAT-03", "CATEGORY_MISMATCH_DRIFT", True, 10, date(2026, 11, 11), 3, {"categoryDeclineProb": 0.45})
-    add_inc("INC-CAT-04", "CATEGORY_MISMATCH_DRIFT", True, 40, date(2026, 12, 1), 3, {"categoryDeclineProb": 0.44})
+    add_inc(
+        "INC-CAT-01",
+        "CATEGORY_MISMATCH_DRIFT",
+        True,
+        8,
+        date(2026, 10, 14),
+        3,
+        {"categoryDeclineProb": 0.42},
+    )
+    add_inc(
+        "INC-CAT-02",
+        "CATEGORY_MISMATCH_DRIFT",
+        True,
+        38,
+        date(2026, 10, 27),
+        3,
+        {"categoryDeclineProb": 0.40},
+    )
+    add_inc(
+        "INC-CAT-03",
+        "CATEGORY_MISMATCH_DRIFT",
+        True,
+        10,
+        date(2026, 11, 11),
+        3,
+        {"categoryDeclineProb": 0.45},
+    )
+    add_inc(
+        "INC-CAT-04",
+        "CATEGORY_MISMATCH_DRIFT",
+        True,
+        40,
+        date(2026, 12, 1),
+        3,
+        {"categoryDeclineProb": 0.44},
+    )
 
     # HOURS_CHANGED (3 positivos: 1 train, 1 validation, 1 test — fecha 3h mais cedo)
-    add_inc("INC-HRS-01", "HOURS_CHANGED", True, 12, date(2026, 10, 19), 5, {"closedAfterLocalHour": 16})
-    add_inc("INC-HRS-02", "HOURS_CHANGED", True, 42, date(2026, 11, 9), 5, {"closedAfterLocalHour": 17})
-    add_inc("INC-HRS-03", "HOURS_CHANGED", True, 14, date(2026, 11, 30), 5, {"closedAfterLocalHour": 16})
+    add_inc(
+        "INC-HRS-01", "HOURS_CHANGED", True, 12, date(2026, 10, 19), 5, {"closedAfterLocalHour": 16}
+    )
+    add_inc(
+        "INC-HRS-02", "HOURS_CHANGED", True, 42, date(2026, 11, 9), 5, {"closedAfterLocalHour": 17}
+    )
+    add_inc(
+        "INC-HRS-03", "HOURS_CHANGED", True, 14, date(2026, 11, 30), 5, {"closedAfterLocalHour": 16}
+    )
 
-    # HOLIDAY_LOW_VOLUME (controles negativos: 3 feriados nacionais reais BR 2026 + 1 municipal sintético no test)
+    # HOLIDAY_LOW_VOLUME (controles negativos: 3 feriados nacionais reais BR 2026 + 1 municipal
+    # sintético no test)
     for idx, (h_date, h_desc) in enumerate(sorted(BR_NATIONAL_HOLIDAYS_2026.items()), start=1):
         add_inc(
             f"INC-HOL-BR-{idx:02d}",
@@ -275,11 +355,44 @@ def build_incidents(units: list[dict[str, Any]]) -> list[dict[str, Any]]:
             calendar_source="SYNTHETIC_MUNICIPAL_HOLIDAY",
         )
 
-    # USER_BALANCE_SPIKE (controles negativos: 2 train, 1 validation, 1 test — eleva personalDeclines, não falha técnica)
-    add_inc("INC-BAL-01", "USER_BALANCE_SPIKE", False, 16, date(2026, 10, 29), 2, {"personalDeclineProb": 0.48})
-    add_inc("INC-BAL-02", "USER_BALANCE_SPIKE", False, 44, date(2026, 10, 30), 2, {"personalDeclineProb": 0.45})
-    add_inc("INC-BAL-03", "USER_BALANCE_SPIKE", False, 18, date(2026, 11, 18), 2, {"personalDeclineProb": 0.50})
-    add_inc("INC-BAL-04", "USER_BALANCE_SPIKE", False, 46, date(2026, 12, 9), 2, {"personalDeclineProb": 0.52})
+    # USER_BALANCE_SPIKE (controles negativos: 2 train, 1 validation, 1 test — eleva
+    # personalDeclines, não falha técnica)
+    add_inc(
+        "INC-BAL-01",
+        "USER_BALANCE_SPIKE",
+        False,
+        16,
+        date(2026, 10, 29),
+        2,
+        {"personalDeclineProb": 0.48},
+    )
+    add_inc(
+        "INC-BAL-02",
+        "USER_BALANCE_SPIKE",
+        False,
+        44,
+        date(2026, 10, 30),
+        2,
+        {"personalDeclineProb": 0.45},
+    )
+    add_inc(
+        "INC-BAL-03",
+        "USER_BALANCE_SPIKE",
+        False,
+        18,
+        date(2026, 11, 18),
+        2,
+        {"personalDeclineProb": 0.50},
+    )
+    add_inc(
+        "INC-BAL-04",
+        "USER_BALANCE_SPIKE",
+        False,
+        46,
+        date(2026, 12, 9),
+        2,
+        {"personalDeclineProb": 0.52},
+    )
 
     return incidents
 
@@ -338,10 +451,12 @@ def generate_dataset(seed: int, out_dir: Path, sample_limit: int = 600) -> dict[
                     base_lam *= 0.72
 
                 for local_h in range(open_h, close_h):
-                    win_start_sp = datetime(cur_date.year, cur_date.month, cur_date.day, local_h, 0, tzinfo=SP_TZ)
+                    win_start_sp = datetime(
+                        cur_date.year, cur_date.month, cur_date.day, local_h, 0, tzinfo=SP_TZ
+                    )
                     win_end_sp = win_start_sp + timedelta(hours=1)
-                    win_start_utc = win_start_sp.astimezone(timezone.utc)
-                    win_end_utc = win_end_sp.astimezone(timezone.utc)
+                    win_start_utc = win_start_sp.astimezone(UTC)
+                    win_end_utc = win_end_sp.astimezone(UTC)
 
                     # Parâmetros físicos base
                     lam = base_lam
@@ -353,7 +468,8 @@ def generate_dataset(seed: int, out_dir: Path, sample_limit: int = 600) -> dict[
                     p_pend = 0.025
                     p_unk = 0.005
 
-                    # Aplicar efeitos físicos de incidentes ativos (sem jamais gravar rótulo na linha)
+                    # Aplicar efeitos físicos de incidentes ativos (sem jamais gravar rótulo na
+                    # linha)
                     symptom_tech = False
                     symptom_cat = False
                     symptom_closed = False
@@ -401,6 +517,7 @@ def generate_dataset(seed: int, out_dir: Path, sample_limit: int = 600) -> dict[
                             approvals += 1
 
                     # Regra exata k=5 (Acréscimo 3): 1 <= totalEvents < 5 => suprimido
+                    row_counts: dict[str, Any]
                     if 1 <= total_events < MIN_DISCLOSURE_K:
                         suppressed = True
                         suppressed_rows += 1
@@ -430,7 +547,9 @@ def generate_dataset(seed: int, out_dir: Path, sample_limit: int = 600) -> dict[
                     else:
                         suppressed = False
                         last_sec = rng.randint(60, 3540)
-                        last_act = (win_start_utc + timedelta(seconds=last_sec)).strftime("%Y-%m-%dT%H:%M:%SZ")
+                        last_act = (win_start_utc + timedelta(seconds=last_sec)).strftime(
+                            "%Y-%m-%dT%H:%M:%SZ"
+                        )
                         row_counts = {
                             "approvals": approvals,
                             "confirmedTechnicalFailures": tech_fail,
@@ -463,25 +582,33 @@ def generate_dataset(seed: int, out_dir: Path, sample_limit: int = 600) -> dict[
                     # Coletar amostra balanceada (normal, suprimido, zero, sintomas)
                     if len(sample_rows) < sample_limit and (
                         (total_agg_rows % 75 == 0)
-                        or (suppressed and len(sample_rows) < sample_limit // 2 and total_agg_rows % 19 == 0)
+                        or (
+                            suppressed
+                            and len(sample_rows) < sample_limit // 2
+                            and total_agg_rows % 19 == 0
+                        )
                         or (symptom_tech and local_h == 12)
                         or (symptom_cat and local_h == 12)
                         or (symptom_closed and local_h == 17)
                     ):
                         sample_rows.append(line)
 
-                    # Gerar relatos sintéticos baseados apenas nos sintomas físicos (SEM rótulo/incidentId)
+                    # Gerar relatos sintéticos baseados apenas nos sintomas físicos (SEM
+                    # rótulo/incidentId)
                     if symptom_tech and tech_fail >= 3 and rng.random() < 0.35:
                         report_seq += 1
                         reports.append(
                             {
                                 "reportId": f"REP-{report_seq:05d}",
-                                "reportedAtUtc": (win_start_utc + timedelta(minutes=rng.randint(5, 55))).strftime(
-                                    "%Y-%m-%dT%H:%M:%SZ"
-                                ),
+                                "reportedAtUtc": (
+                                    win_start_utc + timedelta(minutes=rng.randint(5, 55))
+                                ).strftime("%Y-%m-%dT%H:%M:%SZ"),
                                 "merchantId": unit["merchantId"],
                                 "neighborhoodHint": unit["neighborhood"],
-                                "text": f"A maquininha em {unit['name']} ficou fora do ar e deu erro de comunicação no caixa.",
+                                "text": (
+                                    f"A maquininha em {unit['name']} ficou fora do ar e "
+                                    "deu erro de comunicação no caixa."
+                                ),
                                 "locale": "pt-BR",
                             }
                         )
@@ -490,12 +617,15 @@ def generate_dataset(seed: int, out_dir: Path, sample_limit: int = 600) -> dict[
                         reports.append(
                             {
                                 "reportId": f"REP-{report_seq:05d}",
-                                "reportedAtUtc": (win_start_utc + timedelta(minutes=rng.randint(5, 55))).strftime(
-                                    "%Y-%m-%dT%H:%M:%SZ"
-                                ),
+                                "reportedAtUtc": (
+                                    win_start_utc + timedelta(minutes=rng.randint(5, 55))
+                                ).strftime("%Y-%m-%dT%H:%M:%SZ"),
                                 "merchantId": unit["merchantId"],
                                 "neighborhoodHint": unit["neighborhood"],
-                                "text": f"Tentei passar o cartão de {unit['category'].lower()} em {unit['name']} e recusou por categoria no terminal.",
+                                "text": (
+                                    f"Tentei passar o cartão de {unit['category'].lower()} "
+                                    f"em {unit['name']} e recusou por categoria no terminal."
+                                ),
                                 "locale": "pt-BR",
                             }
                         )
@@ -504,23 +634,36 @@ def generate_dataset(seed: int, out_dir: Path, sample_limit: int = 600) -> dict[
                         reports.append(
                             {
                                 "reportId": f"REP-{report_seq:05d}",
-                                "reportedAtUtc": (win_start_utc + timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                "reportedAtUtc": (win_start_utc + timedelta(minutes=20)).strftime(
+                                    "%Y-%m-%dT%H:%M:%SZ"
+                                ),
                                 "merchantId": unit["merchantId"],
                                 "neighborhoodHint": unit["neighborhood"],
-                                "text": f"Passei em {unit['name']} no fim da tarde mas já estava com as portas fechadas.",
+                                "text": (
+                                    f"Passei em {unit['name']} no fim da tarde mas já "
+                                    "estava com as portas fechadas."
+                                ),
                                 "locale": "pt-BR",
                             }
                         )
 
-    # Acréscimo (7): relatos sintéticos extras — ambíguos, duplicatas copiadas, sem unidade e ruído sem incidente
-    # (a) Relatos com unidade ambígua (merchantId=null, menciona nome parcial compartilhado no bairro)
+    # Acréscimo (7): relatos sintéticos extras — ambíguos, duplicatas copiadas, sem unidade e
+    # ruído sem incidente
+    # (a) Relatos com unidade ambígua (merchantId=null, menciona nome parcial compartilhado no
+    # bairro)
     ambig_times = [
-        "2026-10-06T15:12:00Z", "2026-10-15T15:40:00Z", "2026-11-06T16:10:00Z",
-        "2026-11-17T15:25:00Z", "2026-11-27T15:50:00Z", "2026-12-03T16:05:00Z",
+        "2026-10-06T15:12:00Z",
+        "2026-10-15T15:40:00Z",
+        "2026-11-06T16:10:00Z",
+        "2026-11-17T15:25:00Z",
+        "2026-11-27T15:50:00Z",
+        "2026-12-03T16:05:00Z",
     ]
     for idx, ts in enumerate(ambig_times):
         report_seq += 1
-        place = "Cantina Aurora no Bairro Aurora" if idx % 2 == 0 else "Mercado Cedro no Parque Cedro"
+        place = (
+            "Cantina Aurora no Bairro Aurora" if idx % 2 == 0 else "Mercado Cedro no Parque Cedro"
+        )
         reports.append(
             {
                 "reportId": f"REP-{report_seq:05d}",
@@ -534,7 +677,9 @@ def generate_dataset(seed: int, out_dir: Path, sample_limit: int = 600) -> dict[
 
     # (b) Duplicatas copiadas (mesmo texto repetido 4x em curto intervalo para testar anti-spam M6)
     dup_unit = units[20]
-    copied_text = f"Terminal travado em {dup_unit['name']}, ninguém conseguiu pagar agora no almoço."
+    copied_text = (
+        f"Terminal travado em {dup_unit['name']}, ninguém conseguiu pagar agora no almoço."
+    )
     for m_off in (1, 3, 5, 7):
         report_seq += 1
         reports.append(
@@ -551,7 +696,10 @@ def generate_dataset(seed: int, out_dir: Path, sample_limit: int = 600) -> dict[
     # (c) Relatos sem unidade (merchantId=null, neighborhoodHint=null)
     no_unit_texts = [
         ("2026-10-08T16:00:00Z", "Meu cartão não passou hoje no almoço, apareceu erro no caixa."),
-        ("2026-11-04T15:30:00Z", "Fui pagar a marmita e recusou, não lembro o nome do restaurante."),
+        (
+            "2026-11-04T15:30:00Z",
+            "Fui pagar a marmita e recusou, não lembro o nome do restaurante.",
+        ),
         ("2026-11-25T17:15:00Z", "Sistema deu erro no mercado perto do trabalho agora à tarde."),
         ("2026-12-02T15:45:00Z", "Não aceitou meu benefício hoje, tive que pagar no débito."),
     ]
@@ -569,7 +717,16 @@ def generate_dataset(seed: int, out_dir: Path, sample_limit: int = 600) -> dict[
         )
 
     # (d) Relatos de ruído que NÃO correspondem a nenhum incidente (unidades saudáveis)
-    noise_units = [units[1], units[3], units[5], units[7], units[31], units[33], units[35], units[37]]
+    noise_units = [
+        units[1],
+        units[3],
+        units[5],
+        units[7],
+        units[31],
+        units[33],
+        units[35],
+        units[37],
+    ]
     noise_templates = [
         "Fila estava grande em {name} e o caixa demorou pra responder.",
         "Tive que aproximar o cartão duas vezes em {name} mas depois foi.",
@@ -603,7 +760,8 @@ def generate_dataset(seed: int, out_dir: Path, sample_limit: int = 600) -> dict[
         encoding="utf-8",
     )
     incidents_path.write_text(
-        "\n".join(json.dumps(inc, ensure_ascii=False, separators=(",", ":")) for inc in incidents) + "\n",
+        "\n".join(json.dumps(inc, ensure_ascii=False, separators=(",", ":")) for inc in incidents)
+        + "\n",
         encoding="utf-8",
     )
 
@@ -640,14 +798,18 @@ def generate_dataset(seed: int, out_dir: Path, sample_limit: int = 600) -> dict[
             "incidents_ground_truth.jsonl": sha256_file(incidents_path),
         },
     }
-    (out_dir / "MANIFEST.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    (out_dir / "MANIFEST.json").write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     return manifest
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Gera dataset sintético reproduzível M5.")
     parser.add_argument("--seed", type=int, default=20261215)
-    parser.add_argument("--out-dir", type=Path, default=Path(__file__).resolve().parent.parent / "fixtures" / "m5")
+    parser.add_argument(
+        "--out-dir", type=Path, default=Path(__file__).resolve().parent.parent / "fixtures" / "m5"
+    )
     args = parser.parse_args()
 
     manifest = generate_dataset(seed=args.seed, out_dir=args.out_dir)

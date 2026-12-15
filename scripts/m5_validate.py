@@ -13,7 +13,6 @@ import re
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
 
 REQUIRED_AGG_FIELDS = {
     "schemaVersion",
@@ -97,7 +96,10 @@ def validate_units(units_path: Path) -> tuple[list[str], set[str]]:
         errors.append("units.json contém referência a marca proibida.")
     units = json.loads(raw)
     if not isinstance(units, list) or len(units) != 60:
-        errors.append(f"units.json deve conter exatamente 60 unidades (encontradas {len(units) if isinstance(units, list) else 'N/A'}).")
+        errors.append(
+            f"units.json deve conter exatamente 60 unidades (encontradas "
+            f"{len(units) if isinstance(units, list) else 'N/A'})."
+        )
         return errors, merchant_ids
 
     for idx, u in enumerate(units):
@@ -118,11 +120,15 @@ def validate_units(units_path: Path) -> tuple[list[str], set[str]]:
             errors.append(f"units[{idx}]: openingHours deve conter exatamente mon..sun")
 
     if len(merchant_ids) != 60:
-        errors.append(f"units.json: merchantIds devem ser 60 únicos (encontrados {len(merchant_ids)}).")
+        errors.append(
+            f"units.json: merchantIds devem ser 60 únicos (encontrados {len(merchant_ids)})."
+        )
     return errors, merchant_ids
 
 
-def validate_aggregates(agg_path: Path, known_merchants: set[str]) -> tuple[list[str], dict[str, int]]:
+def validate_aggregates(
+    agg_path: Path, known_merchants: set[str]
+) -> tuple[list[str], dict[str, int]]:
     errors: list[str] = []
     stats = {"rows": 0, "suppressed": 0, "zeroEvent": 0, "disclosed": 0}
 
@@ -138,13 +144,19 @@ def validate_aggregates(agg_path: Path, known_merchants: set[str]) -> tuple[list
             if keys != REQUIRED_AGG_FIELDS:
                 missing = sorted(REQUIRED_AGG_FIELDS - keys)
                 extra = sorted(keys - REQUIRED_AGG_FIELDS)
-                errors.append(f"{agg_path.name}:{line_no}: schema mismatch missing={missing} extra={extra}")
+                errors.append(
+                    f"{agg_path.name}:{line_no}: schema mismatch missing={missing} extra={extra}"
+                )
                 continue
 
             if row["schemaVersion"] != "1.0.0":
-                errors.append(f"{agg_path.name}:{line_no}: schemaVersion inválido ({row['schemaVersion']!r})")
+                errors.append(
+                    f"{agg_path.name}:{line_no}: schemaVersion inválido ({row['schemaVersion']!r})"
+                )
             if row["source"] != "SYNTHETIC":
-                errors.append(f"{agg_path.name}:{line_no}: source deve ser SYNTHETIC ({row['source']!r})")
+                errors.append(
+                    f"{agg_path.name}:{line_no}: source deve ser SYNTHETIC ({row['source']!r})"
+                )
             if row["merchantId"] not in known_merchants:
                 errors.append(f"{agg_path.name}:{line_no}: merchantId desconhecido")
             if row["category"] not in ("ALIMENTACAO", "REFEICAO"):
@@ -167,16 +179,31 @@ def validate_aggregates(agg_path: Path, known_merchants: set[str]) -> tuple[list
                 stats["suppressed"] += 1
                 for f in COUNT_FIELDS:
                     if row[f] is not None:
-                        errors.append(f"{agg_path.name}:{line_no}: campo {f} deve ser null quando suprimido (k=5)")
+                        errors.append(
+                            f"{agg_path.name}:{line_no}: campo {f} deve ser "
+                            f"null quando suprimido (k=5)"
+                        )
                 if row["lastAggregatedActivityAt"] is not None:
-                    errors.append(f"{agg_path.name}:{line_no}: lastAggregatedActivityAt deve ser null quando suprimido")
+                    errors.append(
+                        f"{agg_path.name}:{line_no}: "
+                        f"lastAggregatedActivityAt deve ser null quando suprimido"
+                    )
             elif suppressed is False:
                 vals = [row[f] for f in COUNT_FIELDS]
                 if any(not isinstance(v, int) or isinstance(v, bool) or v < 0 for v in vals):
-                    errors.append(f"{agg_path.name}:{line_no}: contagens devem ser inteiros >= 0 quando não suprimido")
+                    errors.append(
+                        f"{agg_path.name}:{line_no}: contagens devem ser "
+                        f"inteiros >= 0 quando não suprimido"
+                    )
                     continue
-                if row["operationalEligibleAttempts"] != row["approvals"] + row["confirmedTechnicalFailures"]:
-                    errors.append(f"{agg_path.name}:{line_no}: operationalEligibleAttempts != approvals + confirmedTechnicalFailures")
+                if (
+                    row["operationalEligibleAttempts"]
+                    != row["approvals"] + row["confirmedTechnicalFailures"]
+                ):
+                    errors.append(
+                        f"{agg_path.name}:{line_no}: operationalEligibleAttempts != "
+                        f"approvals + confirmedTechnicalFailures"
+                    )
                 total_events = (
                     row["approvals"]
                     + row["confirmedTechnicalFailures"]
@@ -186,13 +213,18 @@ def validate_aggregates(agg_path: Path, known_merchants: set[str]) -> tuple[list
                     + row["unknownCauses"]
                 )
                 if 1 <= total_events < 5:
-                    errors.append(f"{agg_path.name}:{line_no}: violação de k=5! totalEvents={total_events} não foi suprimido")
+                    errors.append(
+                        f"{agg_path.name}:{line_no}: violação de k=5! "
+                        f"totalEvents={total_events} não foi suprimido"
+                    )
                 elif total_events == 0:
                     stats["zeroEvent"] += 1
                 else:
                     stats["disclosed"] += 1
             else:
-                errors.append(f"{agg_path.name}:{line_no}: suppressedBelowMinDisclosure deve ser bool")
+                errors.append(
+                    f"{agg_path.name}:{line_no}: suppressedBelowMinDisclosure deve ser bool"
+                )
 
             if len(errors) >= 20:
                 break
@@ -200,7 +232,9 @@ def validate_aggregates(agg_path: Path, known_merchants: set[str]) -> tuple[list
     return errors, stats
 
 
-def validate_reports(reports_path: Path, known_merchants: set[str]) -> tuple[list[str], dict[str, int]]:
+def validate_reports(
+    reports_path: Path, known_merchants: set[str]
+) -> tuple[list[str], dict[str, int]]:
     errors: list[str] = []
     stats = {"rows": 0, "withMerchant": 0, "withoutMerchant": 0, "duplicateTexts": 0}
     seen_texts: dict[str, int] = {}
@@ -215,7 +249,9 @@ def validate_reports(reports_path: Path, known_merchants: set[str]) -> tuple[lis
             row = json.loads(line)
             bad_keys = FORBIDDEN_KEYS & set(row.keys())
             if bad_keys:
-                errors.append(f"reports.jsonl:{line_no}: chaves proibidas encontradas: {sorted(bad_keys)}")
+                errors.append(
+                    f"reports.jsonl:{line_no}: chaves proibidas encontradas: {sorted(bad_keys)}"
+                )
             mid = row.get("merchantId")
             if mid is None:
                 stats["withoutMerchant"] += 1
