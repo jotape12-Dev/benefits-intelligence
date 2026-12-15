@@ -1,0 +1,93 @@
+{
+  "version": "1.1.0",
+  "split": "dev",
+  "sha": "a0160cab113f703bb30b3a7aa05a4aa228e4348c",
+  "n": 66,
+  "correct": 66,
+  "macroF1": 1.0,
+  "classes": {
+    "aceitacao": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 0,
+      "support": 11,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "acesso": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 0,
+      "support": 11,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "cadastro": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 0,
+      "support": 11,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "categoria": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 0,
+      "support": 11,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "outros": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 0,
+      "support": 11,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "terminal": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 0,
+      "support": 11,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  },
+  "unitCorrect": 66,
+  "awaitingConfirmation": 12,
+  "clusters": 19,
+  "exported": 19,
+  "pairs": {
+    "tp": 56,
+    "fp": 0,
+    "fn": 6,
+    "support": 62,
+    "precision": 1.0,
+    "recall": 0.9032258064516129,
+    "f1": 0.9491525423728814,
+    "tn": 44,
+    "n": 106,
+    "correctByRelation": {
+      "SAME_EPISODE": [
+        50,
+        56
+      ],
+      "DUPLICATE": [
+        6,
+        6
+      ],
+      "DIFFERENT": [
+        44,
+        44
+      ]
+    }
+  }
+}
