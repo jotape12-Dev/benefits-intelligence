@@ -148,21 +148,27 @@ async def execute(
         elapsed_ms = (monotonic_ns() - start) // 1_000_000
         remaining_ms = max(settings.diagnosis_timeout_ms - elapsed_ms, 0)
         if remaining_ms > 0:
-            client: ModelClient = getattr(
-                request.app.state, "model_client", None
-            ) or build_model_client(settings)
-            intent_res = RuleBasedIntentParser().classify(
-                body.question,
-                clock=lambda: datetime.now(UTC),
-            )
-            result = await asyncio.to_thread(
-                refine_diagnosis_with_guardrails,
-                baseline=result,
-                question=body.question,
-                intent=intent_res.intent,
-                model_client=client,
-                timeout_ms=int(remaining_ms),
-            )
+            try:
+                client: ModelClient = getattr(
+                    request.app.state, "model_client", None
+                ) or build_model_client(settings)
+                intent_res = RuleBasedIntentParser().classify(
+                    body.question,
+                    clock=lambda: datetime.now(UTC),
+                )
+                result = await asyncio.to_thread(
+                    refine_diagnosis_with_guardrails,
+                    baseline=result,
+                    question=body.question,
+                    intent=intent_res.intent,
+                    model_client=client,
+                    timeout_ms=int(remaining_ms),
+                )
+            except Exception:
+                # O resultado por regras já foi validado. Não registrar entrada ou exceção.
+                logging.getLogger(__name__).warning(
+                    "Refinamento indisponível; resposta por regras."
+                )
 
     record(rid, start, result.outcome, reads)
     return JSONResponse(result.model_dump(mode="json", by_alias=True))
