@@ -1,0 +1,7 @@
+Tue Dec 15 19:39:39 -03 2026
+dae84e6fbc8e75c719257f26ce51087b48eee8e0
+d0c4053236464c93583db253ba61983291c3da90f86d67cc94d0b29b6e8d94d4  evals/cases.jsonl
+qwen2.5:7b-instruct    845dbda0ea48    4.7 GB    About an hour ago    
+Tue Dec 15 19:39:42 -03 2026
+Tentativa 0: erro de shell (comando não iniciou; 0 casos executados). Ver attempt0-shell-error.log.
+Tue Dec 15 19:44:31 -03 2026
