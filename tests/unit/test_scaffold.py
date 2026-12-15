@@ -30,6 +30,11 @@ async def check_health(monkeypatch: pytest.MonkeyPatch) -> None:
             "requestId": str(UUID(failed.json()["requestId"])),
         }
         monkeypatch.setattr(health, "database_ready", lambda config: True)
+
+        async def available(settings: Settings) -> bool:
+            return True
+
+        monkeypatch.setattr(health, "java_ready", available)
         ready = await client.get("/health/ready")
         assert ready.status_code == 200
         assert ready.json() == {"status": "ready"}
@@ -107,3 +112,38 @@ def test_doctor_ios_optional(
     (tmp_path / "mvnw").touch()
     assert doctor.main() == 0
     assert "IOS_CLONE [opcional M7] ausente" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("status", [200, 302, 503])
+def test_java_probe(status: int) -> None:
+    calls = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        assert request.method == "GET" and request.url.path == "/v3/api-docs"
+        assert "authorization" not in request.headers and "cookie" not in request.headers
+        return httpx.Response(status, headers={"location": "https://example.invalid"})
+
+    settings = Settings(java_enabled=True)
+    assert asyncio.run(health.java_ready(settings, httpx.MockTransport(handle))) == (status == 200)
+    assert len(calls) == 1
+
+
+def test_java_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
+    def offline(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("java offline")
+
+    assert not asyncio.run(
+        health.java_ready(Settings(java_enabled=True), httpx.MockTransport(offline))
+    )
+    monkeypatch.setattr(health, "database_ready", lambda config: True)
+    monkeypatch.setitem(app.state._state, "settings", Settings(java_enabled=False))
+
+    async def check() -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as api:
+            assert (await api.get("/health/ready")).status_code == 503
+            assert (await api.get("/health/live")).status_code == 200
+
+    asyncio.run(check())

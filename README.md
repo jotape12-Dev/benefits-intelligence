@@ -29,7 +29,11 @@ Mantenha os três exports no mesmo shell, inclusive para desligar. Use o
 caminho do seu clone de M1. A referência aceita 7 a 40 dígitos hexadecimais
 e deve resolver para um commit local. A revisão M1 testada foi
 `dbc956cac57fbeabf421d65f5d1601acfbda42ca`. Sem os exports, o padrão é
-`../beneficios-api` em `f36ead7` (M0). Nessa base, `make seed-financial`
+`../beneficios-api` em `dbc956c`. O clone precisa conter a revisão selecionada.
+Quando M1 entrar na main de beneficios-api, atualize `JAVA_API_REF` no
+Makefile, no exemplo e em scripts/build_java.py para o commit integrado.
+Merge e publicação remotos dependem de autorização do usuário.
+Para M0, selecione explicitamente `JAVA_API_REF=f36ead7`. Nessa base, `make seed-financial`
 exercita operações reais e `seed` e `demo` falham por ausência de tentativas.
 
 Execute `doctor` antes de subir. As portas locais padrão são 18000 (Python)
@@ -37,8 +41,10 @@ e 18080 (Java). Ajuste `API_PORT` e `JAVA_PORT` no ambiente ou em `.env`.
 O clone iOS é opcional. Os dois PostgreSQL ficam em redes internas sem
 publicação de portas. O Java usa Flyway local. O PostgreSQL do Python
 habilita pgvector no primeiro boot. O Compose aguarda os quatro serviços.
-`GET /health/live` indica processo ativo e `GET /health/ready` verifica pgvector.
-`make up-python` sobe só Python e seu banco para a CI.
+`GET /health/live` indica processo ativo e `GET /health/ready` verifica pgvector
+e o Java com GET público em /v3/api-docs, sem credencial ou redirecionamento
+e com prazo de um segundo. Sem o Java, a prontidão retorna HTTP 503.
+`make up-python` sobe só Python e seu banco para a CI, usando liveness no Compose.
 
 O projeto Compose deriva do caminho do checkout. O volume financeiro é
 separado por projeto, referência e dataset. Preserve os arquivos de segredo
