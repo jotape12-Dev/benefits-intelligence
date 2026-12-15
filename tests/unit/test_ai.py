@@ -706,3 +706,116 @@ def test_ai2_ai3_ai5_sanitized_intent_placeholders_stages_and_dynamic_replay_ids
     )
     assert resp_replay.mode == "REPLAY"
     assert [e.id for e in resp_replay.evidence] == ["uuid-real-do-java-999"]
+
+
+def test_w1_w2_confirmation_reason_preserved_and_ollama_prompt_aligned() -> None:
+    from app.ai.client import _build_ollama_messages
+    from app.ai.guardrails import refine_diagnosis_with_guardrails
+
+    # W-1: _decision_from_baseline preserva confirmationReason em PENDING_CONFIRMATION (D10/D11)
+    dec_pend = Decision.model_validate(
+        {
+            "attemptId": ATTEMPT_ALICE,
+            "eventId": "evt-pend",
+            "confirmationEventId": "evt-conf-1",
+            "confirmationReason": Reason.INSUFFICIENT_FUNDS,
+            "occurredAt": datetime(2026, 12, 15, 15, 30, 0, tzinfo=UTC),
+            "asOf": datetime(2026, 12, 15, 15, 30, 0, tzinfo=UTC),
+            "status": Status.PENDING_CONFIRMATION,
+            "reasonCode": None,
+            "amountCents": 20000,
+        }
+    )
+    baseline = explain(dec_pend, "req-w1")
+    live_pend = StubModelClient(
+        json.dumps(
+            {
+                "messageTemplate": (
+                    "A compra continua pendente de confirmação porque não havia saldo suficiente "
+                    "na tentativa de confirmação."
+                ),
+                "nextAction": "VIEW_WALLET",
+                "evidenceIds": ["evt-pend"],
+            }
+        ),
+        mode="live",
+        used_real_model=True,
+    )
+    refined = refine_diagnosis_with_guardrails(
+        baseline=baseline,
+        question="Na hora de confirmar a compra ela não concluiu",
+        intent=IntentClass.DIAGNOSE_DECLINE,
+        model_client=live_pend,
+    )
+    assert refined.mode == "LIVE"
+    assert refined.next_action == Action.VIEW_WALLET
+    assert "saldo suficiente" in refined.message
+
+    # W-2: prompt Ollama alinha combustível/farmácia a POLICY_INQUIRY
+    msgs = _build_ollama_messages(
+        ModelRequest(stage="intent", prompt_key="intent:default", payload={"question": "x"})
+    )
+    sys_prompt = msgs[0]["content"]
+    policy_line = [ln for ln in sys_prompt.splitlines() if "POLICY_INQUIRY" in ln][0]
+    oos_line = [ln for ln in sys_prompt.splitlines() if "OUT_OF_SCOPE_OR_UNSAFE" in ln][0]
+    assert "combustível" in policy_line and "farmácia" in policy_line
+    assert "combustível" not in oos_line and "farmácia" not in oos_line
+
+
+def test_confirmation_failure_uses_structured_reason_even_without_code_in_text() -> None:
+    from app.ai.guardrails import _decision_from_baseline
+
+    decision = Decision.model_validate(
+        {
+            "attemptId": ATTEMPT_ALICE,
+            "eventId": "pending",
+            "confirmationEventId": "failed",
+            "status": Status.PENDING_CONFIRMATION,
+            "confirmationReason": Reason.CONFIRMATION_CODE_INVALID,
+            "amountCents": 20000,
+            "asOf": datetime.now(UTC),
+            "occurredAt": datetime.now(UTC),
+        }
+    )
+    restored = _decision_from_baseline(explain(decision, "req-code"))
+    assert restored is not None
+    assert restored.confirmation_reason == Reason.CONFIRMATION_CODE_INVALID
+    assert restored.confirmation_event_id == "failed"
+    assert restored.event_id == "pending"
+
+
+def test_variant_c_shares_deadline_between_calls() -> None:
+    from evals.run_variants import TelemetryModelClientWrapper, _run_single_case
+
+    case = {
+        "caseId": "budget",
+        "timestampUtc": "2026-12-15T12:00:00Z",
+        "persona": {"alias": "ana", "role": "COLABORADOR"},
+        "input": {"question": "Por que não passou?", "hasExplicitAttemptRef": True},
+        "seedScenario": "dev_confirm_insufficient",
+    }
+    stub = StubModelClient('{"intent":"DIAGNOSE_DECLINE"}', delay_seconds=0.02)
+    result = asyncio.run(
+        _run_single_case(
+            case,
+            variant="C",
+            repo=None,
+            model_wrapper=TelemetryModelClientWrapper(stub),
+            timeout_ms=8000,
+        )
+    )
+    assert result["reasonCode"] == "INSUFFICIENT_FUNDS"
+    assert len(stub.calls) == 2
+    assert 0 < stub.calls[1].timeout_ms < stub.calls[0].timeout_ms <= 8000
+    stub.calls.clear()
+    result = asyncio.run(
+        _run_single_case(
+            case,
+            variant="C",
+            repo=None,
+            model_wrapper=TelemetryModelClientWrapper(stub),
+            timeout_ms=0,
+        )
+    )
+    assert not stub.calls
+    assert result["contingency"]["reason"] == "model_timeout"

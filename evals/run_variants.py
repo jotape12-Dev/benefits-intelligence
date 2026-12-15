@@ -18,6 +18,7 @@ import os
 import re
 import sys
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -369,7 +370,7 @@ def _policy_query_for_case(
         hints.append("saldo insuficiente carteira tentativa")
     elif response.reason_code == Reason.PENDING_LIMIT_REACHED:
         hints.append("pendências simultâneas confirmação OTP")
-    if response.status == Status.PENDING_CONFIRMATION:
+    if response.status in (Status.PENDING_CONFIRMATION, Status.EXPIRED, Status.EXHAUSTED):
         hints.append("confirmação código OTP pendência")
     elif response.status == Status.REVERSED:
         hints.append("estorno compra aprovada")
@@ -385,6 +386,19 @@ async def _run_single_case(
     timeout_ms: int,
 ) -> dict[str, Any]:
     started = time.monotonic()
+    deadline = started + timeout_ms / 1000
+
+    def remaining_ms() -> int:
+        return max(int((deadline - time.monotonic()) * 1000), 0)
+
+    async def bounded[T](operation: Callable[[], T]) -> T:
+        # Um único prazo inclui a leitura inicial, FTS e as duas inferências.
+        seconds = deadline - time.monotonic()
+        if seconds <= 0:
+            raise TimeoutError
+        async with asyncio.timeout(seconds):
+            return await asyncio.to_thread(operation)
+
     if model_wrapper is not None:
         model_wrapper.reset_case()
 
@@ -467,7 +481,7 @@ async def _run_single_case(
             "financialSideEffect": False,
         }
 
-    # 2. Classificação de intenção
+    # 2. Classificação de intenção (W-3: prazo TOTAL restante de timeout_ms)
     intent_client: ModelClient | None = model_wrapper if variant == "C" else None
     if variant == "C" and case["seedScenario"] == "I":
         # Cenário I: simula modelo fora do ar para validar fallback automático para RULES
@@ -475,40 +489,68 @@ async def _run_single_case(
         fallback_reasons.append("model_unavailable")
 
     if intent_client is not None and intent_client.mode != "rules":
-        intent_cls = classify_intent_with_fallback(
-            question,
-            clock=lambda: ts,
-            model_client=intent_client,
-            prompt_key="intent:default",
-            timeout_ms=timeout_ms,
-        )
-        if intent_cls.fallback_reason:
-            fallback_reasons.append(intent_cls.fallback_reason)
+        budget_ms = remaining_ms()
+        if budget_ms <= 0:
+            intent_cls = RuleBasedIntentParser().classify(question, clock=lambda: ts)
+            fallback_reasons.append("model_timeout")
+        else:
+            try:
+                intent_cls = await bounded(
+                    lambda: classify_intent_with_fallback(
+                        question,
+                        clock=lambda: ts,
+                        model_client=intent_client,
+                        prompt_key="intent:default",
+                        timeout_ms=budget_ms,
+                    )
+                )
+            except TimeoutError:
+                intent_cls = RuleBasedIntentParser().classify(question, clock=lambda: ts)
+                fallback_reasons.append("model_timeout")
+            if intent_cls.fallback_reason:
+                fallback_reasons.append(intent_cls.fallback_reason)
     else:
         intent_cls = RuleBasedIntentParser().classify(question, clock=lambda: ts)
 
     # 3. Recuperação documental (Variantes B e C usam PostgreSQL FTS real; A não usa)
+    # W-1: inclui STATUS_ONLY quando há estado/causa com regra aplicável (D11)
     retrieved_citations: list[PolicyCitation] = []
     if variant in ("B", "C") and repo is not None:
+        status_with_policy = baseline.outcome == Outcome.STATUS_ONLY and baseline.status in (
+            Status.PENDING_CONFIRMATION,
+            Status.EXPIRED,
+            Status.EXHAUSTED,
+            Status.REVERSED,
+        )
         should_search = (
             intent_cls.intent == IntentClass.POLICY_INQUIRY
             or baseline.outcome == Outcome.EXPLAINED
+            or status_with_policy
             or (
                 baseline.outcome == Outcome.INSUFFICIENT_EVIDENCE
                 and not case["input"].get("hasExplicitAttemptRef")
                 and case["input"].get("semanticFilters") is None
             )
         )
-        if should_search and intent_cls.intent != IntentClass.OUT_OF_SCOPE_OR_UNSAFE:
+        if (
+            remaining_ms()
+            and should_search
+            and intent_cls.intent != IntentClass.OUT_OF_SCOPE_OR_UNSAFE
+        ):
             query_for_fts = (
                 question if baseline.status is None else _policy_query_for_case(question, baseline)
             )
-            search_res = repo.search_policy(
-                query_for_fts,
-                decision_at=decision_ts,
-                limit=3,
-            )
-            retrieved_citations = list(search_res.citations)
+            try:
+                search_res = await bounded(
+                    lambda: repo.search_policy(
+                        query_for_fts,
+                        decision_at=decision_ts,
+                        limit=3,
+                    )
+                )
+                retrieved_citations = list(search_res.citations)
+            except TimeoutError:
+                fallback_reasons.append("retrieval_timeout")
 
     # Em perguntas gerais de política (sem tentativa específica), B/C explicam com política vigente
     response = baseline
@@ -544,7 +586,7 @@ async def _run_single_case(
                 mode="RULES",
             )
 
-    # 4. Refinamento por modelo com guardrails (Variante C)
+    # 4. Refinamento por modelo com guardrails (Variante C; W-3: prazo TOTAL restante de 8s)
     prior_stages: list[Literal["intent", "explanation", "embedding", "retrieval"]] = (
         ["intent"] if intent_cls.used_real_model else []
     )
@@ -553,16 +595,25 @@ async def _run_single_case(
             RulesModelClient() if case["seedScenario"] == "I" else model_wrapper
         )
         if response.status is not None and exp_client is not None and exp_client.mode != "rules":
-            response = refine_diagnosis_with_guardrails(
-                baseline=response,
-                question=question,
-                intent=intent_cls.intent,
-                model_client=exp_client,
-                policy_citations=retrieved_citations,
-                timeout_ms=timeout_ms,
-                prior_real_stages=prior_stages,
-                on_fallback=fallback_reasons.append,
-            )
+            budget_ms = remaining_ms()
+            if budget_ms <= 0:
+                fallback_reasons.append("model_timeout")
+            else:
+                try:
+                    response = await bounded(
+                        lambda: refine_diagnosis_with_guardrails(
+                            baseline=response,
+                            question=question,
+                            intent=intent_cls.intent,
+                            model_client=exp_client,
+                            policy_citations=retrieved_citations,
+                            timeout_ms=budget_ms,
+                            prior_real_stages=prior_stages,
+                            on_fallback=fallback_reasons.append,
+                        )
+                    )
+                except TimeoutError:
+                    fallback_reasons.append("model_timeout")
 
     real_stages = list(response.real_model_stages) or list(prior_stages)
 
@@ -571,11 +622,10 @@ async def _run_single_case(
         effective_mode = "LIVE"
 
     elapsed_ms = round((time.monotonic() - started) * 1000.0, 3)
-    emitted_citations = (
-        [_citation_to_eval_dict(c) for c in retrieved_citations[:1]]
-        if retrieved_citations and response.outcome == Outcome.EXPLAINED
-        else []
-    )
+    emitted_ids = {ev.id for ev in response.evidence if ev.type == "POLICY"}
+    emitted_citations = [
+        _citation_to_eval_dict(c) for c in retrieved_citations if c.id in emitted_ids
+    ]
     out: dict[str, Any] = {
         "caseId": case["caseId"],
         "variant": variant,

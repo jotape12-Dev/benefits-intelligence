@@ -683,15 +683,23 @@ def _decision_from_baseline(baseline: DiagnosisResponse) -> Decision | None:
         accepted_category = "alimentação"
     elif "aceita era refeição" in baseline.message.lower():
         accepted_category = "refeição"
-    event_id: str | None = None
-    for ev in baseline.evidence:
-        if ev.type == "DECISION":
-            event_id = ev.id
-            break
+    decisions = [ev for ev in baseline.evidence if ev.type == "DECISION"]
+    event_id = next((ev.id for ev in decisions if "status" in ev.fields), None)
+    # D10 projeta a falha da confirmação em reasonCode, mesmo sem recusa terminal.
+    confirmation_reason = None
+    confirmation_event_id = None
+    if baseline.status == Status.PENDING_CONFIRMATION and baseline.reason_code in (
+        Reason.INSUFFICIENT_FUNDS,
+        Reason.CONFIRMATION_CODE_INVALID,
+    ):
+        confirmation_reason = baseline.reason_code
+        confirmation_event_id = next((ev.id for ev in decisions if "reasonCode" in ev.fields), None)
     return Decision.model_validate(
         {
             "attemptId": baseline.attempt_id,
             "eventId": event_id,
+            "confirmationEventId": confirmation_event_id,
+            "confirmationReason": confirmation_reason,
             "asOf": baseline.as_of,
             "status": baseline.status,
             "reasonCode": baseline.reason_code,
