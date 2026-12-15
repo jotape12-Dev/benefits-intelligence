@@ -140,3 +140,26 @@ def test_mismatched_id() -> None:
     adapter_with_wrong_id = adapter(examples(DETAIL)["recusaSaldo"], [])
     with pytest.raises(JavaFailure):
         asyncio.run(adapter_with_wrong_id.get_my_attempt(token=TOKEN, attempt_id=UUID(int=1)))
+
+
+@pytest.mark.parametrize(
+    ("kind", "reason", "status"),
+    [
+        ("CONFIRMATION_DECLINED", "INSUFFICIENT_FUNDS", "DECLINED"),
+        ("CONFIRMATION_FAILED", "CONFIRMATION_CODE_INVALID", "PENDING_CONFIRMATION"),
+    ],
+)
+def test_confirmation_event(kind: str, reason: str, status: str) -> None:
+    from app.domain.rules import explain
+
+    value = examples(DETAIL)["pendenteSemSaldoNaConfirmacao"]
+    value["events"][-1].update(type=kind, reasonCode=reason, status=status)
+    result = asyncio.run(
+        adapter(value, []).get_my_attempt(token=TOKEN, attempt_id=UUID(value["attemptId"]))
+    )
+    body = explain(result.value, "r")
+    assert body.status == Status.PENDING_CONFIRMATION and body.reason_code is None
+    assert [e.id for e in body.evidence] == [e["eventId"] for e in value["events"]]
+    assert "aguarda confirmação" in body.message
+    assert ("saldo insuficiente" in body.message) == (kind == "CONFIRMATION_DECLINED")
+    assert "código" not in body.message and "OTP" not in body.message

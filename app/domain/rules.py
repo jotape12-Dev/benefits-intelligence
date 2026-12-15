@@ -27,6 +27,10 @@ class Decision(Contract):
     occurred_at: AwareDatetime | None = None
     available_cents_at_decision: int | None = Field(default=None, strict=True, ge=0)
     wallet_category: Literal["alimentação", "refeição"] | None = None
+    confirmation_event_id: Reference | None = None
+    confirmation_reason: (
+        Literal[Reason.INSUFFICIENT_FUNDS, Reason.CONFIRMATION_CODE_INVALID] | None
+    ) = None
     event_id: Reference | None = None
     as_of: AwareDatetime | None = None
     status: Status | None = None
@@ -60,6 +64,13 @@ STATUS_RULES = {
 def explain(decision: Decision, request_id: str) -> DiagnosisResponse:
     status = decision.status
     reason = decision.reason_code
+    confirmation = decision.confirmation_reason
+    if status == Status.PENDING_CONFIRMATION and reason in (
+        Reason.INSUFFICIENT_FUNDS,
+        Reason.CONFIRMATION_CODE_INVALID,
+    ):
+        confirmation = reason
+        reason = None
     reasons = {
         Status.DECLINED: {
             Reason.CATEGORY_MISMATCH,
@@ -131,6 +142,18 @@ def explain(decision: Decision, request_id: str) -> DiagnosisResponse:
             if status == Status.REVERSED:
                 message = f"Há um estorno vinculado à compra de {reais(decision.amount_cents)}."
 
+    sources: list[DecisionEvidence | PolicyEvidence] = [evidence]
+    if status == Status.PENDING_CONFIRMATION and confirmation:
+        event_id = decision.confirmation_event_id or decision.event_id
+        failure = DecisionEvidence(id=event_id, fields=["reasonCode"])
+        sources.append(failure)
+        if confirmation == Reason.INSUFFICIENT_FUNDS:
+            message += " A confirmação falhou por saldo insuficiente naquele momento."
+            if decision.available_cents_at_decision is not None:
+                failure.fields.append("availableCentsAtDecision")
+                message += f" Saldo na confirmação: {reais(decision.available_cents_at_decision)}."
+        else:
+            message += " A última confirmação não foi validada."
     return DiagnosisResponse(
         request_id=request_id,
         attempt_id=decision.attempt_id,
@@ -140,7 +163,7 @@ def explain(decision: Decision, request_id: str) -> DiagnosisResponse:
         outcome=outcome,
         next_action=action,
         message=message,
-        evidence=[evidence],
+        evidence=sources,
     )
 
 

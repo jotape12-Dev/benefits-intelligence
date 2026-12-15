@@ -104,3 +104,13 @@ def test_guard_local_formats() -> None:
     assert guard_model_input(text) == text
     with pytest.raises(SensitiveInput):
         guard_model_input(text + " 123\u200b456")
+
+
+def test_pending_confirmation_declined() -> None:
+    answer = response(
+        status="PENDING_CONFIRMATION",
+        reasonCode="INSUFFICIENT_FUNDS",
+        availableCentsAtDecision=15000,
+    )
+    assert answer.status == Status.PENDING_CONFIRMATION and answer.reason_code is None
+    assert "R$ 150,00" in answer.message and "aguarda confirmação" in answer.message

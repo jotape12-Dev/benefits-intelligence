@@ -52,7 +52,7 @@ class Event(Contract):
         "REVERSED",
     ]
     status: Status
-    reason_code: Reason | Literal["CONFIRMATION_CODE_INVALID"] | None
+    reason_code: Reason | None
     occurred_at: AwareDatetime
     recorded_at: AwareDatetime
 
@@ -96,10 +96,21 @@ class Detail(Summary):
             self.reason_code != Reason.INSUFFICIENT_FUNDS or event.type != "DECIDED"
         ):
             raise ValueError
+        last = self.events[-1]
+        failure = None
+        if self.status == Status.PENDING_CONFIRMATION and last != event:
+            failure = {
+                "CONFIRMATION_DECLINED": Reason.INSUFFICIENT_FUNDS,
+                "CONFIRMATION_FAILED": Reason.CONFIRMATION_CODE_INVALID,
+            }.get(last.type)
+            if not failure or last.reason_code != failure:
+                raise ValueError
         return Decision.model_validate(
             {
                 "attemptId": key,
                 "eventId": str(event.event_id),
+                "confirmationEventId": str(last.event_id) if failure else None,
+                "confirmationReason": failure,
                 "asOf": self.as_of,
                 "occurredAt": self.occurred_at,
                 "status": self.status,
