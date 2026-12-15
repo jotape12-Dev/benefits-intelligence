@@ -111,10 +111,13 @@ def test_guard_local_formats() -> None:
 def test_pending_confirmation_declined() -> None:
     answer = response(
         status="PENDING_CONFIRMATION",
-        reasonCode="INSUFFICIENT_FUNDS",
+        confirmationReason="INSUFFICIENT_FUNDS",
+        confirmationEventId="evt2",
         availableCentsAtDecision=15000,
     )
-    assert answer.status == Status.PENDING_CONFIRMATION and answer.reason_code is None
+    assert (
+        answer.status == Status.PENDING_CONFIRMATION and answer.reason_code == "INSUFFICIENT_FUNDS"
+    )
     assert "R$ 150,00" in answer.message and "aguarda confirmação" in answer.message
 
 

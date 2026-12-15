@@ -157,9 +157,35 @@ def test_confirmation_event(kind: str, reason: str, status: str) -> None:
     result = asyncio.run(
         adapter(value, []).get_my_attempt(token=TOKEN, attempt_id=UUID(value["attemptId"]))
     )
+    assert result.value.reason_code is None
     body = explain(result.value, "r")
-    assert body.status == Status.PENDING_CONFIRMATION and body.reason_code is None
+    assert body.status == Status.PENDING_CONFIRMATION and body.reason_code == reason
     assert [e.id for e in body.evidence] == [e["eventId"] for e in value["events"]]
     assert "aguarda confirmação" in body.message
     assert ("saldo insuficiente" in body.message) == (kind == "CONFIRMATION_DECLINED")
     assert "código" not in body.message and "OTP" not in body.message
+
+
+def test_d10_only_last_event_and_no_additional_read() -> None:
+    from app.domain.rules import explain
+
+    value = examples(DETAIL)["pendenteSemSaldoNaConfirmacao"]
+    value["events"].append(
+        dict(
+            value["events"][-1],
+            type="CONFIRMATION_FAILED",
+            reasonCode="CONFIRMATION_CODE_INVALID",
+            sequence=3,
+            eventId=str(UUID(int=123)),
+            status="PENDING_CONFIRMATION",
+        )
+    )
+    value["version"] = 3
+    calls: list[httpx.Request] = []
+    detail = asyncio.run(
+        adapter(value, calls).get_my_attempt(token=TOKEN, attempt_id=UUID(value["attemptId"]))
+    )
+    answer = explain(detail.value, "r")
+    assert len(calls) == 1 and answer.reason_code == "CONFIRMATION_CODE_INVALID"
+    assert "saldo" not in answer.message and answer.status == Status.PENDING_CONFIRMATION
+    assert answer.evidence[-1].id == str(UUID(int=123))

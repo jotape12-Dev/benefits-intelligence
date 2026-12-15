@@ -7,7 +7,7 @@ from typing import Literal
 from uuid import UUID
 
 import httpx
-from pydantic import AwareDatetime, Field, StrictInt
+from pydantic import AwareDatetime, Field, StrictInt, model_validator
 
 from app.config import Settings
 from app.domain.limits import JavaFailure
@@ -30,6 +30,16 @@ class Summary(Contract):
     accepted_category: Category
     merchant_id: UUID
     version: StrictInt = Field(ge=1)
+
+    @model_validator(mode="after")
+    def check_summary_reason(self) -> Summary:
+        if (
+            self.status == Status.PENDING_CONFIRMATION
+            and self.reason_code is not None
+            or self.reason_code == Reason.CONFIRMATION_CODE_INVALID
+        ):
+            raise ValueError("Motivo inválido no resumo de tentativa")
+        return self
 
 
 class Listing(Contract):
