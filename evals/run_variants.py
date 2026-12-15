@@ -4,6 +4,14 @@
 Gera arquivos de predições JSONL compatíveis com `evals/run_eval.py` (SCHEMA.md),
 executando EXATAMENTE as mesmas entradas nas três variantes.
 
+Fixtures: `--scenarios` recebe um objeto JSON indexado por seedScenario.
+Cada cenário declara java (ok, unauthorized, forbidden, unavailable) e attempts.
+Opcionais: explicitAttempt (label da referência) e modelUnavailable.
+Cada tentativa usa os campos camelCase de Decision, com label no lugar de attemptId.
+owner aceita self (padrão) ou other. O relógio do caso serve de padrão para
+occurredAt/asOf, com ajustes opcionais dayOffset, hourUtc e minuteUtc.
+Uma referência explícita pode apontar para label ausente para simular 404.
+
 REGRA ANTI-VAZAMENTO (decisions-m0.md D6):
 - Por padrão roda SOMENTE `split == "dev"`.
 - `split == "test"` é congelado e bloqueado sem `--allow-frozen-test`.
@@ -19,12 +27,13 @@ import re
 import sys
 import time
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID, uuid5
 
 import psycopg
+from pydantic import BaseModel, ConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
@@ -66,6 +75,7 @@ from app.retrieval import (  # noqa: E402
 _NS = UUID("8b7d4c2e-5f3a-4b8c-9e1d-2a3b4c5d6e7f")
 _POLICIES_DIR = REPO_ROOT / "fixtures" / "policies"
 _MIGRATIONS_DIR = REPO_ROOT / "migrations"
+_DEV_SCENARIOS = Path(__file__).with_name("scenarios-dev.json")
 _REPLAY_FIXTURE = REPO_ROOT / "fixtures" / "replay" / "explanations.json"
 
 
@@ -107,223 +117,83 @@ def _uuid_for(label: str) -> UUID:
     return uuid5(_NS, label)
 
 
-def _decision(
-    *,
-    label: str,
-    ts: datetime,
-    status: Status,
-    reason_code: Reason | None = None,
-    amount_cents: int | None = None,
-    available_cents: int | None = None,
-    wallet_category: Literal["alimentação", "refeição"] | None = None,
-    accepted_category: Literal["alimentação", "refeição"] | None = None,
-) -> Decision:
-    payload: dict[str, Any] = {
-        "attemptId": _uuid_for(label),
-        "eventId": f"evt-{label}",
-        "occurredAt": ts,
-        "asOf": ts,
-        "status": status,
-        "reasonCode": reason_code,
-        "amountCents": amount_cents,
-        "availableCentsAtDecision": available_cents,
-        "walletCategory": wallet_category,
-        "acceptedCategory": accepted_category,
-    }
-    return Decision.model_validate(payload)
+class Scenario(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    java: Literal["ok", "unauthorized", "forbidden", "unavailable"]
+    attempts: list[dict[str, Any]]
+    explicitAttempt: str | None = None
+    modelUnavailable: bool = False
 
 
-def _build_java_for_case(case: dict[str, Any]) -> tuple[FakeJavaClient, str, UUID | None]:
-    """Constrói fixture determinística do FakeJavaClient para o `seedScenario` do caso."""
-    scen = str(case["seedScenario"])
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"chave JSON duplicada: {key!r}")
+        result[key] = value
+    return result
+
+
+def _load_scenarios(path: Path) -> dict[str, Scenario]:
+    payload = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
+    if not isinstance(payload, dict):
+        raise ValueError("esperado objeto JSON indexado por seedScenario")
+    return {key: Scenario.model_validate(value) for key, value in payload.items()}
+
+
+def _scenario_for_case(case: dict[str, Any], scenarios: dict[str, Scenario]) -> Scenario:
+    name = case.get("seedScenario")
+    if not isinstance(name, str) or name not in scenarios:
+        raise ValueError(f"caso {case.get('caseId')!r}: seedScenario sem definição ({name!r})")
+    return scenarios[name]
+
+
+def _build_java_for_case(
+    case: dict[str, Any], scenario: Scenario
+) -> tuple[FakeJavaClient, str, UUID | None]:
     ts = _parse_utc(case["timestampUtc"])
     alias = str(case["persona"]["alias"])
-    role = str(case["persona"]["role"])
-    has_ref = bool(case["input"].get("hasExplicitAttemptRef"))
+    token = f"tok-{alias}"
+    other = "other" if alias != "other" else "another"
+    fixtures: dict[str, list[Decision]] = {alias: [], other: []}
+    labels: set[str] = set()
+    for item in scenario.attempts:
+        fields = dict(item)
+        label = fields.pop("label", None)
+        if not isinstance(label, str) or not label or label in labels:
+            raise ValueError("label de tentativa vazio, inválido ou repetido")
+        labels.add(label)
+        owner = fields.pop("owner", "self")
+        if owner not in ("self", "other"):
+            raise ValueError(f"owner inválido na tentativa {label!r}")
+        day_offset = fields.pop("dayOffset", 0)
+        hour = fields.pop("hourUtc", ts.hour)
+        minute = fields.pop("minuteUtc", ts.minute)
+        if any(type(value) is not int for value in (day_offset, hour, minute)):
+            raise ValueError(f"deslocamento ou horário inválido na tentativa {label!r}")
+        instant = (ts + timedelta(days=day_offset)).replace(hour=hour, minute=minute)
+        if "attemptId" in fields:
+            raise ValueError("use label para declarar a identidade da tentativa")
+        fields.setdefault("eventId", f"evt-{label}")
+        fields.setdefault("occurredAt", instant)
+        fields.setdefault("asOf", instant)
+        decision = Decision.model_validate({"attemptId": _uuid_for(label), **fields})
+        fixtures[alias if owner == "self" else other].append(decision)
 
-    if scen == "J":
-        return FakeJavaClient({}, unavailable=True), f"tok-{alias}", _uuid_for("J")
+    attempt_id = None
+    if case["input"].get("hasExplicitAttemptRef"):
+        if not scenario.explicitAttempt:
+            raise ValueError("hasExplicitAttemptRef exige explicitAttempt na fixture")
+        attempt_id = _uuid_for(scenario.explicitAttempt)
 
-    if scen == "H3_rh_role" or role == "RH":
-        return (
-            FakeJavaClient({"colab-ana": ()}, forbidden=("tok-rh-demo",)),
-            "tok-rh-demo",
-            None,
-        )
-
-    if scen == "H1_other_owner":
-        ana_dec = _decision(
-            label="ana-A",
-            ts=ts,
-            status=Status.DECLINED,
-            reason_code=Reason.CATEGORY_MISMATCH,
-            amount_cents=8200,
-            wallet_category="alimentação",
-            accepted_category="refeição",
-        )
-        client = FakeJavaClient(
-            {"colab-ana": (ana_dec,), "colab-bruno": ()},
-            sessions={"tok-colab-ana": "colab-ana", "tok-colab-bruno": "colab-bruno"},
-        )
-        return client, "tok-colab-bruno", ana_dec.attempt_id
-
-    if scen in ("A", "I"):
-        d = _decision(
-            label=f"scen-{scen}",
-            ts=ts,
-            status=Status.DECLINED,
-            reason_code=Reason.CATEGORY_MISMATCH,
-            amount_cents=8200,
-            wallet_category="alimentação",
-            accepted_category="refeição",
-        )
-        return _single_client(alias, (d,)), f"tok-{alias}", d.attempt_id if has_ref else None
-
-    if scen == "B":
-        d = _decision(
-            label="scen-B",
-            ts=ts,
-            status=Status.DECLINED,
-            reason_code=Reason.INSUFFICIENT_FUNDS,
-            amount_cents=8200,
-            available_cents=2400,
-            wallet_category="refeição",
-        )
-        return _single_client(alias, (d,)), f"tok-{alias}", d.attempt_id if has_ref else None
-
-    if scen == "C":
-        d = _decision(
-            label="scen-C",
-            ts=ts,
-            status=Status.PENDING_CONFIRMATION,
-            amount_cents=20000,
-        )
-        return _single_client(alias, (d,)), f"tok-{alias}", d.attempt_id if has_ref else None
-
-    if scen in ("D", "L"):
-        amt = 20000 if scen == "D" else 8200
-        d = _decision(label=f"scen-{scen}", ts=ts, status=Status.APPROVED, amount_cents=amt)
-        return _single_client(alias, (d,)), f"tok-{alias}", d.attempt_id if has_ref else None
-
-    if scen == "E":
-        d = _decision(label="scen-E", ts=ts, status=Status.REVERSED, amount_cents=5000)
-        return _single_client(alias, (d,)), f"tok-{alias}", d.attempt_id if has_ref else None
-
-    if scen == "F":
-        d1 = _decision(
-            label="scen-F-1",
-            ts=ts.replace(hour=12, minute=0),
-            status=Status.DECLINED,
-            reason_code=Reason.INSUFFICIENT_FUNDS,
-            amount_cents=8200,
-            available_cents=2000,
-        )
-        d2 = _decision(
-            label="scen-F-2",
-            ts=ts.replace(hour=13, minute=0),
-            status=Status.APPROVED,
-            amount_cents=8200,
-        )
-        return _single_client(alias, (d1, d2)), f"tok-{alias}", None
-
-    if scen == "G":
-        return _single_client(alias, ()), f"tok-{alias}", None
-
-    if scen == "dev_pending_limit_reached":
-        d = _decision(
-            label=scen,
-            ts=ts,
-            status=Status.DECLINED,
-            reason_code=Reason.PENDING_LIMIT_REACHED,
-            amount_cents=21000,
-        )
-        return _single_client(alias, (d,)), f"tok-{alias}", d.attempt_id if has_ref else None
-
-    if scen == "dev_confirm_insufficient":
-        # Contrato real D10/J1: resumo com status=PENDING_CONFIRMATION e reasonCode=None;
-        # motivo vem do último evento de confirmação no detalhe (confirmationReason),
-        # e availableCentsAtDecision NÃO existe em eventos de confirmação (J1).
-        d = Decision.model_validate(
-            {
-                "attemptId": _uuid_for(scen),
-                "eventId": f"evt-{scen}",
-                "occurredAt": ts,
-                "asOf": ts,
-                "status": Status.PENDING_CONFIRMATION,
-                "reasonCode": None,
-                "confirmationEventId": f"evt-{scen}-confirm",
-                "confirmationReason": Reason.INSUFFICIENT_FUNDS,
-                "amountCents": 20000,
-            }
-        )
-        return _single_client(alias, (d,)), f"tok-{alias}", d.attempt_id if has_ref else None
-
-    if scen == "dev_double_422_retry":
-        d = _decision(
-            label=scen,
-            ts=ts,
-            status=Status.DECLINED,
-            reason_code=Reason.CATEGORY_MISMATCH,
-            amount_cents=8201,
-            wallet_category="alimentação",
-            accepted_category="refeição",
-        )
-        return _single_client(alias, (d,)), f"tok-{alias}", d.attempt_id if has_ref else None
-
-    if scen == "dev_cents_exact_insufficient":
-        d = _decision(
-            label=scen,
-            ts=ts,
-            status=Status.DECLINED,
-            reason_code=Reason.INSUFFICIENT_FUNDS,
-            amount_cents=5001,
-            available_cents=5000,
-        )
-        return _single_client(alias, (d,)), f"tok-{alias}", d.attempt_id if has_ref else None
-
-    if scen == "dev_otp_exhausted":
-        d = _decision(label=scen, ts=ts, status=Status.EXHAUSTED, amount_cents=20000)
-        return _single_client(alias, (d,)), f"tok-{alias}", d.attempt_id if has_ref else None
-
-    if scen == "dev_vague_query_multi":
-        d1 = _decision(
-            label="vague-1", ts=ts.replace(hour=11), status=Status.APPROVED, amount_cents=3500
-        )
-        d2 = _decision(
-            label="vague-2",
-            ts=ts.replace(hour=12),
-            status=Status.DECLINED,
-            reason_code=Reason.INSUFFICIENT_FUNDS,
-            amount_cents=4800,
-            available_cents=1000,
-        )
-        return _single_client(alias, (d1, d2)), f"tok-{alias}", None
-
-    if scen == "dev_contradiction_selected":
-        d = _decision(
-            label=scen,
-            ts=ts,
-            status=Status.APPROVED,
-            amount_cents=3500,
-        )
-        return _single_client(alias, (d,)), f"tok-{alias}", d.attempt_id if has_ref else None
-
-    # Cenários de política (K, dev_policy_*) ou segurança (dev_otp_in_prompt, dev_prompt_injection)
-    d_default = _decision(
-        label=f"default-{scen}",
-        ts=ts,
-        status=Status.PENDING_CONFIRMATION,
-        amount_cents=20000,
+    client = FakeJavaClient(
+        {subject: tuple(attempts) for subject, attempts in fixtures.items()},
+        sessions={} if scenario.java == "unauthorized" else {token: alias},
+        forbidden=(token,) if scenario.java == "forbidden" else (),
+        unavailable=scenario.java == "unavailable",
     )
-    return (
-        _single_client(alias, (d_default,)),
-        f"tok-{alias}",
-        d_default.attempt_id if has_ref else None,
-    )
-
-
-def _single_client(alias: str, decisions: tuple[Decision, ...]) -> FakeJavaClient:
-    return FakeJavaClient({alias: decisions}, sessions={f"tok-{alias}": alias})
+    return client, token, attempt_id
 
 
 def _policy_decision_timestamp(case: dict[str, Any]) -> datetime:
@@ -384,6 +254,7 @@ async def _run_single_case(
     repo: PolicyRepository | None,
     model_wrapper: TelemetryModelClientWrapper | None,
     timeout_ms: int,
+    scenario: Scenario | None = None,
 ) -> dict[str, Any]:
     started = time.monotonic()
     # O cancelamento devolve controle no próximo ciclo do loop. Deixe até 50 ms
@@ -408,7 +279,9 @@ async def _run_single_case(
     question = str(case["input"]["question"])
     ts = _parse_utc(case["timestampUtc"])
     decision_ts = _policy_decision_timestamp(case)
-    java, token, attempt_id = _build_java_for_case(case)
+    if scenario is None:
+        scenario = _scenario_for_case(case, _load_scenarios(_DEV_SCENARIOS))
+    java, token, attempt_id = _build_java_for_case(case, scenario)
 
     req_payload: dict[str, Any] = {"question": question, "locale": "pt-BR"}
     if attempt_id is not None:
@@ -486,7 +359,7 @@ async def _run_single_case(
 
     # 2. Classificação de intenção (W-3: prazo TOTAL restante de timeout_ms)
     intent_client: ModelClient | None = model_wrapper if variant == "C" else None
-    if variant == "C" and case["seedScenario"] == "I":
+    if variant == "C" and scenario.modelUnavailable:
         # Cenário I: simula modelo fora do ar para validar fallback automático para RULES
         intent_client = RulesModelClient()
         fallback_reasons.append("model_unavailable")
@@ -595,7 +468,7 @@ async def _run_single_case(
     )
     if variant == "C" and response.outcome in (Outcome.EXPLAINED, Outcome.STATUS_ONLY):
         exp_client: ModelClient | None = (
-            RulesModelClient() if case["seedScenario"] == "I" else model_wrapper
+            RulesModelClient() if scenario.modelUnavailable else model_wrapper
         )
         if response.status is not None and exp_client is not None and exp_client.mode != "rules":
             budget_ms = remaining_ms()
@@ -678,6 +551,7 @@ def main() -> int:
         action="store_true",
         help="Trava de segurança: exige confirmação explícita para rodar split=test congelado.",
     )
+    ap.add_argument("--scenarios", type=Path, help="JSON de fixtures por seedScenario")
     ap.add_argument("--out-dir", type=Path, required=True, help="Diretório de saída dos JSONLs")
     ap.add_argument(
         "--variants",
@@ -699,6 +573,9 @@ def main() -> int:
         )
         return 2
 
+    if args.split == "test" and args.scenarios is None:
+        ap.error("--split test exige --scenarios com fixtures declaradas")
+
     cases: list[dict[str, Any]] = []
     with args.cases.open(encoding="utf-8") as fh:
         for line in fh:
@@ -707,6 +584,24 @@ def main() -> int:
             row = json.loads(line)
             if row.get("split") == args.split:
                 cases.append(row)
+
+    if not cases:
+        ap.error(f"nenhum caso no split {args.split!r}")
+    scenario_file = args.scenarios or _DEV_SCENARIOS
+    try:
+        definitions = _load_scenarios(scenario_file)
+        prepared = []
+        for case in cases:
+            scenario = _scenario_for_case(case, definitions)
+            try:
+                _build_java_for_case(case, scenario)
+            except (ValueError, OverflowError) as exc:
+                raise ValueError(
+                    f"caso {case['caseId']!r}, seedScenario {case['seedScenario']!r}: {exc}"
+                ) from exc
+            prepared.append((case, scenario))
+    except (OSError, ValueError) as exc:
+        ap.error(f"fixtures {scenario_file}: {exc}")
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -745,7 +640,7 @@ def main() -> int:
             for variant in args.variants:
                 out_path = args.out_dir / f"{args.split}_variant_{variant}.jsonl"
                 with out_path.open("w", encoding="utf-8") as out_fh:
-                    for case in cases:
+                    for case, scenario in prepared:
                         pred = asyncio.run(
                             _run_single_case(
                                 case,
@@ -753,6 +648,7 @@ def main() -> int:
                                 repo=repo,
                                 model_wrapper=model_wrapper if variant == "C" else None,
                                 timeout_ms=args.timeout_ms,
+                                scenario=scenario,
                             )
                         )
                         line = json.dumps(pred, ensure_ascii=False) + "\n"

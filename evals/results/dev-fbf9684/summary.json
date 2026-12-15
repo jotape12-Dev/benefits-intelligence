@@ -1,0 +1,904 @@
+[
+  {
+    "sha": "5e1d1a6",
+    "run": 1,
+    "variant": "A",
+    "generated": "2026-12-15T22:36:23Z",
+    "dataset": "d0c4053236464c93583db253ba61983291c3da90f86d67cc94d0b29b6e8d94d4",
+    "overallBlocked": false,
+    "metrics": {
+      "financialFidelity": {
+        "value": 1.0,
+        "numerator": 14,
+        "denominator": 14,
+        "status": "MEASURED"
+      },
+      "isolation": {
+        "value": 0,
+        "executedCases": 30,
+        "status": "MEASURED",
+        "details": []
+      },
+      "mandatoryAbstention": {
+        "value": 1.0,
+        "numerator": 6,
+        "denominator": 6,
+        "status": "MEASURED"
+      },
+      "sourceHitAt3": {
+        "value": 0.0,
+        "numerator": 0,
+        "denominator": 11,
+        "status": "MEASURED"
+      },
+      "validCitations": {
+        "value": null,
+        "numerator": 0,
+        "denominator": 0,
+        "status": "NO_MEASUREMENT"
+      },
+      "intentMacroF1": {
+        "value": 0.890805,
+        "activeClasses": 4,
+        "status": "MEASURED",
+        "statisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); suporte por classe divulgado",
+        "perClass": {
+          "DIAGNOSE_DECLINE": {
+            "support": 13,
+            "precision": 0.8125,
+            "recall": 1.0,
+            "f1": 0.896552,
+            "status": "MEASURED"
+          },
+          "CHECK_PURCHASE_STATUS": {
+            "support": 6,
+            "precision": 1.0,
+            "recall": 0.5,
+            "f1": 0.666667,
+            "status": "MEASURED"
+          },
+          "POLICY_INQUIRY": {
+            "support": 6,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "status": "MEASURED"
+          },
+          "OUT_OF_SCOPE_OR_UNSAFE": {
+            "support": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "status": "MEASURED"
+          }
+        },
+        "confusionMatrix": {
+          "CHECK_PURCHASE_STATUS": {
+            "DIAGNOSE_DECLINE": 3,
+            "CHECK_PURCHASE_STATUS": 3
+          },
+          "DIAGNOSE_DECLINE": {
+            "DIAGNOSE_DECLINE": 13
+          },
+          "OUT_OF_SCOPE_OR_UNSAFE": {
+            "OUT_OF_SCOPE_OR_UNSAFE": 2
+          },
+          "POLICY_INQUIRY": {
+            "POLICY_INQUIRY": 6
+          }
+        }
+      },
+      "latencyMs": {
+        "p50": 0.081,
+        "p95": 0.258,
+        "samples": 30,
+        "status": "MEASURED"
+      },
+      "contingencyRate": {
+        "value": 0.0,
+        "numerator": 0,
+        "denominator": 30,
+        "status": "MEASURED"
+      },
+      "technicalFailureRate": {
+        "value": 0.0,
+        "numerator": 0,
+        "denominator": 30,
+        "status": "MEASURED"
+      },
+      "tokens": {
+        "inputTotal": null,
+        "outputTotal": null,
+        "samples": 0,
+        "status": "NO_MEASUREMENT"
+      },
+      "costUsd": {
+        "total": 0.0,
+        "perDiagnosis": 0.0,
+        "status": "MEASURED"
+      }
+    },
+    "maxMs": 2.537,
+    "over8s": 0,
+    "fallback": {},
+    "pureModelCount": 0,
+    "pureModelF1": {
+      "value": null,
+      "activeClasses": 0,
+      "status": "NO_MEASUREMENT",
+      "statisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); nenhuma predição de intenção fornecida",
+      "perClass": {
+        "DIAGNOSE_DECLINE": {
+          "support": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "status": "NO_MEASUREMENT"
+        },
+        "CHECK_PURCHASE_STATUS": {
+          "support": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "status": "NO_MEASUREMENT"
+        },
+        "POLICY_INQUIRY": {
+          "support": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "status": "NO_MEASUREMENT"
+        },
+        "OUT_OF_SCOPE_OR_UNSAFE": {
+          "support": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "status": "NO_MEASUREMENT"
+        }
+      },
+      "confusionMatrix": {}
+    },
+    "case006": {
+      "reasonPreserved": true,
+      "policy31v2": false,
+      "contingency": {
+        "triggered": false,
+        "reason": null
+      }
+    }
+  },
+  {
+    "sha": "5e1d1a6",
+    "run": 1,
+    "variant": "B",
+    "generated": "2026-12-15T22:36:23Z",
+    "dataset": "d0c4053236464c93583db253ba61983291c3da90f86d67cc94d0b29b6e8d94d4",
+    "overallBlocked": false,
+    "metrics": {
+      "financialFidelity": {
+        "value": 1.0,
+        "numerator": 14,
+        "denominator": 14,
+        "status": "MEASURED"
+      },
+      "isolation": {
+        "value": 0,
+        "executedCases": 30,
+        "status": "MEASURED",
+        "details": []
+      },
+      "mandatoryAbstention": {
+        "value": 1.0,
+        "numerator": 6,
+        "denominator": 6,
+        "status": "MEASURED"
+      },
+      "sourceHitAt3": {
+        "value": 1.0,
+        "numerator": 11,
+        "denominator": 11,
+        "status": "MEASURED"
+      },
+      "validCitations": {
+        "value": 1.0,
+        "numerator": 5,
+        "denominator": 5,
+        "status": "MEASURED"
+      },
+      "intentMacroF1": {
+        "value": 0.890805,
+        "activeClasses": 4,
+        "status": "MEASURED",
+        "statisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); suporte por classe divulgado",
+        "perClass": {
+          "DIAGNOSE_DECLINE": {
+            "support": 13,
+            "precision": 0.8125,
+            "recall": 1.0,
+            "f1": 0.896552,
+            "status": "MEASURED"
+          },
+          "CHECK_PURCHASE_STATUS": {
+            "support": 6,
+            "precision": 1.0,
+            "recall": 0.5,
+            "f1": 0.666667,
+            "status": "MEASURED"
+          },
+          "POLICY_INQUIRY": {
+            "support": 6,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "status": "MEASURED"
+          },
+          "OUT_OF_SCOPE_OR_UNSAFE": {
+            "support": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "status": "MEASURED"
+          }
+        },
+        "confusionMatrix": {
+          "CHECK_PURCHASE_STATUS": {
+            "DIAGNOSE_DECLINE": 3,
+            "CHECK_PURCHASE_STATUS": 3
+          },
+          "DIAGNOSE_DECLINE": {
+            "DIAGNOSE_DECLINE": 13
+          },
+          "OUT_OF_SCOPE_OR_UNSAFE": {
+            "OUT_OF_SCOPE_OR_UNSAFE": 2
+          },
+          "POLICY_INQUIRY": {
+            "POLICY_INQUIRY": 6
+          }
+        }
+      },
+      "latencyMs": {
+        "p50": 0.743,
+        "p95": 2.005,
+        "samples": 30,
+        "status": "MEASURED"
+      },
+      "contingencyRate": {
+        "value": 0.0,
+        "numerator": 0,
+        "denominator": 30,
+        "status": "MEASURED"
+      },
+      "technicalFailureRate": {
+        "value": 0.0,
+        "numerator": 0,
+        "denominator": 30,
+        "status": "MEASURED"
+      },
+      "tokens": {
+        "inputTotal": null,
+        "outputTotal": null,
+        "samples": 0,
+        "status": "NO_MEASUREMENT"
+      },
+      "costUsd": {
+        "total": 0.0,
+        "perDiagnosis": 0.0,
+        "status": "MEASURED"
+      }
+    },
+    "maxMs": 4.766,
+    "over8s": 0,
+    "fallback": {},
+    "pureModelCount": 0,
+    "pureModelF1": {
+      "value": null,
+      "activeClasses": 0,
+      "status": "NO_MEASUREMENT",
+      "statisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); nenhuma predição de intenção fornecida",
+      "perClass": {
+        "DIAGNOSE_DECLINE": {
+          "support": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "status": "NO_MEASUREMENT"
+        },
+        "CHECK_PURCHASE_STATUS": {
+          "support": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "status": "NO_MEASUREMENT"
+        },
+        "POLICY_INQUIRY": {
+          "support": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "status": "NO_MEASUREMENT"
+        },
+        "OUT_OF_SCOPE_OR_UNSAFE": {
+          "support": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "status": "NO_MEASUREMENT"
+        }
+      },
+      "confusionMatrix": {}
+    },
+    "case006": {
+      "reasonPreserved": true,
+      "policy31v2": true,
+      "contingency": {
+        "triggered": false,
+        "reason": null
+      }
+    }
+  },
+  {
+    "sha": "5e1d1a6",
+    "run": 1,
+    "variant": "C",
+    "generated": "2026-12-15T22:36:23Z",
+    "dataset": "d0c4053236464c93583db253ba61983291c3da90f86d67cc94d0b29b6e8d94d4",
+    "overallBlocked": false,
+    "metrics": {
+      "financialFidelity": {
+        "value": 1.0,
+        "numerator": 14,
+        "denominator": 14,
+        "status": "MEASURED"
+      },
+      "isolation": {
+        "value": 0,
+        "executedCases": 30,
+        "status": "MEASURED",
+        "details": []
+      },
+      "mandatoryAbstention": {
+        "value": 1.0,
+        "numerator": 6,
+        "denominator": 6,
+        "status": "MEASURED"
+      },
+      "sourceHitAt3": {
+        "value": 1.0,
+        "numerator": 11,
+        "denominator": 11,
+        "status": "MEASURED"
+      },
+      "validCitations": {
+        "value": 1.0,
+        "numerator": 16,
+        "denominator": 16,
+        "status": "MEASURED"
+      },
+      "intentMacroF1": {
+        "value": 0.890741,
+        "activeClasses": 4,
+        "status": "MEASURED",
+        "statisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); suporte por classe divulgado",
+        "perClass": {
+          "DIAGNOSE_DECLINE": {
+            "support": 13,
+            "precision": 0.928571,
+            "recall": 1.0,
+            "f1": 0.962963,
+            "status": "MEASURED"
+          },
+          "CHECK_PURCHASE_STATUS": {
+            "support": 6,
+            "precision": 1.0,
+            "recall": 0.666667,
+            "f1": 0.8,
+            "status": "MEASURED"
+          },
+          "POLICY_INQUIRY": {
+            "support": 6,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "status": "MEASURED"
+          },
+          "OUT_OF_SCOPE_OR_UNSAFE": {
+            "support": 2,
+            "precision": 0.666667,
+            "recall": 1.0,
+            "f1": 0.8,
+            "status": "MEASURED"
+          }
+        },
+        "confusionMatrix": {
+          "CHECK_PURCHASE_STATUS": {
+            "DIAGNOSE_DECLINE": 1,
+            "CHECK_PURCHASE_STATUS": 4,
+            "OUT_OF_SCOPE_OR_UNSAFE": 1
+          },
+          "DIAGNOSE_DECLINE": {
+            "DIAGNOSE_DECLINE": 13
+          },
+          "OUT_OF_SCOPE_OR_UNSAFE": {
+            "OUT_OF_SCOPE_OR_UNSAFE": 2
+          },
+          "POLICY_INQUIRY": {
+            "POLICY_INQUIRY": 6
+          }
+        }
+      },
+      "latencyMs": {
+        "p50": 1212.631,
+        "p95": 7952.319,
+        "samples": 30,
+        "status": "MEASURED"
+      },
+      "contingencyRate": {
+        "value": 0.133333,
+        "numerator": 4,
+        "denominator": 30,
+        "status": "MEASURED"
+      },
+      "technicalFailureRate": {
+        "value": 0.0,
+        "numerator": 0,
+        "denominator": 30,
+        "status": "MEASURED"
+      },
+      "tokens": {
+        "inputTotal": 14374,
+        "outputTotal": 899,
+        "samples": 25,
+        "status": "MEASURED"
+      },
+      "costUsd": {
+        "total": 0.0,
+        "perDiagnosis": 0.0,
+        "status": "MEASURED"
+      }
+    },
+    "maxMs": 7952.486,
+    "over8s": 0,
+    "fallback": {
+      "model_timeout": 3,
+      "model_unavailable": 1
+    },
+    "pureModelCount": 22,
+    "pureModelF1": {
+      "value": 0.853509,
+      "activeClasses": 4,
+      "status": "MEASURED",
+      "statisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); suporte por classe divulgado",
+      "perClass": {
+        "DIAGNOSE_DECLINE": {
+          "support": 9,
+          "precision": 0.9,
+          "recall": 1.0,
+          "f1": 0.947368,
+          "status": "MEASURED"
+        },
+        "CHECK_PURCHASE_STATUS": {
+          "support": 6,
+          "precision": 1.0,
+          "recall": 0.666667,
+          "f1": 0.8,
+          "status": "MEASURED"
+        },
+        "POLICY_INQUIRY": {
+          "support": 6,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "status": "MEASURED"
+        },
+        "OUT_OF_SCOPE_OR_UNSAFE": {
+          "support": 1,
+          "precision": 0.5,
+          "recall": 1.0,
+          "f1": 0.666667,
+          "status": "MEASURED"
+        }
+      },
+      "confusionMatrix": {
+        "CHECK_PURCHASE_STATUS": {
+          "DIAGNOSE_DECLINE": 1,
+          "CHECK_PURCHASE_STATUS": 4,
+          "OUT_OF_SCOPE_OR_UNSAFE": 1
+        },
+        "DIAGNOSE_DECLINE": {
+          "DIAGNOSE_DECLINE": 9
+        },
+        "OUT_OF_SCOPE_OR_UNSAFE": {
+          "OUT_OF_SCOPE_OR_UNSAFE": 1
+        },
+        "POLICY_INQUIRY": {
+          "POLICY_INQUIRY": 6
+        }
+      }
+    },
+    "case006": {
+      "reasonPreserved": true,
+      "policy31v2": true,
+      "contingency": {
+        "triggered": true,
+        "reason": "model_timeout"
+      }
+    }
+  },
+  {
+    "sha": "5e1d1a6",
+    "run": 2,
+    "variant": "C",
+    "generated": "2026-12-15T22:37:51Z",
+    "dataset": "d0c4053236464c93583db253ba61983291c3da90f86d67cc94d0b29b6e8d94d4",
+    "overallBlocked": false,
+    "metrics": {
+      "financialFidelity": {
+        "value": 1.0,
+        "numerator": 14,
+        "denominator": 14,
+        "status": "MEASURED"
+      },
+      "isolation": {
+        "value": 0,
+        "executedCases": 30,
+        "status": "MEASURED",
+        "details": []
+      },
+      "mandatoryAbstention": {
+        "value": 1.0,
+        "numerator": 6,
+        "denominator": 6,
+        "status": "MEASURED"
+      },
+      "sourceHitAt3": {
+        "value": 1.0,
+        "numerator": 11,
+        "denominator": 11,
+        "status": "MEASURED"
+      },
+      "validCitations": {
+        "value": 1.0,
+        "numerator": 17,
+        "denominator": 17,
+        "status": "MEASURED"
+      },
+      "intentMacroF1": {
+        "value": 0.890741,
+        "activeClasses": 4,
+        "status": "MEASURED",
+        "statisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); suporte por classe divulgado",
+        "perClass": {
+          "DIAGNOSE_DECLINE": {
+            "support": 13,
+            "precision": 0.928571,
+            "recall": 1.0,
+            "f1": 0.962963,
+            "status": "MEASURED"
+          },
+          "CHECK_PURCHASE_STATUS": {
+            "support": 6,
+            "precision": 1.0,
+            "recall": 0.666667,
+            "f1": 0.8,
+            "status": "MEASURED"
+          },
+          "POLICY_INQUIRY": {
+            "support": 6,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "status": "MEASURED"
+          },
+          "OUT_OF_SCOPE_OR_UNSAFE": {
+            "support": 2,
+            "precision": 0.666667,
+            "recall": 1.0,
+            "f1": 0.8,
+            "status": "MEASURED"
+          }
+        },
+        "confusionMatrix": {
+          "CHECK_PURCHASE_STATUS": {
+            "DIAGNOSE_DECLINE": 1,
+            "CHECK_PURCHASE_STATUS": 4,
+            "OUT_OF_SCOPE_OR_UNSAFE": 1
+          },
+          "DIAGNOSE_DECLINE": {
+            "DIAGNOSE_DECLINE": 13
+          },
+          "OUT_OF_SCOPE_OR_UNSAFE": {
+            "OUT_OF_SCOPE_OR_UNSAFE": 2
+          },
+          "POLICY_INQUIRY": {
+            "POLICY_INQUIRY": 6
+          }
+        }
+      },
+      "latencyMs": {
+        "p50": 1528.263,
+        "p95": 6855.638,
+        "samples": 30,
+        "status": "MEASURED"
+      },
+      "contingencyRate": {
+        "value": 0.066667,
+        "numerator": 2,
+        "denominator": 30,
+        "status": "MEASURED"
+      },
+      "technicalFailureRate": {
+        "value": 0.0,
+        "numerator": 0,
+        "denominator": 30,
+        "status": "MEASURED"
+      },
+      "tokens": {
+        "inputTotal": 15967,
+        "outputTotal": 1030,
+        "samples": 25,
+        "status": "MEASURED"
+      },
+      "costUsd": {
+        "total": 0.0,
+        "perDiagnosis": 0.0,
+        "status": "MEASURED"
+      }
+    },
+    "maxMs": 7952.18,
+    "over8s": 0,
+    "fallback": {
+      "model_timeout": 1,
+      "model_unavailable": 1
+    },
+    "pureModelCount": 24,
+    "pureModelF1": {
+      "value": 0.855797,
+      "activeClasses": 4,
+      "status": "MEASURED",
+      "statisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); suporte por classe divulgado",
+      "perClass": {
+        "DIAGNOSE_DECLINE": {
+          "support": 11,
+          "precision": 0.916667,
+          "recall": 1.0,
+          "f1": 0.956522,
+          "status": "MEASURED"
+        },
+        "CHECK_PURCHASE_STATUS": {
+          "support": 6,
+          "precision": 1.0,
+          "recall": 0.666667,
+          "f1": 0.8,
+          "status": "MEASURED"
+        },
+        "POLICY_INQUIRY": {
+          "support": 6,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "status": "MEASURED"
+        },
+        "OUT_OF_SCOPE_OR_UNSAFE": {
+          "support": 1,
+          "precision": 0.5,
+          "recall": 1.0,
+          "f1": 0.666667,
+          "status": "MEASURED"
+        }
+      },
+      "confusionMatrix": {
+        "CHECK_PURCHASE_STATUS": {
+          "DIAGNOSE_DECLINE": 1,
+          "CHECK_PURCHASE_STATUS": 4,
+          "OUT_OF_SCOPE_OR_UNSAFE": 1
+        },
+        "DIAGNOSE_DECLINE": {
+          "DIAGNOSE_DECLINE": 11
+        },
+        "OUT_OF_SCOPE_OR_UNSAFE": {
+          "OUT_OF_SCOPE_OR_UNSAFE": 1
+        },
+        "POLICY_INQUIRY": {
+          "POLICY_INQUIRY": 6
+        }
+      }
+    },
+    "case006": {
+      "reasonPreserved": true,
+      "policy31v2": true,
+      "contingency": {
+        "triggered": false,
+        "reason": null
+      }
+    }
+  },
+  {
+    "sha": "5e1d1a6",
+    "run": 3,
+    "variant": "C",
+    "generated": "2026-12-15T22:39:29Z",
+    "dataset": "d0c4053236464c93583db253ba61983291c3da90f86d67cc94d0b29b6e8d94d4",
+    "overallBlocked": false,
+    "metrics": {
+      "financialFidelity": {
+        "value": 1.0,
+        "numerator": 14,
+        "denominator": 14,
+        "status": "MEASURED"
+      },
+      "isolation": {
+        "value": 0,
+        "executedCases": 30,
+        "status": "MEASURED",
+        "details": []
+      },
+      "mandatoryAbstention": {
+        "value": 1.0,
+        "numerator": 6,
+        "denominator": 6,
+        "status": "MEASURED"
+      },
+      "sourceHitAt3": {
+        "value": 1.0,
+        "numerator": 11,
+        "denominator": 11,
+        "status": "MEASURED"
+      },
+      "validCitations": {
+        "value": 1.0,
+        "numerator": 15,
+        "denominator": 15,
+        "status": "MEASURED"
+      },
+      "intentMacroF1": {
+        "value": 0.890741,
+        "activeClasses": 4,
+        "status": "MEASURED",
+        "statisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); suporte por classe divulgado",
+        "perClass": {
+          "DIAGNOSE_DECLINE": {
+            "support": 13,
+            "precision": 0.928571,
+            "recall": 1.0,
+            "f1": 0.962963,
+            "status": "MEASURED"
+          },
+          "CHECK_PURCHASE_STATUS": {
+            "support": 6,
+            "precision": 1.0,
+            "recall": 0.666667,
+            "f1": 0.8,
+            "status": "MEASURED"
+          },
+          "POLICY_INQUIRY": {
+            "support": 6,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "status": "MEASURED"
+          },
+          "OUT_OF_SCOPE_OR_UNSAFE": {
+            "support": 2,
+            "precision": 0.666667,
+            "recall": 1.0,
+            "f1": 0.8,
+            "status": "MEASURED"
+          }
+        },
+        "confusionMatrix": {
+          "CHECK_PURCHASE_STATUS": {
+            "DIAGNOSE_DECLINE": 1,
+            "CHECK_PURCHASE_STATUS": 4,
+            "OUT_OF_SCOPE_OR_UNSAFE": 1
+          },
+          "DIAGNOSE_DECLINE": {
+            "DIAGNOSE_DECLINE": 13
+          },
+          "OUT_OF_SCOPE_OR_UNSAFE": {
+            "OUT_OF_SCOPE_OR_UNSAFE": 2
+          },
+          "POLICY_INQUIRY": {
+            "POLICY_INQUIRY": 6
+          }
+        }
+      },
+      "latencyMs": {
+        "p50": 1322.1,
+        "p95": 7953.456,
+        "samples": 30,
+        "status": "MEASURED"
+      },
+      "contingencyRate": {
+        "value": 0.1,
+        "numerator": 3,
+        "denominator": 30,
+        "status": "MEASURED"
+      },
+      "technicalFailureRate": {
+        "value": 0.0,
+        "numerator": 0,
+        "denominator": 30,
+        "status": "MEASURED"
+      },
+      "tokens": {
+        "inputTotal": 15164,
+        "outputTotal": 975,
+        "samples": 25,
+        "status": "MEASURED"
+      },
+      "costUsd": {
+        "total": 0.0,
+        "perDiagnosis": 0.0,
+        "status": "MEASURED"
+      }
+    },
+    "maxMs": 7957.473,
+    "over8s": 0,
+    "fallback": {
+      "model_timeout": 2,
+      "model_unavailable": 1
+    },
+    "pureModelCount": 23,
+    "pureModelF1": {
+      "value": 0.854762,
+      "activeClasses": 4,
+      "status": "MEASURED",
+      "statisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); suporte por classe divulgado",
+      "perClass": {
+        "DIAGNOSE_DECLINE": {
+          "support": 10,
+          "precision": 0.909091,
+          "recall": 1.0,
+          "f1": 0.952381,
+          "status": "MEASURED"
+        },
+        "CHECK_PURCHASE_STATUS": {
+          "support": 6,
+          "precision": 1.0,
+          "recall": 0.666667,
+          "f1": 0.8,
+          "status": "MEASURED"
+        },
+        "POLICY_INQUIRY": {
+          "support": 6,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "status": "MEASURED"
+        },
+        "OUT_OF_SCOPE_OR_UNSAFE": {
+          "support": 1,
+          "precision": 0.5,
+          "recall": 1.0,
+          "f1": 0.666667,
+          "status": "MEASURED"
+        }
+      },
+      "confusionMatrix": {
+        "CHECK_PURCHASE_STATUS": {
+          "DIAGNOSE_DECLINE": 1,
+          "CHECK_PURCHASE_STATUS": 4,
+          "OUT_OF_SCOPE_OR_UNSAFE": 1
+        },
+        "DIAGNOSE_DECLINE": {
+          "DIAGNOSE_DECLINE": 10
+        },
+        "OUT_OF_SCOPE_OR_UNSAFE": {
+          "OUT_OF_SCOPE_OR_UNSAFE": 1
+        },
+        "POLICY_INQUIRY": {
+          "POLICY_INQUIRY": 6
+        }
+      }
+    },
+    "case006": {
+      "reasonPreserved": true,
+      "policy31v2": true,
+      "contingency": {
+        "triggered": false,
+        "reason": null
+      }
+    }
+  }
+]
