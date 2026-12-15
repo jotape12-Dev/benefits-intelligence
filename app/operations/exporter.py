@@ -328,12 +328,16 @@ def consolidate_ops_records(records: Sequence[dict[str, Any]]) -> list[dict[str,
 
 
 def write_ops_alerts_jsonl(records: Sequence[dict[str, Any]], out_path: Path) -> int:
-    """Grava alertas deduplicados por `id` (1 alerta por linha JSONL)."""
+    """Rejeita colisões de grupos antes de abrir o arquivo de destino."""
     seen: set[str] = set()
     unique: list[dict[str, Any]] = []
     for rec in records:
         rec_id = str(rec["id"])
         if rec_id in seen:
+            # A classe não faz parte da chave v1. Até projeções idênticas podem
+            # representar dois grupos diferentes na mesma unidade e dia.
+            if rec["signal"] == "REPORT_CLUSTER":
+                raise ValueError(f"Colisão de REPORT_CLUSTER no contrato v1: {rec_id}")
             continue
         seen.add(rec_id)
         unique.append(rec)

@@ -146,6 +146,33 @@ class TestM6ReportsAndOpsExport(unittest.TestCase):
         self.assertEqual(record["evidence"]["reportCount"], 2)
         self.assertEqual(record["evidence"]["windowStartUtc"], "2026-11-10T03:00:00Z")
 
+    def test_cluster_collision_aborts_before_overwriting_output(self) -> None:
+        units = _sample_units()
+        mid = next(iter(units))
+        when = datetime(2026, 11, 10, 16, tzinfo=UTC)
+        texts = [
+            "Terminal sem sinal na Cantina Aurora Sul",
+            "Terminal reiniciando na Cantina Aurora Sul",
+            "Horário incorreto na Cantina Aurora Sul",
+            "Horário desatualizado na Cantina Aurora Sul",
+        ]
+        groups = cluster_reports(
+            [
+                classify_report(MerchantReport(str(i), when, mid, None, t), units)
+                for i, t in enumerate(texts)
+            ]
+        )
+        self.assertEqual({g.report_class for g in groups}, {"terminal", "cadastro"})
+        records = [cluster_to_ops_record(g, units[mid]) for g in groups]
+        self.assertEqual(len(records), 2)
+        self.assertEqual(records[0]["id"], records[1]["id"])
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "ops.jsonl"
+            dest.write_text("anterior")
+            with self.assertRaisesRegex(ValueError, "Colisão de REPORT_CLUSTER"):
+                write_ops_alerts_jsonl(records, dest)
+            self.assertEqual(dest.read_text(), "anterior")
+
     def test_ops_alert_uuid5_matches_contract_example_exactly(self) -> None:
         alert_id, ep_key = make_ops_alert_id(
             merchant_id="8871edcf-545b-4677-a2d7-5354864a6406",

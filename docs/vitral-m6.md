@@ -50,8 +50,9 @@ agregados e o [dev](../evals/results/m6-39df9db/dev.json) sem repetir test.
 
 O macro-F1 caiu de 1,000 (66/66 acertos) para 0,688 (52/78). Os 26 erros foram
 classificados como outros. A queda é compatível com baixa generalização lexical,
-especialmente em aceitação. A resolução ou abstenção de unidade coincidiu com o esperado
-em 66/66 e 78/78, com 12 pedidos de confirmação em cada split.
+especialmente em aceitação. O identificador da unidade já vem em 120 dos 144 relatos.
+Os demais geraram 12 pedidos de confirmação em cada split. A avaliação não mede
+extração de unidade por nome ou bairro nem qualidade do período extraído.
 
 | Pares | TP | FP | FN | TN | Precisão | Recall | F1 | Paráfrases reunidas | Cópias reunidas | Diferentes separados |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -63,3 +64,8 @@ os sete sinais diários da regra M5 entre 23/11 e 13/12. A validação conjunta 
 `python -m scripts.validate_ops --detector` no checkout da Forja aceitou 78 registros
 (37 do lote M5 e 41 grupos). A cobertura dos pares e a amostra sintética pequena
 limitam conclusões sobre convergência de relatos em operação.
+
+
+O contrato v1 não inclui a classe sugerida na chave. Se dois grupos gerarem o mesmo
+ID de REPORT_CLUSTER, a exportação falha antes de abrir o destino e preserva o lote
+anterior. A revisão humana é necessária para resolver a colisão.
