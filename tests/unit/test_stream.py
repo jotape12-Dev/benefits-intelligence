@@ -206,3 +206,42 @@ def test_merged_refinement_runs_after_authorization(
     result = events(response)[-1][1] if path == PATH else response.json()
     assert result["message"] == "Resultado validado da etapa de IA."
     assert len(calls) == 1 and str(calls[0]) == result["requestId"]
+
+
+@pytest.mark.parametrize("path", ["/v1/diagnoses", PATH])
+@pytest.mark.parametrize("stage", ["client", "refinement"])
+def test_unexpected_refinement_failure_returns_rules(
+    java: Java,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    path: str,
+    stage: str,
+) -> None:
+    from app.api import diagnosis
+
+    monkeypatch.setattr(app.state.settings, "ai_mode", "rules")
+    baseline = post(DIRECT, path="/v1/diagnoses").json()
+    monkeypatch.setattr(app.state.settings, "ai_mode", "replay")
+
+    def broken(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("segredo-modelo: " + DIRECT["question"])
+
+    monkeypatch.setattr(
+        diagnosis,
+        "build_model_client" if stage == "client" else "refine_diagnosis_with_guardrails",
+        broken,
+    )
+    response = post(DIRECT, path=path)
+    if path == PATH:
+        parsed = events(response)
+        assert [name for name, _ in parsed] == ["progress", "result"]
+        assert parsed[0][1]["requestId"] == parsed[1][1]["requestId"]
+        result = parsed[1][1]
+    else:
+        assert response.status_code == 200
+        result = response.json()
+    assert {**result, "requestId": ""} == {**baseline, "requestId": ""}
+    assert result["mode"] == "RULES"
+    assert "segredo-modelo" not in response.text + caplog.text
+    assert DIRECT["question"] not in caplog.text
+    assert "resposta por regras" in caplog.text
