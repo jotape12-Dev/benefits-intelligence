@@ -366,6 +366,7 @@
             "$ref": "#/components/schemas/Cents"
           },
           "localDate": {
+            "description": "Dia civil (AAAA-MM-DD) no fuso America/Sao_Paulo, fixo no servidor, independentemente do fuso do cliente.",
             "format": "date",
             "title": "Localdate",
             "type": "string"

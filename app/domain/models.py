@@ -61,7 +61,13 @@ class Contract(BaseModel):
 
 
 class Filters(Contract):
-    local_date: Date = Field(validation_alias=AliasChoices("localDate", "date"))
+    local_date: Date = Field(
+        validation_alias=AliasChoices("localDate", "date"),
+        description=(
+            "Dia civil (AAAA-MM-DD) no fuso America/Sao_Paulo, fixo no servidor, "
+            "independentemente do fuso do cliente."
+        ),
+    )
     amount_cents: Cents
 
     @field_validator("local_date", mode="before")
