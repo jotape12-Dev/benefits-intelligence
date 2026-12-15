@@ -45,3 +45,5 @@ A análise é em lote diário: o alerta só pode existir quando o dia local da j
 
 ## D15 (CTO, 15/12/2026) — classificador de relatos do M6 como medido
 Teste único (a0160ca, fixtures/m6 v1.1.0): macro-F1 0,688 (52/78) contra 1,000 no dev (66/66): o classificador por regras não generaliza. Decisão: publicar o resultado como está, sem reajuste sobre o teste; classificação tratada como sugestão sujeita a revisão humana. Melhorias futuras exigem novo conjunto de teste independente (v2) da Prova. Alternativa: iterar agora (descartada: contaminaria o teste). Custo: qualidade baixa em 'aceitação' e 'outros' permanece no MVP do M6.
+
+Nota a D15 (parecer Mira, docs/review-m6-relatos.md): resultado 0,688 confirmado (test executado 1x). "Unidade 78/78" é trivial (merchantId já vem no relato) e não deve ser citada como extração. Pendências para M6: REL-1 (export descarta grupo em silêncio) e REL-2 (classe/confirmação invisíveis na UI, o que impede a revisão humana da sugestão).
