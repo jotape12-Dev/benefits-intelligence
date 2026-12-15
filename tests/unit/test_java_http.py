@@ -161,6 +161,9 @@ def test_confirmation_event(kind: str, reason: str, status: str) -> None:
     body = explain(result.value, "r")
     assert body.status == Status.PENDING_CONFIRMATION and body.reason_code == reason
     assert [e.id for e in body.evidence] == [e["eventId"] for e in value["events"]]
+    assert result.value.available_cents_at_decision is None
+    assert body.message.count("R$") == 1 and "compra de R$ 250,00" in body.message
+    assert "availableCentsAtDecision" not in body.model_dump_json()
     assert "aguarda confirmação" in body.message
     assert ("saldo insuficiente" in body.message) == (kind == "CONFIRMATION_DECLINED")
     assert "código" not in body.message and "OTP" not in body.message

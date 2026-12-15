@@ -143,9 +143,6 @@ def explain(decision: Decision, request_id: str) -> DiagnosisResponse:
         sources.append(failure)
         if confirmation == Reason.INSUFFICIENT_FUNDS:
             message += " A confirmação falhou por saldo insuficiente naquele momento."
-            if decision.available_cents_at_decision is not None:
-                failure.fields.append("availableCentsAtDecision")
-                message += f" Saldo na confirmação: {reais(decision.available_cents_at_decision)}."
         else:
             message += " A última confirmação não foi validada."
     return DiagnosisResponse(

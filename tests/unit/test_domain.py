@@ -113,12 +113,13 @@ def test_pending_confirmation_declined() -> None:
         status="PENDING_CONFIRMATION",
         confirmationReason="INSUFFICIENT_FUNDS",
         confirmationEventId="evt2",
-        availableCentsAtDecision=15000,
+        availableCentsAtDecision=None,
     )
     assert (
         answer.status == Status.PENDING_CONFIRMATION and answer.reason_code == "INSUFFICIENT_FUNDS"
     )
-    assert "R$ 150,00" in answer.message and "aguarda confirmação" in answer.message
+    assert "aguarda confirmação" in answer.message and "saldo insuficiente" in answer.message
+    assert "R$" not in answer.message and "availableCentsAtDecision" not in answer.model_dump_json()
 
 
 @pytest.mark.parametrize(
