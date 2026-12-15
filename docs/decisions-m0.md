@@ -39,3 +39,6 @@ Medição real no dev mostrou Fidelidade 6/14 idêntica em A/B/C porque rules.py
 
 ## D13 (CTO, 15/12/2026) — detector do M5
 Manter a REGRA como detector principal; mediana/MAD roda apenas em sombra (comparação, sem gerar alerta operacional). Parecer da Mira (docs/review-wire.md): orçamento top-10/dia não saturou, cobertura (2/4) e tempo até detecção empatam, e a queda de falsos (3→1 no teste) ocorre em ruído estacionário do mesmo simulador, sem prova sob mudança de regime. Alternativa: adotar MAD. Custo: possivelmente mais falsos alertas que o MAD teria evitado. Reavaliar com incidentes e ruído de outra origem.
+
+## D14 (CTO, 15/12/2026) — instante de detecção no M5
+A análise é em lote diário: o alerta só pode existir quando o dia local da janela termina. `detectedAt`/`firstDetectedAt` = 00:00 local seguinte ao dia analisado (America/Sao_Paulo), e o tempo até detecção é medido até esse instante (≈24 h no caso auditado, sem somar 24 h à abertura da loja). `episodeKey` e o UUIDv5 seguem o contrato: data local de `firstDetectedAt`. Alternativa: fechamento da loja (19,5 h); descartada por supor uma execução que o projeto não tem. Custo: métrica mais conservadora.
