@@ -12,4 +12,4 @@ categoria: "ALIMENTACAO"
 
 A carteira `ALIMENTACAO` do programa fictício destina-se exclusivamente a compras em estabelecimentos credenciados na categoria `ALIMENTACAO`, como supermercados, mercados de bairro, mercearias e açougues cadastrados na rede de demonstração.
 
-A carteira `ALIMENTACAO` não pode ser utilizada em estabelecimentos cadastrados apenas como `REFEICAO`, nem em categorias fora do escopo do programa inicial (como combustível, farmácia ou transporte).
+A carteira `ALIMENTACAO` não pode ser utilizada em estabelecimentos cadastrados apenas como `REFEICAO`, nem em categorias fora do escopo do programa inicial.

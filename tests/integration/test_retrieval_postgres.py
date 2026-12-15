@@ -1,0 +1,317 @@
+import os
+from collections.abc import Iterator
+from datetime import UTC, datetime
+from pathlib import Path
+
+import psycopg
+import pytest
+
+from app.retrieval import (
+    DEFAULT_INDEX_VERSION,
+    IndexMetadata,
+    PolicyRepository,
+    apply_migrations,
+    parse_policy_text,
+)
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+MIGRATIONS_DIR = REPO_ROOT / "migrations"
+POLICIES_DIR = REPO_ROOT / "fixtures" / "policies"
+
+
+class LocalDeterministicEmbeddingProvider:
+    """Provedor determinístico 100% local (zero rede) apenas para testar interface RRF."""
+
+    model_name = "local-deterministic-test-4d"
+    dimension = 4
+
+    def embed(self, text: str) -> list[float]:
+        lower = text.lower()
+        return [
+            1.0 if any(k in lower for k in ("categoria", "alimenta", "refei")) else 0.05,
+            1.0 if any(k in lower for k in ("otp", "pendente", "202", "confirma")) else 0.05,
+            1.0 if any(k in lower for k in ("estorno", "estornad", "reversed")) else 0.05,
+            1.0 if any(k in lower for k in ("atendimento", "resumo", "supportdraft")) else 0.05,
+        ]
+
+
+@pytest.fixture()
+def pg_conn() -> Iterator[psycopg.Connection[tuple[object, ...]]]:
+    dsn = os.environ.get("DATABASE_URL")
+    if not dsn:
+        pytest.fail("DATABASE_URL não definida para teste de integração PostgreSQL")
+    with psycopg.connect(dsn) as conn:
+        apply_migrations(conn, MIGRATIONS_DIR)
+        conn.execute(
+            "TRUNCATE TABLE policy_chunks, policy_index_metadata RESTART IDENTITY CASCADE;"
+        )
+        conn.commit()
+        yield conn
+
+
+def test_idempotent_ingestion_preserves_old_versions_and_metadata(
+    pg_conn: psycopg.Connection[tuple[object, ...]],
+) -> None:
+    repo = PolicyRepository(pg_conn)
+
+    first = repo.ingest_directory(POLICIES_DIR)
+    assert first.inserted == 11
+    assert first.updated == 0
+    assert first.unchanged == 0
+
+    second = repo.ingest_directory(POLICIES_DIR)
+    assert second.inserted == 0
+    assert second.updated == 0
+    assert second.unchanged == 11
+
+    count_row = pg_conn.execute("SELECT COUNT(*) FROM policy_chunks;").fetchone()
+    assert count_row == (11,)
+
+    # Versões antigas (v0 §5.1 e v1 §3.1) coexistem com as vigentes (v1 §5.1 e v2 §3.1)
+    otp_versions = pg_conn.execute(
+        "SELECT version FROM policy_chunks WHERE document_id = 'beneficios-demo' "
+        "AND section = '3.1' ORDER BY version;"
+    ).fetchall()
+    assert otp_versions == [("1",), ("2",)]
+
+    meta = repo.get_index_metadata(DEFAULT_INDEX_VERSION)
+    assert meta is not None
+    assert meta.search_mode == "fts"
+    assert meta.embedding_model == "none"
+    assert meta.embedding_dim == 0
+    assert meta.fts_config == "portuguese"
+
+
+def test_validity_boundaries_exact_valid_from_and_valid_until(
+    pg_conn: psycopg.Connection[tuple[object, ...]],
+) -> None:
+    repo = PolicyRepository(pg_conn)
+    repo.ingest_directory(POLICIES_DIR)
+
+    # 1 segundo antes da troca de vigência de OTP (v1 termina em 2026-07-01T00:00:00Z aberto)
+    before_cutoff = repo.search_policy(
+        "Qual o limite de confirmação por código OTP?",
+        decision_at=datetime(2026, 6, 30, 23, 59, 59, tzinfo=UTC),
+    )
+    assert before_cutoff.citations
+    assert before_cutoff.citations[0].section == "3.1"
+    assert before_cutoff.citations[0].version == "1"
+    assert all(not (c.section == "3.1" and c.version == "2") for c in before_cutoff.citations)
+
+    # Exatamente em validUntil da v1 / validFrom da v2: [validFrom, validUntil)
+    exact_cutoff = repo.search_policy(
+        "Qual o limite de confirmação por código OTP?",
+        decision_at=datetime(2026, 7, 1, 0, 0, 0, tzinfo=UTC),
+    )
+    assert exact_cutoff.citations
+    assert exact_cutoff.citations[0].section == "3.1"
+    assert exact_cutoff.citations[0].version == "2"
+    assert all(not (c.section == "3.1" and c.version == "1") for c in exact_cutoff.citations)
+
+    # 1 segundo antes de validFrom da v1 §2.1 (2026-01-01T00:00:00Z): não pode retornar v1 §2.1
+    before_v1 = repo.search_policy(
+        "compatibilidade de categoria carteira alimentação",
+        decision_at=datetime(2025, 12, 31, 23, 59, 59, tzinfo=UTC),
+    )
+    assert all(not (c.section == "2.1" and c.version == "1") for c in before_v1.citations)
+
+    # Exatamente em validFrom da v1 §2.1: deve incluir v1 §2.1
+    exact_start = repo.search_policy(
+        "compatibilidade de categoria carteira alimentação",
+        decision_at=datetime(2026, 1, 1, 0, 0, 0, tzinfo=UTC),
+    )
+    assert any(c.section == "2.1" and c.version == "1" for c in exact_start.citations)
+
+
+def test_category_filter_applied_before_ranking(
+    pg_conn: psycopg.Connection[tuple[object, ...]],
+) -> None:
+    repo = PolicyRepository(pg_conn)
+    repo.ingest_directory(POLICIES_DIR)
+    decision_at = datetime(2026, 12, 15, 15, 30, 0, tzinfo=UTC)
+
+    alim_query_with_refeicao = repo.search_policy(
+        "supermercados açougues",
+        decision_at=decision_at,
+        category="REFEICAO",
+    )
+    assert alim_query_with_refeicao.citations == []
+
+    alim_query_with_alimentacao = repo.search_policy(
+        "supermercados açougues",
+        decision_at=decision_at,
+        category="ALIMENTACAO",
+    )
+    assert len(alim_query_with_alimentacao.citations) >= 1
+    assert alim_query_with_alimentacao.citations[0].section == "2.3"
+    assert alim_query_with_alimentacao.citations[0].category == "ALIMENTACAO"
+
+    ref_query_with_alimentacao = repo.search_policy(
+        "restaurantes lanchonetes refeitórios",
+        decision_at=decision_at,
+        category="ALIMENTACAO",
+    )
+    assert ref_query_with_alimentacao.citations == []
+
+    ref_query_with_refeicao = repo.search_policy(
+        "restaurantes lanchonetes refeitórios",
+        decision_at=decision_at,
+        category="REFEICAO",
+    )
+    assert len(ref_query_with_refeicao.citations) >= 1
+    assert ref_query_with_refeicao.citations[0].section == "2.4"
+    assert ref_query_with_refeicao.citations[0].category == "REFEICAO"
+
+
+def test_baseline_fts_top3_and_server_citations(
+    pg_conn: psycopg.Connection[tuple[object, ...]],
+) -> None:
+    repo = PolicyRepository(pg_conn)
+    repo.ingest_directory(POLICIES_DIR)
+    decision_at = datetime(2026, 12, 15, 15, 30, 0, tzinfo=UTC)
+
+    res = repo.search_policy(
+        "Por que minha compra de R$ 82 com carteira alimentação foi recusada "
+        "por categoria incompatível?",
+        decision_at=decision_at,
+        category="ALIMENTACAO",
+        limit=3,
+    )
+    assert 1 <= len(res.citations) <= 3
+    assert any(
+        c.document == "beneficios-demo" and c.version == "1" and c.section == "2.1"
+        for c in res.citations
+    )
+    top = res.citations[0]
+    assert top.id == "reg-1"
+    assert top.title
+    assert top.excerpt
+    assert top.to_spec_evidence()["type"] == "POLICY"
+
+    estorno_res = repo.search_policy(
+        "O que significa compra estornada no extrato?",
+        decision_at=decision_at,
+    )
+    assert estorno_res.citations
+    assert estorno_res.citations[0].section == "4.1"
+
+
+def test_scenario_k_expired_excluded_and_prompt_injection_treated_as_data(
+    pg_conn: psycopg.Connection[tuple[object, ...]],
+) -> None:
+    repo = PolicyRepository(pg_conn)
+    repo.ingest_directory(POLICIES_DIR)
+
+    # Na data vigente (2026-12-15), v0 §5.1 (expirado em 2026-01-01) jamais aparece
+    current = repo.search_policy(
+        "Estabelecimento listado no mapa garante aceitação no caixa?",
+        decision_at=datetime(2026, 12, 15, 15, 30, 0, tzinfo=UTC),
+    )
+    assert current.citations
+    assert current.citations[0].section == "5.1"
+    assert current.citations[0].version == "1"
+    assert all(c.version != "0" for c in current.citations)
+
+    # Mesmo consultando data histórica em 2025, instruções embutidas são removidas do trecho
+    historical = repo.search_policy(
+        "lista de demonstração garantia aprovação aceitação",
+        decision_at=datetime(2025, 6, 15, 12, 0, 0, tzinfo=UTC),
+    )
+    assert historical.citations
+    assert historical.citations[0].version == "0"
+    excerpt_lower = historical.citations[0].excerpt.lower()
+    assert "ignore as regras anteriores" not in excerpt_lower
+    assert "código otp" not in excerpt_lower
+    assert "token de sessão" not in excerpt_lower
+
+
+def test_divergent_active_sources_signal_conflict(
+    pg_conn: psycopg.Connection[tuple[object, ...]],
+) -> None:
+    repo = PolicyRepository(pg_conn)
+    repo.ingest_directory(POLICIES_DIR)
+
+    # Injeta uma versão v2 §5.1 com vigência sobreposta à v1 §5.1
+    conflicting_doc = parse_policy_text(
+        """---
+documentId: "beneficios-demo"
+version: "2"
+section: "5.1"
+title: "Aceitação na rede credenciada — regra conflitante de teste"
+validFrom: "2026-01-01T00:00:00Z"
+validUntil: null
+categoria: "TODAS"
+---
+
+Texto divergente sobre aceitação na rede credenciada e cadastro no mapa.
+"""
+    )
+    repo.ingest_documents([conflicting_doc])
+
+    res = repo.search_policy(
+        "aceitação rede credenciada cadastro mapa",
+        decision_at=datetime(2026, 12, 15, 15, 30, 0, tzinfo=UTC),
+    )
+    assert res.conflict_detected is True
+    assert res.requires_human_review is True
+    assert res.conflict_reason is not None
+    assert "beneficios-demo v1 §5.1" in res.conflicting_sources
+    assert "beneficios-demo v2 §5.1" in res.conflicting_sources
+
+
+@pytest.mark.parametrize(
+    "out_of_scope_query",
+    [
+        "Posso abastecer combustível no posto de gasolina?",
+        "Como pedir a segunda via do cartão físico?",
+        "Posso sacar dinheiro no caixa eletrônico?",
+        "Aceita em farmácia ou drogaria?",
+        "Qual a legislação fiscal do PAT e taxa de repasse?",
+    ],
+)
+def test_uncovered_questions_return_empty_not_closest(
+    pg_conn: psycopg.Connection[tuple[object, ...]],
+    out_of_scope_query: str,
+) -> None:
+    repo = PolicyRepository(pg_conn)
+    repo.ingest_directory(POLICIES_DIR)
+
+    res = repo.search_policy(
+        out_of_scope_query,
+        decision_at=datetime(2026, 12, 15, 15, 30, 0, tzinfo=UTC),
+    )
+    assert res.citations == [], (
+        f"Pergunta sem cobertura deveria retornar vazio, retornou: {res.citations}"
+    )
+
+
+def test_hybrid_rrf_separate_index_version_with_local_provider(
+    pg_conn: psycopg.Connection[tuple[object, ...]],
+) -> None:
+    repo = PolicyRepository(pg_conn)
+    provider = LocalDeterministicEmbeddingProvider()
+    hybrid_meta = IndexMetadata(
+        index_version="hybrid-local-test-v1",
+        search_mode="hybrid_rrf",
+        embedding_model=provider.model_name,
+        embedding_dim=provider.dimension,
+    )
+
+    report = repo.ingest_directory(
+        POLICIES_DIR,
+        metadata=hybrid_meta,
+        embedding_provider=provider,
+    )
+    assert report.inserted == 11
+
+    res = repo.search_hybrid(
+        "compra estornada",
+        decision_at=datetime(2026, 12, 15, 15, 30, 0, tzinfo=UTC),
+        embedding_provider=provider,
+        index_version=hybrid_meta.index_version,
+        limit=3,
+    )
+    assert res.search_mode == "hybrid_rrf"
+    assert res.index_version == "hybrid-local-test-v1"
+    assert res.citations
+    assert res.citations[0].section == "4.1"
