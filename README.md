@@ -7,8 +7,9 @@ fictícios. O contrato Java está aprovado. A integração com M1 está pendente
 ## Execução local
 
 Use Python 3.15 (testado com 3.15.3), Make, Docker e Compose v2 com suporte
-a `up --wait`. O Makefile aceita o plugin ou o binário `docker-compose` no
-PATH ou em `.venv/bin`. A primeira instalação precisa de rede.
+a `up --wait`. O Makefile prefere `docker compose` e aceita o binário
+`docker-compose` em `.venv/bin` ou no PATH. Com Compose disponível no sistema,
+`make up` funciona antes de `make install`. A primeira instalação precisa de rede.
 
 ```sh
 make install
@@ -23,8 +24,8 @@ make down
 ```
 
 Execute `doctor` antes de iniciar. Ele exige a porta local `API_PORT` livre
-e também verifica JDK 17 e os clones `JAVA_CLONE` e `IOS_CLONE` para o futuro
-fluxo completo. Os testes unitários e a stack atual funcionam sem esses
+e verifica JDK 17 e `JAVA_CLONE`. A ausência de `IOS_CLONE` gera um aviso
+opcional para M7. Os testes unitários e a stack atual funcionam sem esses
 clones ou JDK. Ajuste a porta dos exemplos se mudar `API_PORT`. As variáveis
 do processo têm precedência sobre `.env`. Apenas `AI_MODE=rules` e orçamento
 externo zero são aceitos. Não há chamadas ao Java ou a provedores.
@@ -40,10 +41,17 @@ executa uma consulta vetorial, com HTTP 503 em caso de indisponibilidade.
 ## Verificação
 
 `make install` cria o venv com `python3 -m venv .venv` e instala as versões
-diretas e transitivas de `requirements.lock`. Para renovar o lock, use um venv
-novo e instale as dependências de `project.dependencies` e `dependency-groups.dev`
-do pyproject, depois execute `python -m pip freeze > requirements.lock` e valide
-em ambiente limpo. A imagem local inclui as ferramentas de teste do mesmo lock.
+diretas e transitivas de `requirements.lock` e `requirements-dev.lock`, com
+verificação SHA-256. A imagem usa apenas o primeiro. Para renovar, use
+`pip-tools==7.7.0` em um venv separado. Gere dois arquivos de entrada com
+uma dependência por linha a partir de `project.dependencies` e
+`dependency-groups.dev` do pyproject. Para cada um, execute
+`pip-compile --generate-hashes --strip-extras --no-header --no-annotate --no-emit-index-url --no-emit-trusted-host -o <destino.lock> <entrada.in>`.
+Mantenha as versões compartilhadas iguais e valide com instalação limpa.
+
+Para executar o Python fora do Compose, ajuste `DB_HOST`, `DB_PORT`, `DB_NAME`,
+`DB_USER` e `DB_PASSWORD_FILE` para um banco de testes com pgvector. A senha
+fica em arquivo local. O Compose mantém o banco isolado e os padrões internos.
 
 `make test` executa Ruff, mypy estrito e pytest. A CI local também descreve
 um teste de saúde com PostgreSQL. Os alvos `seed`, `test-integration` e `demo`

@@ -19,6 +19,11 @@ class Settings(BaseSettings):
     external_ai_daily_budget_usd: int = Field(default=0, ge=0, le=0)
     enable_merchants: bool = False
     enable_streaming: bool = False
+    db_host: str = Field(default="db", min_length=1)
+    db_port: int = Field(default=5432, ge=1, le=65535)
+    db_name: str = Field(default="intelligence", min_length=1)
+    db_user: str = Field(default="intelligence", min_length=1)
+    db_password_file: Path = Path("/run/secrets/db_password")
     api_port: int = Field(default=18000, ge=1, le=65535)
     java_clone: Path = Path("../beneficios-api")
     ios_clone: Path = Path("../beneficios-ios")

@@ -33,24 +33,26 @@ def main() -> int:
     except ValueError:
         print("Configuração inválida. Revise as variáveis de ambiente.")
         return 1
-    compose = ["docker-compose"] if shutil.which("docker-compose") else ["docker", "compose"]
     java = tool_version("java", "-version")
     docker = tool_version("docker", "version", "--format", "{{.Server.Version}}")
-    plugin = tool_version(*compose, "version", "--short")
+    plugin = tool_version("docker", "compose", "version", "--short")
+    if not plugin and shutil.which("docker-compose"):
+        plugin = tool_version("docker-compose", "version", "--short")
     checks = {
         f"Python {platform.python_version()}": sys.version_info[:2] == (3, 15),
         f"Docker Engine {docker or '-'}": docker is not None,
         f"Compose {plugin or '-'}": plugin is not None and int(plugin.split(".")[0]) >= 2,
         f"Java {java or '-'}": java is not None and java.startswith("17."),
         "JAVA_CLONE (mvnw)": (config.java_clone / "mvnw").is_file(),
-        "IOS_CLONE (Package.swift)": (config.ios_clone / "Package.swift").is_file(),
         f"API 127.0.0.1:{config.api_port} livre": port_free(config.api_port),
     }
     for label, ok in checks.items():
         print(label, "OK" if ok else "FALHA")
+    ios = (config.ios_clone / "Package.swift").is_file()
+    print("IOS_CLONE [opcional M7]", "OK" if ios else "ausente")
     for name in ("fastapi", "psycopg", "ruff", "mypy", "pytest"):
         print(name, version(name))
-    print("PostgreSQL 5432 interno. Sem publicação no host.")
+    print(f"PostgreSQL {config.db_port}. O Compose não publica o banco no host.")
     return int(not all(checks.values()))
 
 

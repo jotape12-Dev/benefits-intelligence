@@ -21,7 +21,7 @@ def test_health(monkeypatch: pytest.MonkeyPatch) -> None:
 async def check_health(monkeypatch: pytest.MonkeyPatch) -> None:
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-        monkeypatch.setattr(health, "database_ready", lambda: False)
+        monkeypatch.setattr(health, "database_ready", lambda config: False)
         assert (await client.get("/health/live")).json() == {"status": "ok"}
         failed = await client.get("/health/ready")
         assert failed.status_code == 503
@@ -29,7 +29,7 @@ async def check_health(monkeypatch: pytest.MonkeyPatch) -> None:
             "status": "unavailable",
             "requestId": str(UUID(failed.json()["requestId"])),
         }
-        monkeypatch.setattr(health, "database_ready", lambda: True)
+        monkeypatch.setattr(health, "database_ready", lambda config: True)
         ready = await client.get("/health/ready")
         assert ready.status_code == 200
         assert ready.json() == {"status": "ready"}
@@ -41,7 +41,7 @@ def test_database_error(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(Path, "read_text", lambda self: "fake")
     monkeypatch.setattr(psycopg, "connect", fail)
-    assert not health.database_ready()
+    assert not health.database_ready(Settings())
 
 
 def test_fake_isolation() -> None:
@@ -61,3 +61,49 @@ def test_config(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("EXTERNAL_AI_DAILY_BUDGET_USD", "1")
     with pytest.raises(ValueError):
         Settings()
+
+
+def test_database_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    secret = tmp_path / "password"
+    secret.write_text("fake\n")
+    for name, value in {
+        "HOST": "127.0.0.1",
+        "PORT": "55432",
+        "NAME": "test",
+        "USER": "tester",
+        "PASSWORD_FILE": str(secret),
+    }.items():
+        monkeypatch.setenv("DB_" + name, value)
+    observed: dict[str, object] = {}
+
+    def connect(**kwargs: object) -> None:
+        observed.update(kwargs)
+        raise psycopg.OperationalError()
+
+    monkeypatch.setattr(psycopg, "connect", connect)
+    assert not health.database_ready(Settings())
+    assert (
+        observed.items()
+        >= {
+            "host": "127.0.0.1",
+            "port": 55432,
+            "dbname": "test",
+            "user": "tester",
+            "password": "fake",
+        }.items()
+    )
+
+
+def test_doctor_ios_optional(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from app import doctor
+
+    monkeypatch.setenv("IOS_CLONE", str(tmp_path / "absent"))
+    monkeypatch.setenv("JAVA_CLONE", str(tmp_path))
+    monkeypatch.setattr(doctor, "tool_version", lambda *args: "17.0.1")
+    monkeypatch.setattr(doctor, "port_free", lambda port: True)
+    assert doctor.main() == 1
+    (tmp_path / "mvnw").touch()
+    assert doctor.main() == 0
+    assert "IOS_CLONE [opcional M7] ausente" in capsys.readouterr().out

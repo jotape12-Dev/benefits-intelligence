@@ -1,20 +1,22 @@
-from pathlib import Path
 from uuid import uuid4
 
 import psycopg
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
+
+from app.config import Settings
 
 router = APIRouter(prefix="/health")
 
 
-def database_ready() -> bool:
+def database_ready(settings: Settings) -> bool:
     try:
         with psycopg.connect(
-            host="db",
-            dbname="intelligence",
-            user="intelligence",
-            password=Path("/run/secrets/db_password").read_text().strip(),
+            host=settings.db_host,
+            port=settings.db_port,
+            dbname=settings.db_name,
+            user=settings.db_user,
+            password=settings.db_password_file.read_text().strip(),
             connect_timeout=2,
             options="-c statement_timeout=1500",
         ) as conn:
@@ -29,7 +31,7 @@ def live() -> dict[str, str]:
 
 
 @router.get("/ready")
-def ready() -> JSONResponse:
-    if not database_ready():
+def ready(request: Request) -> JSONResponse:
+    if not database_ready(request.app.state.settings):
         return JSONResponse({"status": "unavailable", "requestId": str(uuid4())}, status_code=503)
     return JSONResponse({"status": "ready"})
