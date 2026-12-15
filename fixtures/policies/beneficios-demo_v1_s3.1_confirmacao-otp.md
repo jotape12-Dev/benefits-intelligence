@@ -5,7 +5,7 @@ section: "3.1"
 title: "Confirmação por código de uso único (OTP) — versão histórica"
 validFrom: "2026-01-01T00:00:00Z"
 validUntil: "2026-07-01T00:00:00Z"
-categoria: "TODAS"
+category: "TODAS"
 ---
 
 # 3.1 Confirmação por código de uso único (OTP) — versão histórica

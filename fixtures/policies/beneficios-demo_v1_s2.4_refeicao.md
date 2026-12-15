@@ -5,7 +5,7 @@ section: "2.4"
 title: "Escopo da carteira Refeição"
 validFrom: "2026-01-01T00:00:00Z"
 validUntil: null
-categoria: "REFEICAO"
+category: "REFEICAO"
 ---
 
 # 2.4 Escopo da carteira Refeição

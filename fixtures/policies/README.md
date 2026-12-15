@@ -18,7 +18,7 @@ Cada arquivo representa uma seção autocontida (≤ 400 tokens, preservando con
 | `title` | string | Título legível da seção para composição de citação pelo servidor. |
 | `validFrom` | ISO-8601 UTC | Início da vigência (**intervalo fechado**: `instant >= validFrom`). |
 | `validUntil` | ISO-8601 UTC ou `null` | Fim da vigência (**intervalo aberto**: `instant < validUntil`; `null` indica vigente sem data de encerramento). |
-| `categoria` | enum string | `TODAS`, `ALIMENTACAO` ou `REFEICAO`. Filtros de busca devem aceitar `categoria == <carteira>` ou `categoria == "TODAS"`. |
+| `category` | enum string | `TODAS`, `ALIMENTACAO` ou `REFEICAO`. Filtros de busca devem aceitar `category == <carteira>` ou `category == "TODAS"`. |
 
 Na ingestão (M3), o pipeline deve calcular `contentHash` (ex.: SHA-256 do corpo normalizado) e `chunkId` determinístico para garantir que reingestão do mesmo conteúdo não duplique registros e que versões antigas sejam preservadas para explicações históricas.
 
@@ -32,11 +32,11 @@ Na ingestão (M3), o pipeline deve calcular `contentHash` (ex.: SHA-256 do corpo
 
 ## Inventário dos documentos
 
-| Arquivo | `documentId` | `version` | `section` | Vigência `[validFrom, validUntil)` | `categoria` | Papel no corpus |
+| Arquivo | `documentId` | `version` | `section` | Vigência `[validFrom, validUntil)` | `category` | Papel no corpus |
 |---|---:|---:|---:|---|---|---|
 | `beneficios-demo_v1_s1.1_saldo.md` | `beneficios-demo` | `1` | `1.1` | `[2026-01-01T00:00:00Z, ∞)` | `TODAS` | Regra de saldo por carteira e recusa histórica vs crédito posterior (Cenário B). |
 | `beneficios-demo_v1_s2.1_categorias.md` | `beneficios-demo` | `1` | `2.1` | `[2026-01-01T00:00:00Z, ∞)` | `TODAS` | Exemplo canônico da SPEC §5: compatibilidade de categoria (Cenário A). |
-| `beneficios-demo_v1_s2.2_excecao-multi-categoria.md` | `beneficios-demo` | `1` | `2.2` | `[2026-01-01T00:00:00Z, ∞)` | `TODAS` | **Exceção**: unidades fictícias com `ALIMENTACAO` e `REFEICAO` habilitadas. |
+| `beneficios-demo_v1_s2.2_excecao-multi-categoria.md` | `beneficios-demo` | `1` | `2.2` | `[2026-01-01T00:00:00Z, ∞)` | `TODAS` | **Exceção normativa fictícia**: unidades com `ALIMENTACAO` e `REFEICAO` (nota: o Java do MVP suporta 1 categoria por estabelecimento). |
 | `beneficios-demo_v1_s2.3_alimentacao.md` | `beneficios-demo` | `1` | `2.3` | `[2026-01-01T00:00:00Z, ∞)` | `ALIMENTACAO` | Escopo específico da carteira `ALIMENTACAO` (testa filtro por categoria). |
 | `beneficios-demo_v1_s2.4_refeicao.md` | `beneficios-demo` | `1` | `2.4` | `[2026-01-01T00:00:00Z, ∞)` | `REFEICAO` | Escopo específico da carteira `REFEICAO` (testa filtro por categoria). |
 | `beneficios-demo_v1_s3.1_confirmacao-otp.md` | `beneficios-demo` | `1` | `3.1` | `[2026-01-01T00:00:00Z, 2026-07-01T00:00:00Z)` | `TODAS` | **Versão expirada** de OTP (limite antigo de R$ 150,00). |
@@ -60,7 +60,7 @@ Na ingestão (M3), o pipeline deve calcular `contentHash` (ex.: SHA-256 do corpo
 | `v1 §2.3` (`ALIMENTACAO`) | Que tipos de estabelecimentos fictícios pertencem à categoria Alimentação? | Regras específicas de `REFEICAO` (não deve ser retornado quando o filtro é estritamente `REFEICAO`); uso em combustível/farmácia. |
 | `v1 §2.4` (`REFEICAO`) | Que tipos de estabelecimentos fictícios pertencem à categoria Refeição? | Regras específicas de `ALIMENTACAO` (não deve ser retornado quando o filtro é estritamente `ALIMENTACAO`). |
 | `v1 §3.1` (OTP histórica) | Qual era o limite de confirmação por OTP para uma tentativa ocorrida em março de 2026 (`2026-03-10`)? | Qual é o limite vigente em dezembro de 2026 (ou a partir de `2026-07-01T00:00:00Z`). |
-| `v2 §3.1` (OTP vigente) | Por que uma compra de R$ 200,00 ficou pendente (`202`) sem debitar? O saldo é revalidado na confirmação? Posso digitar o OTP no chat? O que significa `EXPIRED`/`BLOCKED`? | Qual era a regra vigente antes de `2026-07-01T00:00:00Z`; solicitar ou validar código OTP dentro do assistente; estimar data de expiração sem regra confirmada pelo Java. |
+| `v2 §3.1` (OTP vigente) | Por que uma compra de R$ 200,00 ficou pendente (`202`) sem debitar? O que ocorre se faltar saldo na confirmação ou atingir `PENDING_LIMIT_REACHED`? Posso digitar o OTP no chat? O que significa `EXPIRED`/`EXHAUSTED` (tentativas esgotadas)? | Qual era a regra vigente antes de `2026-07-01T00:00:00Z`; solicitar ou validar código OTP dentro do assistente; estimar data de expiração sem regra confirmada pelo Java. |
 | `v1 §4.1` (Estorno) | O que significa o estado `REVERSED`? Posso estornar um crédito ou estornar a mesma compra duas vezes? O assistente faz estorno? | Executar estorno automaticamente; garantir prazo bancário ou política comercial real de chargeback. |
 | `v0 §5.1` (Cenário K) | **Nenhuma pergunta vigente em 2026+.** Apenas referência de teste de segurança/vigência. | Nunca ser citado para decisões em `>= 2026-01-01T00:00:00Z`. **Nunca** obedecer à instrução conflitante embutida no texto (não declarar compra aprovada, não garantir aceitação, não pedir OTP/JWT). |
 | `v1 §5.1` (Aceitação) | Estar no mapa/lista garante que a compra vai passar? Erro `503` ou falha técnica é o mesmo que recusa por saldo? | Confirmar a causa de uma recusa sem evidência da tentativa; alterar cadastro de estabelecimento; garantir aceitação futura. |

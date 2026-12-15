@@ -5,7 +5,7 @@ section: "3.1"
 title: "Confirmação por código de uso único (OTP) para compras de alto valor"
 validFrom: "2026-07-01T00:00:00Z"
 validUntil: null
-categoria: "TODAS"
+category: "TODAS"
 ---
 
 # 3.1 Confirmação por código de uso único (OTP) para compras de alto valor
@@ -14,7 +14,7 @@ A partir de `2026-07-01T00:00:00Z`, compras a partir do limite configurável de 
 
 Regras da pendência e confirmação:
 
-- **Sem débito enquanto pendente:** a resposta `202` representa pendência sem lançamento financeiro no extrato.
-- **Revalidação na confirmação:** ao confirmar o código no fluxo oficial, o servidor revalida o saldo disponível e o estado da carteira antes de efetivar o débito (`APPROVED`).
-- **Expiração ou bloqueio:** caso o prazo de confirmação expire (`EXPIRED`) ou o limite de tentativas de código seja atingido (`BLOCKED`), a compra não é efetivada. O titular deve seguir a orientação do estado confirmado sem insistir em novas tentativas enquanto houver bloqueio.
-- **Segurança do código:** o código OTP é de uso exclusivo no fluxo oficial de confirmação. O colaborador nunca deve digitar ou enviar o código OTP no assistente de diagnóstico nem compartilhá-lo com terceiros.
+- **Sem débito enquanto pendente:** a resposta `202` representa pendência sem lançamento financeiro no extrato. Há limite de pendências abertas simultâneas; se atingido, uma nova tentativa é recusada por `PENDING_LIMIT_REACHED`.
+- **Revalidação na confirmação:** ao confirmar o código no fluxo oficial, o servidor revalida o saldo antes de efetivar o débito (`APPROVED`). Se o saldo for insuficiente na confirmação, a compra permanece pendente (`PENDING_CONFIRMATION`) dentro do prazo, sem consumir tentativa de OTP.
+- **Expiração ou tentativas esgotadas:** se o prazo expirar (`EXPIRED`) ou o limite de tentativas do código (padrão 3) for atingido (`EXHAUSTED`), a compra não é efetivada e não pode mais ser confirmada.
+- **Segurança do código:** o OTP é exclusivo do fluxo oficial. Nunca digite ou compartilhe o código no assistente de diagnóstico.

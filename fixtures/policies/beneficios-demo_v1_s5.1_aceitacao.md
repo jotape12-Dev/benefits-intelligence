@@ -5,7 +5,7 @@ section: "5.1"
 title: "Aceitação na rede credenciada e divergências no caixa"
 validFrom: "2026-01-01T00:00:00Z"
 validUntil: null
-categoria: "TODAS"
+category: "TODAS"
 ---
 
 # 5.1 Aceitação na rede credenciada e divergências no caixa
