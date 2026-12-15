@@ -141,6 +141,27 @@ e a guarda de entrada; antes disso, falhas usam o status HTTP normal. Por isso
 conexão interrompida. Desconectar cancela o trabalho pendente; só há leituras, e a
 solicitação continua contando no limite.
 
+## Operação da rede e alternativas (M6)
+
+Exige `ENABLE_MERCHANTS=true`; desligado, as rotas respondem 503.
+
+**Fila operacional.** Painel em `/ops` e rotas `GET /v1/ops/alerts`, `GET /v1/ops/alerts/{id}`
+e `POST /v1/ops/alerts/{id}/reviews` (`state`, `version`, `justification`). Usam um token
+sintético próprio, lido de `OPS_TOKEN_FILE` (`.local/ops_token`, criado por `make up`);
+JWT de colaborador ou RH não é aceito. Versão desatualizada responde 409. Transições:
+`OPEN`→`IN_REVIEW`/`DISMISSED`; `IN_REVIEW`→`OPEN`/`CONFIRMED`/`DISMISSED`;
+`CONFIRMED`→`IN_REVIEW`/`RESOLVED`; `DISMISSED` e `RESOLVED`→`IN_REVIEW`. Os alertas vêm do
+JSONL em `OPS_ALERTS_FILE` (padrão: o exemplo do contrato, não a saída do detector). No
+compose, coloque o arquivo em `.local/ops/` e use `OPS_ALERTS_FILE=/ops-input/<arquivo>`.
+As revisões ficam em SQLite (`OPS_DB_FILE`), somente por inserção, para uma única instância.
+Nenhuma revisão altera cadastro, elegibilidade ou dinheiro.
+
+**Alternativas.** `GET /v1/merchants/nearby?category=REFEICAO` com `lat` e `lon` (e `radiusM`,
+500 a 5000, padrão 2000) ou `neighborhood`. Exige o JWT do colaborador, validado no Java.
+A posição é arredondada a duas casas, a distância sai em faixas de 500 m e nada disso é
+registrado; mantenha o log de acesso desligado, pois a posição vai na URL. A unidade sem
+sinal vigente aparece como `dados insuficientes`.
+
 `GET /v1/attempts` aceita `from` e `to` com fuso, janela de até 30 dias,
 `cursor` opaco e `limit` de 1 a 50 (padrão 20). A lista contém projeções
 mínimas sem motivo de confirmação. O diagnóstico detalhado de pendência

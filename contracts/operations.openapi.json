@@ -1,6 +1,127 @@
 {
   "components": {
     "schemas": {
+      "Merchant": {
+        "additionalProperties": false,
+        "properties": {
+          "approximateDistanceM": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approximatedistancem"
+          },
+          "category": {
+            "enum": [
+              "ALIMENTACAO",
+              "REFEICAO"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "dataAsOf": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataasof"
+          },
+          "merchantId": {
+            "title": "Merchantid",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "neighborhood": {
+            "title": "Neighborhood",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "RECENT_ACTIVITY",
+              "UNDER_VERIFICATION",
+              "INSUFFICIENT_DATA"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "statusLabel": {
+            "title": "Statuslabel",
+            "type": "string"
+          }
+        },
+        "required": [
+          "merchantId",
+          "name",
+          "category",
+          "neighborhood",
+          "approximateDistanceM",
+          "status",
+          "statusLabel",
+          "dataAsOf"
+        ],
+        "title": "Merchant",
+        "type": "object"
+      },
+      "Merchants": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Merchant"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "notice": {
+            "title": "Notice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "notice"
+        ],
+        "title": "Merchants",
+        "type": "object"
+      },
+      "MerchantsError": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              401,
+              403,
+              422,
+              429,
+              503
+            ],
+            "title": "Code",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "MerchantsError",
+        "type": "object"
+      },
       "OpsError": {
         "additionalProperties": false,
         "properties": {
@@ -63,6 +184,10 @@
       }
     },
     "securitySchemes": {
+      "HTTPBearer": {
+        "scheme": "bearer",
+        "type": "http"
+      },
       "OperatorBearer": {
         "scheme": "bearer",
         "type": "http"
@@ -75,6 +200,160 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/v1/merchants/nearby": {
+      "get": {
+        "operationId": "merchants_nearby_v1_merchants_nearby_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "enum": [
+                "ALIMENTACAO",
+                "REFEICAO"
+              ],
+              "title": "Category",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lat",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lat"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lon",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lon"
+            }
+          },
+          {
+            "in": "query",
+            "name": "radiusM",
+            "required": false,
+            "schema": {
+              "default": 2000,
+              "maximum": 5000,
+              "minimum": 500,
+              "title": "Radiusm",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "neighborhood",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Neighborhood"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Merchants"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantsError"
+                }
+              }
+            },
+            "description": "Sessão inválida."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantsError"
+                }
+              }
+            },
+            "description": "Perfil sem permissão."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantsError"
+                }
+              }
+            },
+            "description": "Entrada inválida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantsError"
+                }
+              }
+            },
+            "description": "Limite de solicitações atingido."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantsError"
+                }
+              }
+            },
+            "description": "Serviço temporariamente indisponível."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Merchants Nearby"
+      }
+    },
     "/v1/ops/alerts": {
       "get": {
         "operationId": "list_alerts_v1_ops_alerts_get",
