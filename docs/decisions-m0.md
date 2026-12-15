@@ -29,3 +29,16 @@ Em `PENDING_CONFIRMATION` com último evento `CONFIRMATION_DECLINED/INSUFFICIENT
 
 ## D11 (CTO, 15/12/2026) — outcome por estado (alinha regras ao gabarito revisado)
 Medição real no dev mostrou Fidelidade 6/14 idêntica em A/B/C porque rules.py devolve EXPLAINED onde o gabarito (test-v1/v2, revisado pela Mira) espera STATUS_ONLY. Regra única: `EXPLAINED` somente quando há CAUSA de recusa a explicar (DECLINED com INSUFFICIENT_FUNDS, CATEGORY_MISMATCH ou PENDING_LIMIT_REACHED, com a evidência completa). `STATUS_ONLY` quando o Java prova o estado mas não há recusa a explicar: APPROVED, REVERSED, PENDING_CONFIRMATION (inclui falha de confirmação), EXPIRED, EXHAUSTED. Alternativa descartada: reescrever o gabarito congelado (custo: test-v3 e perda de revisão). Contradição entre texto e tentativa continua NEEDS_SELECTION (D9); dois valores no texto (compra e saldo) NÃO são contradição: só se compara o valor ligado à compra/tentativa.
+
+## D12 (CTO, 15/12/2026) — escolhas do M6 (proposta da Forja, feat/ops 3c3a68d)
+(a) Revisões em SQLite próprio (lock por PK alert_id+version, trilha só de inserção): aprovado para demo local de instância única. Alternativa: PostgreSQL do serviço. Custo: não escala para várias instâncias; o arquivo precisa persistir em volume e sobreviver a `make down`.
+(b) Operador = token sintético em OPS_TOKEN_FILE; JWT de RH/colaborador não vale: aprovado.
+(c) Transições de estado definidas no README: aprovadas sob revisão da Mira.
+(d) `/v1/merchants/nearby` exige JWT do colaborador validado no Java: aprovado.
+(e) Arquivo de alertas como base de estado/versão: aprovado; o exemplo do contrato NÃO vale para o aceite — a demo do M6 usa a saída do detector e os relatos da Vitral.
+
+## D13 (CTO, 15/12/2026) — detector do M5
+Manter a REGRA como detector principal; mediana/MAD roda apenas em sombra (comparação, sem gerar alerta operacional). Parecer da Mira (docs/review-wire.md): orçamento top-10/dia não saturou, cobertura (2/4) e tempo até detecção empatam, e a queda de falsos (3→1 no teste) ocorre em ruído estacionário do mesmo simulador, sem prova sob mudança de regime. Alternativa: adotar MAD. Custo: possivelmente mais falsos alertas que o MAD teria evitado. Reavaliar com incidentes e ruído de outra origem.
+
+## D14 (CTO, 15/12/2026) — instante de detecção no M5
+A análise é em lote diário: o alerta só pode existir quando o dia local da janela termina. `detectedAt`/`firstDetectedAt` = 00:00 local seguinte ao dia analisado (America/Sao_Paulo), e o tempo até detecção é medido até esse instante (≈24 h no caso auditado, sem somar 24 h à abertura da loja). `episodeKey` e o UUIDv5 seguem o contrato: data local de `firstDetectedAt`. Alternativa: fechamento da loja (19,5 h); descartada por supor uma execução que o projeto não tem. Custo: métrica mais conservadora.
