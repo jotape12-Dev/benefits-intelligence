@@ -3,15 +3,16 @@
 ## Preparar a fila
 
 Execute na raiz de uma worktree própria, com `make install`, Docker Compose e JDK 17.
-O repositório precisa conter o commit do Vitral `a0160ca` (inclui D14 de `0378155`).
-Ajuste os caminhos para o clone que contém o Java e o JSONL de desenvolvimento entregue
-pelo Vitral. Este último é uma entrada local, sem textos brutos. O script confere seu
+O repositório precisa conter o commit do Vitral `6faa597` (REL-1, agrupador de `a0160ca` e D14 de `0378155`).
+Ajuste os caminhos para o clone que contém o Java e os JSONLs de desenvolvimento entregues
+pelo Vitral. Ambos são entradas locais sem textos brutos. O script confere os hashes
 SHA-256. Não execute o gabarito M6. Reserve portas livres para este projeto.
 
 ```sh
 export JAVA_API_CLONE=../beneficios-api-trilho JAVA_API_REF=dbc956c
 export JAVA_DATASET=forjam6 JAVA_PORT=19872 API_PORT=19871
 export OPS_GROUPS_FILE=../benefits-intelligence-vitral-m5/.local/m6-dev/groups.jsonl
+export OPS_REPORTS_FILE_DEV=../benefits-intelligence-vitral-m5/.local/m6-dev/review.jsonl
 export ENABLE_MERCHANTS=true OPS_ALERTS_FILE=/ops-input/m6.jsonl
 sh scripts/prepare_ops.sh
 make up
@@ -99,3 +100,34 @@ outras operações financeiras neste dataset durante as três fases. Um 429
 permite uma nova leitura após o prazo de `Retry-After`, com conferência do
 `requestId`. As fases gravam apenas hashes, ID do alerta e versão em
 `.local/m6-check.json`.
+
+## Revisar relatos (REL-2)
+
+Em **Revisar relatos sintéticos**, escolha um relato ou abra um grupo e use
+o botão de revisão de um de seus membros. O painel distingue a sugestão
+automática da classe escolhida pelo operador. O macro-F1 de **0,688** é o
+resultado do teste sintético publicado pelo Vitral em `9b09ff0`, não uma
+probabilidade por relato. A Forja não executou o gabarito M6.
+
+A projeção auxiliar de `6faa597` traz 66 relatos dev vinculados, quando
+agrupados, aos 19 alertas de relatos. A demonstração acrescenta três relatos
+ao grupo DEMO, totalizando 69. A classe sugerida fica preservada. É possível
+confirmá-la ou selecionar outra e registrar justificativa. Cada decisão
+cria uma linha na trilha, sem reclassificar automaticamente o grupo original.
+
+- `REP-M6-0010` exemplifica os seis pedidos com cinco candidatos. Nenhuma
+  unidade vem selecionada. Confirme somente com evidência adicional.
+- `REP-M6-0056` exemplifica os seis pedidos sem candidatos. Revise a classe
+  mantendo a unidade pendente. O histórico mostra a unidade de cada decisão.
+- `DEMO-1` pertence ao grupo de 10/12 da Cantina Aurora Sul. Confira a classe
+  terminal, registre a decisão e volte ao grupo. A revisão de classe independe
+  do estado do alerta.
+
+O JSONL auxiliar não contém texto. O preparo seleciona IDs da projeção dev
+verificada por hash e da fixture de demonstração verificada. Reproduz apenas
+para esses IDs os trechos de até 160 caracteres do classificador. O servidor
+confere o hash do mapa de trechos e omite o texto de IDs ausentes ou se o mapa
+estiver indisponível ou divergente. **Texto visível apenas na demo sintética**
+para operador autenticado. O trecho não integra a trilha nem os logs. Não
+copie textos ou dados pessoais na justificativa. A interface usa `textContent`.
+A indisponibilidade da projeção de relatos não impede a revisão dos alertas.

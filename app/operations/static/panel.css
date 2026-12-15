@@ -17,3 +17,8 @@ tbody tr:focus-within { background: #fff4cf; }
 dd { margin: 0; }
 @media (max-width: 40rem) { #facts { display: block; } dt { margin-top: .6rem; } }
 caption { padding: 1rem 0 .5rem; }
+#reports { margin: 1rem 0; padding: 1rem; background: #edf4f6; }
+#toggle-reports { font-weight: bold; }
+select { max-width: 100%; }
+#members button { margin-right: .5rem; }
+#decisions, #history { overflow-wrap: anywhere; }

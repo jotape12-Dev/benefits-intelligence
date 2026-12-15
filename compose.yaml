@@ -84,6 +84,7 @@ services:
       ENABLE_MERCHANTS: "${ENABLE_MERCHANTS:-false}"
       ENABLE_STREAMING: "${ENABLE_STREAMING:-false}"
       OPS_TOKEN_FILE: /run/secrets/ops_token
+      OPS_REPORTS_FILE: /ops-input/review.jsonl
       OPS_DB_FILE: /data/ops.sqlite3
       OPS_ALERTS_FILE: "${OPS_ALERTS_FILE:-contracts/ops-alerts.example.jsonl}"
     healthcheck:

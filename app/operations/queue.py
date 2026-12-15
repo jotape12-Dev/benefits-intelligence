@@ -40,19 +40,26 @@ class ReviewStore:
                 "from_state TEXT, state TEXT, justification TEXT, operator TEXT, at TEXT, "
                 "PRIMARY KEY (alert_id, version))"
             )
-            for operation in ("UPDATE", "DELETE"):
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS report_reviews (report_id TEXT NOT NULL, "
+                "version INTEGER NOT NULL, suggested_class TEXT, reviewed_class TEXT, "
+                "merchant_id TEXT, justification TEXT, operator TEXT, at TEXT, "
+                "PRIMARY KEY (report_id, version))"
+            )
+            for table, key in (("reviews", "alert_id"), ("report_reviews", "report_id")):
+                for operation in ("UPDATE", "DELETE"):
+                    db.execute(
+                        f"CREATE TRIGGER IF NOT EXISTS {table}_no_{operation} "
+                        f"BEFORE {operation} ON {table} "
+                        "BEGIN SELECT RAISE(ABORT, 'immutable review'); END"
+                    )
+                # REPLACE pode remover a versão anterior sem disparar BEFORE DELETE.
                 db.execute(
-                    f"CREATE TRIGGER IF NOT EXISTS reviews_no_{operation} "
-                    f"BEFORE {operation} ON reviews "
+                    f"CREATE TRIGGER IF NOT EXISTS {table}_no_replace BEFORE INSERT ON {table} "
+                    f"WHEN EXISTS (SELECT 1 FROM {table} WHERE {key} = NEW.{key} "
+                    "AND version = NEW.version) "
                     "BEGIN SELECT RAISE(ABORT, 'immutable review'); END"
                 )
-            # REPLACE pode remover a versão anterior sem disparar BEFORE DELETE.
-            db.execute(
-                "CREATE TRIGGER IF NOT EXISTS reviews_no_replace BEFORE INSERT ON reviews "
-                "WHEN EXISTS (SELECT 1 FROM reviews WHERE alert_id = NEW.alert_id "
-                "AND version = NEW.version) "
-                "BEGIN SELECT RAISE(ABORT, 'immutable review'); END"
-            )
             with db:
                 yield db
         finally:

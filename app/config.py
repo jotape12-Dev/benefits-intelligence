@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     enable_streaming: bool = False
     ops_token_file: Path = Path(".local/ops_token")
     ops_alerts_file: Path = Path("contracts/ops-alerts.example.jsonl")
+    ops_reports_file: Path = Path(".local/ops/review.jsonl")
     ops_db_file: Path = Path(".local/ops.sqlite3")
     db_host: str = Field(default="db", min_length=1)
     db_port: int = Field(default=5432, ge=1, le=65535)

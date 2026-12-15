@@ -3,7 +3,7 @@
 set -eu
 root=$PWD
 py=$root/.venv/bin/python
-ref=a0160cab113f703bb30b3a7aa05a4aa228e4348c
+ref=6faa597fc39b5284b1c95e821df2cea4f6921c92
 mkdir -p .local/ops
 tmp=$(mktemp -d "$root/.local/m6.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
@@ -21,6 +21,7 @@ cmp "$tmp/m5/incidents_ground_truth.jsonl" fixtures/m5/incidents_ground_truth.js
 "$py" -m scripts.validate_ops --detector .local/ops.jsonl
 groups=${OPS_GROUPS_FILE:-../benefits-intelligence-vitral-m5/.local/m6-dev/groups.jsonl}
 cp "$groups" .local/dev-groups.jsonl
+cp "${OPS_REPORTS_FILE_DEV:-$(dirname "$groups")/review.jsonl}" .local/dev-review.jsonl
 "$py" -m scripts.validate_ops --detector .local/dev-groups.jsonl
 PYTHONPATH="$tmp" "$py" fixtures/demo/group.py
 "$py" - <<'PY'

@@ -164,6 +164,16 @@ compose, coloque o arquivo em `.local/ops/` e use `OPS_ALERTS_FILE=/ops-input/<a
 As revisões ficam em SQLite (`OPS_DB_FILE`), somente por inserção, para uma única instância.
 Nenhuma revisão altera cadastro, elegibilidade ou dinheiro.
 
+**Relatos sintéticos.** Com o mesmo operador, `GET /v1/ops/reports` lista a
+sugestão automática, os candidatos e o histórico. `POST /v1/ops/reports/{report_id}/reviews`
+recebe `version`, `reviewedClass`, `merchantId` e `justification`. Classe e unidade
+revisadas ficam na trilha de inserção, sem modificar a sugestão ou o alerta.
+Use a unidade original se identificada, uma candidata confirmada ou `null`
+para continuar pendente em caso de ambiguidade. Sem candidatos, só cabe
+`null`. Versão divergente retorna 409. Texto visível apenas na demo sintética
+dev/demo verificada. Consulte [o roteiro](docs/demo-m6.md) e o
+[contrato de operações](contracts/operations.openapi.json).
+
 **Alternativas.** `GET /v1/merchants/nearby?category=REFEICAO` com `lat` e `lon` (e `radiusM`,
 500 a 5000, padrão 2000) ou `neighborhood`. Exige o JWT do colaborador, validado no Java.
 A posição é arredondada a duas casas, a distância sai em faixas de 500 m e nada disso é

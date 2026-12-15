@@ -1,5 +1,6 @@
 "use strict";
 const LABELS = {
+  aceitacao: "aceitação",
   RECENT_ACTIVITY: "atividade recente", UNDER_VERIFICATION: "informação em verificação",
   INSUFFICIENT_DATA: "dados insuficientes", OPEN: "aberto", IN_REVIEW: "em revisão",
   CONFIRMED: "confirmado", DISMISSED: "descartado", RESOLVED: "resolvido",
@@ -26,13 +27,15 @@ function element(tag, text) {
   return node;
 }
 
-async function api(path, body) {
-  const response = await fetch("/v1/ops/alerts" + path, {
+async function api(path, body, resource = "alerts") {
+  const session = token;
+  const response = await fetch("/v1/ops/" + resource + path, {
     method: body ? "POST" : "GET",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await response.json();
+  if (token !== session) throw new Error("Sessão alterada.");
   if (!response.ok) {
     const error = new Error(data.message || "Falha na solicitação.");
     error.status = response.status;
@@ -43,6 +46,7 @@ async function api(path, body) {
 
 async function list() {
   const { items } = await api("");
+  await loadReports();
   const rows = {queue: [], info: []};
   const zone = {timeZone: "America/Sao_Paulo"};
   for (const alert of items) {
@@ -51,7 +55,9 @@ async function list() {
     const name = element("th", alert.unitName);
     name.scope = "row";
     row.append(name);
-    for (const value of [label(alert.category), label(alert.signal), label(alert.displayStatus), alert.sampleSize,
+    const suggested = [...new Set(members(alert.id).map(r => label(r.suggestedClass)))];
+    const signal = label(alert.signal) + (suggested.length ? " · sugestão automática de " + suggested.join(", ") : "");
+    for (const value of [label(alert.category), signal, label(alert.displayStatus), alert.sampleSize,
       label(alert.trend), new Date(alert.evidence.windowStartUtc).toLocaleDateString("pt-BR", zone),
       new Date(alert.updatedAt).toLocaleString("pt-BR", zone),
       actionable ? label(alert.state) : (alert.evidence.personalDeclines ?? "indisponível")]) {
@@ -104,6 +110,7 @@ function show(alert) {
     ["Origem", e.source + " · " + alert.detectorVersion],
   ];
   $("facts").replaceChildren(...pairs.flatMap(([k, v]) => [element("dt", k), element("dd", v)]));
+  renderMembers();
   $("workflow").hidden = alert.allowedStates.length === 0;
   $("history").replaceChildren(...alert.reviews.map((r) => element("li",
     new Date(r.at).toLocaleString("pt-BR") + ", " + r.operator + ": " + label(r.from_state) +
@@ -125,6 +132,7 @@ async function run(action, done) {
   } catch (error) {
     if (error.status === 401) {
       token = "";
+      clearReports();
       $("queue").hidden = $("info").hidden = $("detail").hidden = true;
     }
     $("status").textContent = error.message;
@@ -133,6 +141,9 @@ async function run(action, done) {
 
 $("login").addEventListener("submit", (event) => {
   event.preventDefault();
+  clearReports();
+  $("queue").hidden = $("info").hidden = $("detail").hidden = true;
+  selected = null;
   token = $("token").value;
   $("token").value = "";
   run(list, "Fila carregada.");
@@ -157,4 +168,120 @@ $("review").addEventListener("submit", (event) => {
       throw error;
     }
   }, "Revisão registrada.");
+});
+
+let reports = [];
+const members = id => reports.filter(r => r.alertId === id);
+const currentReport = () => reports.find(r => r.reportId === $("report").value);
+
+function expandReports(open) {
+  $("reports").hidden = !open;
+  $("toggle-reports").setAttribute("aria-expanded", String(open));
+}
+$("toggle-reports").addEventListener("click", () => expandReports($("reports").hidden));
+
+function clearReports() {
+  reports = [];
+  $("toggle-reports").hidden = true;
+  expandReports(false);
+  for (const id of ["report", "excerpt", "members", "report-title", "decisions", "unit", "unit-notice", "report-error"]) {
+    $(id).replaceChildren();
+  }
+  $("reason").value = "";
+}
+
+async function loadReports(preferred = $("report").value) {
+  const session = token;
+  try {
+    const {items} = await api("", null, "reports");
+    if (session !== token) return;
+    reports = items.sort((a,b) => Number(b.needsUnitConfirmation) - Number(a.needsUnitConfirmation));
+    $("report-error").textContent = "";
+    if (!reports.length) { clearReports(); return; }
+    $("toggle-reports").hidden = false;
+    $("report").replaceChildren(...reports.map(r => {
+      const option = element("option", [r.reportId, label(r.suggestedClass),
+        r.needsUnitConfirmation ? "confirmar unidade" : r.unitNames[r.reviews.at(-1)?.merchantId ?? r.merchantId],
+        r.reviews.length ? "revisado" : "sem revisão"].join(" · "));
+      option.value = r.reportId;
+      return option;
+    }));
+    if (reports.some(r => r.reportId === preferred)) $("report").value = preferred;
+    renderReport();
+    renderMembers();
+  } catch (error) {
+    clearReports();
+    if (error.status === 401) throw error;
+    $("report-error").textContent = "Relatos indisponíveis. A fila de alertas continua disponível.";
+  }
+}
+
+function renderMembers() {
+  const container = $("members");
+  container.replaceChildren();
+  if (selected?.signal !== "REPORT_CLUSTER") return;
+  const group = members(selected.id);
+  if (!group.length) return;
+  container.append(element("h3", "Relatos do grupo · sugestão automática (macro-F1 no teste 0,688)"));
+  for (const r of group) {
+    const last = r.reviews.at(-1);
+    const button = element("button", "Revisar " + r.reportId + " · " + label(r.suggestedClass) +
+      (last ? " · decisão humana " + label(last.reviewedClass) : ""));
+    button.type = "button";
+    button.addEventListener("click", () => {
+      expandReports(true);
+      $("report").value = r.reportId;
+      renderReport();
+      $("report-title").focus();
+    });
+    container.append(button);
+  }
+}
+
+function renderReport() {
+  const r = currentReport();
+  const last = r.reviews.at(-1);
+  $("report-title").textContent = r.reportId + " · sugestão automática de " + label(r.suggestedClass);
+  $("excerpt").textContent = r.excerpt || "Trecho indisponível fora da demonstração verificada.";
+  $("reason").value = "";
+  $("reviewed-class").value = last?.reviewedClass ?? r.suggestedClass;
+  $("unit").replaceChildren(...r.candidateMerchantIds.map(mid => {
+    const option = element("option", r.unitNames[mid]);
+    option.value = mid;
+    return option;
+  }));
+  if (r.needsUnitConfirmation) {
+    const pending = element("option", "Manter confirmação pendente");
+    pending.value = "";
+    $("unit").prepend(pending);
+  }
+  $("unit").value = last?.merchantId ?? r.merchantId ?? "";
+  $("unit").disabled = r.candidateMerchantIds.length === 0;
+  $("unit-notice").textContent = !r.needsUnitConfirmation ? "Unidade identificada." :
+    (r.candidateMerchantIds.length ? "Unidade ambígua. Confirme apenas com evidência adicional." :
+      "Sem candidatos. A confirmação da unidade fica pendente. Você pode revisar a classe.");
+  $("decisions").replaceChildren(...r.reviews.map(d => element("li",
+    [d.at, d.operator, label(d.reviewedClass), r.unitNames[d.merchantId] || "unidade pendente",
+      d.justification].join(" · "))));
+  $("return-group").hidden = !r.alertId || r.alertId !== selected?.id || $("detail").hidden;
+}
+
+$("return-group").addEventListener("click", () => $("detail-title").focus());
+$("report").addEventListener("change", renderReport);
+$("classification").addEventListener("submit", event => {
+  event.preventDefault();
+  const r = currentReport();
+  run(async () => {
+    try {
+      await api("/" + encodeURIComponent(r.reportId) + "/reviews", {
+        version: r.version, reviewedClass: $("reviewed-class").value,
+        merchantId: $("unit").value || null, justification: $("reason").value,
+      }, "reports");
+    } catch (error) {
+      if (error.status === 409) await loadReports(r.reportId);
+      throw error;
+    }
+    await loadReports(r.reportId);
+    $("report-title").focus();
+  }, "Decisão registrada. A sugestão original foi preservada.");
 });

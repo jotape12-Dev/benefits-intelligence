@@ -15,6 +15,13 @@ from pydantic import Field, StringConstraints
 from app.domain.models import Contract
 from app.operations.contract import UNITS, Alert, read_alerts
 from app.operations.queue import TRANSITIONS, InvalidTransition, ReviewStore, VersionConflict
+from app.operations.report_reviews import (
+    Report,
+    ReportDecision,
+    ReportPage,
+    load_reports,
+    review_report,
+)
 
 STATIC = Path(__file__).resolve().parents[1] / "operations/static"
 OPERATOR = "operador-demo"
@@ -171,6 +178,71 @@ def review_alert(request: Request, alert_id: str, body: ReviewRequest) -> Respon
     except InvalidTransition:
         return refusal(422)
     except sqlite3.Error:
+        return refusal(503)
+
+
+class ReportJSON(JSONResponse):
+    def render(self, content: Any) -> bytes:
+        return (
+            super()
+            .render(content)
+            .replace(b"<", rb"\u003c")
+            .replace(b">", rb"\u003e")
+            .replace(b"&", rb"\u0026")
+        )
+
+
+REPORT_ERRORS: dict[int | str, dict[str, Any]] = {
+    **ERRORS,
+    404: {"model": OpsError, "description": "Relato indisponível."},
+    409: {"model": OpsError, "description": "A versão do relato mudou."},
+}
+
+
+@reviews.get(
+    "/v1/ops/reports",
+    dependencies=[Depends(bearer)],
+    response_model=ReportPage,
+    responses=REPORT_ERRORS,
+)
+def reports(request: Request) -> Response:
+    """Sugestões automáticas, candidatos e histórico. Trechos somente da demo sintética."""
+    settings = request.app.state.settings
+    try:
+        items = load_reports(ReviewStore(settings.ops_db_file), settings.ops_reports_file)
+        page = ReportPage(items=list(items.values()))
+        return ReportJSON(
+            page.model_dump(mode="json", by_alias=True), headers={"Cache-Control": "no-store"}
+        )
+    except OSError, ValueError, sqlite3.Error:
+        return refusal(503)
+
+
+@reviews.post(
+    "/v1/ops/reports/{report_id}/reviews",
+    dependencies=[Depends(bearer)],
+    response_model=Report,
+    responses=REPORT_ERRORS,
+)
+def review_class(request: Request, report_id: str, body: ReportDecision) -> Response:
+    """Registra confirmação ou correção sem alterar sugestão, agrupamento ou elegibilidade."""
+    settings = request.app.state.settings
+    try:
+        store = ReviewStore(settings.ops_db_file)
+        current = load_reports(store, settings.ops_reports_file).get(report_id)
+        if not current:
+            return refusal(404, "Relato indisponível.")
+        if current.excerpt and current.excerpt.casefold() in body.justification.casefold():
+            return refusal(422, "Não copie o trecho na justificativa.")
+        updated = review_report(store, current, body, OPERATOR)
+        return ReportJSON(
+            updated.model_dump(mode="json", by_alias=True), headers={"Cache-Control": "no-store"}
+        )
+    except VersionConflict:
+        return refusal(409, "O relato mudou. Confira a revisão mais recente.")
+    except InvalidTransition:
+        return refusal(422, "Unidade incompatível com o relato.")
+    except OSError, ValueError, sqlite3.Error:
         return refusal(503)
 
 

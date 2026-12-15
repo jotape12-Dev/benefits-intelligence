@@ -177,3 +177,124 @@ def test_information_is_read_only(display: str) -> None:
     response = call(path + "/reviews", {**BODY, "version": row["version"]})
     assert response.status_code == 422 and "somente para leitura" in response.json()["message"]
     assert before["allowedStates"] == [] and call(path).json() == before
+
+
+REPORTS = "/v1/ops/reports"
+REPORT_ID = "REP-M6-0001"
+DECIDE = f"{REPORTS}/{REPORT_ID}/reviews"
+DECISION = {
+    "version": 1,
+    "reviewedClass": "terminal",
+    "merchantId": None,
+    "justification": "Revisão sintética de terminal.",
+}
+
+
+@pytest.fixture
+def projection(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    path = tmp_path / "review.jsonl"
+    monkeypatch.setattr(app.state.settings, "ops_reports_file", path)
+    path.write_text(
+        json.dumps(
+            dict(
+                reportId=REPORT_ID,
+                alertId=None,
+                suggestedClass="outros",
+                merchantId=None,
+                needsUnitConfirmation=True,
+                candidateMerchantIds=list(UNITS)[:2],
+            )
+        )
+    )
+    return path
+
+
+@pytest.mark.parametrize("token", [None, "colaborador", "rh"])
+def test_report_auth_first(projection: Path, token: str | None) -> None:
+    assert call(REPORTS, token=token).status_code == 401
+    assert call(DECIDE, {}, token).status_code == 401
+
+
+def test_excerpt_allowlist_and_escape(
+    projection: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    import hashlib
+
+    from app.operations import report_reviews
+
+    excerpt = "<b>Trecho sintético & teste</b>"
+    data = json.dumps({REPORT_ID: excerpt}).encode()
+    source = projection.with_name("excerpts.json")
+    source.write_bytes(data)
+    assert call(REPORTS).json()["items"][0]["excerpt"] is None
+    monkeypatch.setattr(report_reviews, "EXCERPTS", hashlib.sha256(data).hexdigest())
+    original = json.loads(projection.read_text())
+    projection.write_text(
+        json.dumps(original) + "\n" + json.dumps({**original, "reportId": "REP-M6-9999"})
+    )
+    response = call(REPORTS)
+    allowed, unknown = response.json()["items"]
+    assert allowed["excerpt"] == excerpt and unknown["excerpt"] is None
+    assert b"<b>" not in response.content and b"&" not in response.content
+    assert response.headers["cache-control"] == "no-store"
+    script = call("/ops/panel.js", token=None).text
+    assert '$("excerpt").textContent' in script and "innerHTML" not in script
+    assert call(DECIDE, {**DECISION, "justification": excerpt}).status_code == 422
+    assert call(DECIDE, DECISION).status_code == 200
+    assert excerpt not in caplog.text
+    with ReviewStore(app.state.settings.ops_db_file).connect() as db:
+        assert excerpt not in str(
+            [tuple(row) for row in db.execute("SELECT * FROM report_reviews")]
+        )
+
+
+def test_class_audit_and_unit_confirmation(projection: Path) -> None:
+    baseline = call(BASE).json()
+    assert call(DECIDE, {**DECISION, "merchantId": list(UNITS)[2]}).status_code == 422
+    first = call(DECIDE, DECISION).json()
+    assert first["suggestedClass"] == "outros" and first["needsUnitConfirmation"]
+    assert call(DECIDE, DECISION).status_code == 409
+    mid = next(iter(UNITS))
+    second = call(DECIDE, {**DECISION, "version": 2, "merchantId": mid}).json()
+    assert second == call(REPORTS).json()["items"][0]
+    assert second["version"] == 3 and not second["needsUnitConfirmation"]
+    assert second["suggestedClass"] == "outros"
+    assert [r["reviewedClass"] for r in second["reviews"]] == ["terminal", "terminal"]
+    assert second["reviews"][-1]["merchantId"] == mid
+    assert call(BASE).json() == baseline
+    for sql in (
+        "UPDATE report_reviews SET reviewed_class='acesso'",
+        "DELETE FROM report_reviews",
+        "INSERT OR REPLACE INTO report_reviews SELECT * FROM report_reviews",
+    ):
+        with (
+            ReviewStore(app.state.settings.ops_db_file).connect() as db,
+            pytest.raises(sqlite3.IntegrityError, match="immutable review"),
+        ):
+            db.execute(sql)
+
+
+def test_without_candidates_and_bad_inputs(projection: Path) -> None:
+    data = json.loads(projection.read_text())
+    projection.write_text(json.dumps({**data, "candidateMerchantIds": []}))
+    assert call(DECIDE, {**DECISION, "merchantId": next(iter(UNITS))}).status_code == 422
+    for patch in (
+        {"reviewedClass": "arbitraria"},
+        {"justification": "curta"},
+        {"version": "1"},
+        {"excerpt": "x"},
+    ):
+        assert call(DECIDE, {**DECISION, **patch}).status_code == 422
+    assert call(DECIDE.replace(REPORT_ID, "x"), DECISION).status_code == 404
+    assert call(DECIDE, DECISION).json()["needsUnitConfirmation"]
+    projection.write_text(json.dumps({**data, "text": "nao permitido"}))
+    assert call(REPORTS).status_code == 503
+
+
+def test_concurrent_report_reviews(projection: Path) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        responses = list(pool.map(lambda _: call(DECIDE, DECISION).status_code, range(6)))
+    assert sorted(responses) == [200] + [409] * 5
+    assert len(call(REPORTS).json()["items"][0]["reviews"]) == 1
