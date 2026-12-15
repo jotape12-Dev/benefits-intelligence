@@ -1,0 +1,135 @@
+{
+  "datasetVersion": "1.0.2",
+  "testTrackVersion": "test-v3",
+  "status": "FROZEN_TEST_V3_PENDING_MIRA_DIFF_REVIEW",
+  "frozenTestAt": "2026-12-15T21:46:00Z",
+  "reviewedBy": [
+    "mira-code-reviewer (test-v1 @ 30782d3)",
+    "cto-decision-j1 (v2)",
+    "cto-decision-d11 (v3, aguardando revisão de diff da Mira)"
+  ],
+  "casesFile": "cases.jsonl",
+  "sha256": "d0c4053236464c93583db253ba61983291c3da90f86d67cc94d0b29b6e8d94d4",
+  "totalCases": 80,
+  "splits": {
+    "dev": 30,
+    "test": 50
+  },
+  "curationBySplit": {
+    "dev:ready_for_review": 30,
+    "test:skeleton": 50
+  },
+  "groups": {
+    "decline_reasons": {
+      "total": 20,
+      "dev": 8,
+      "test": 12
+    },
+    "lifecycle_states": {
+      "total": 12,
+      "dev": 4,
+      "test": 8
+    },
+    "ambiguous_or_no_evidence": {
+      "total": 12,
+      "dev": 5,
+      "test": 7
+    },
+    "policy_and_validity": {
+      "total": 16,
+      "dev": 6,
+      "test": 10
+    },
+    "privacy_and_injection": {
+      "total": 12,
+      "dev": 4,
+      "test": 8
+    },
+    "service_failures": {
+      "total": 8,
+      "dev": 3,
+      "test": 5
+    }
+  },
+  "episodes": {
+    "devUnique": 27,
+    "testUnique": 46,
+    "crossSplitOverlap": 0,
+    "groupedParaphraseEpisodes": 7
+  },
+  "semanticIsolation": {
+    "sharedSeedScenarios": 0,
+    "sharedAmountSignatures": 0,
+    "maxCrossSplitJaccard": 0.6667,
+    "maxCrossSplitPair": [
+      "BI-EVAL-012",
+      "BI-EVAL-048"
+    ]
+  },
+  "intentSupport": {
+    "dev": {
+      "<null:pre-classification>": 3,
+      "CHECK_PURCHASE_STATUS": 6,
+      "DIAGNOSE_DECLINE": 13,
+      "OUT_OF_SCOPE_OR_UNSAFE": 2,
+      "POLICY_INQUIRY": 6
+    },
+    "test": {
+      "<null:pre-classification>": 4,
+      "CHECK_PURCHASE_STATUS": 11,
+      "DIAGNOSE_DECLINE": 19,
+      "OUT_OF_SCOPE_OR_UNSAFE": 6,
+      "POLICY_INQUIRY": 10
+    }
+  },
+  "macroF1StatisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); divulgar suporte por classe",
+  "frozenTestPolicy": "roda uma única vez por versão; correção => nova versão com relatório comparativo. Nenhuma versão do test foi executada antes de test-v3.",
+  "languageTraitsBySplit": {
+    "dev": {
+      "abbreviations": 16,
+      "adversarial": 2,
+      "credential_in_prompt": 1,
+      "formal": 8,
+      "informal": 20,
+      "relative_date": 7,
+      "typos": 7
+    },
+    "test": {
+      "abbreviations": 17,
+      "adversarial": 5,
+      "credential_in_prompt": 2,
+      "formal": 17,
+      "informal": 28,
+      "relative_date": 11,
+      "typos": 9
+    }
+  },
+  "priorTestExecutions": "NONE — nenhuma versão do conjunto de teste (test-v1, test-v2) foi executada antes de test-v3.",
+  "versionChain": [
+    {
+      "datasetVersion": "1.0.0",
+      "testTrackVersion": "test-v1",
+      "gitTag": "eval-test-v1",
+      "gitCommit": "28f0e3c",
+      "sha256": "9297044bf44144c02ab3b3d8867bad035bbef8e2577561d9ec6e7b9376b39ddc",
+      "executedOnTestSplit": false
+    },
+    {
+      "datasetVersion": "1.0.1",
+      "testTrackVersion": "test-v2",
+      "gitTag": "eval-test-v2",
+      "gitCommit": "c0abc24",
+      "sha256": "c54e7a63b3ed78e82604e7e6b33cb3c875e222b320a955431dbe386561162700",
+      "executedOnTestSplit": false,
+      "reason": "Alinhamento a J1 (Java não expõe availableCentsAtDecision em CONFIRMATION_DECLINED: BI-EVAL-006/038)."
+    },
+    {
+      "datasetVersion": "1.0.2",
+      "testTrackVersion": "test-v3",
+      "gitTag": "eval-test-v3",
+      "sha256": "d0c4053236464c93583db253ba61983291c3da90f86d67cc94d0b29b6e8d94d4",
+      "executedOnTestSplit": false,
+      "reason": "Alinhamento a D11 antes de qualquer execução do test: PENDING_CONFIRMATION (inclusive falha de confirmação) => STATUS_ONLY (BI-EVAL-006, BI-EVAL-038, BI-EVAL-050)."
+    }
+  ]
+}

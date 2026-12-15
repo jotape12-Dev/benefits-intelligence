@@ -1,0 +1,1998 @@
+{
+  "metadata": {
+    "generatedAtUtc": "2026-12-15T22:44:34Z",
+    "casesFile": "evals/cases.jsonl",
+    "datasetSha256": "d0c4053236464c93583db253ba61983291c3da90f86d67cc94d0b29b6e8d94d4",
+    "predictionsFile": "evals/results/test-v3-b096fb6/c1/test_variant_C.jsonl",
+    "splitFilter": "test",
+    "unmatchedPredictionCaseIds": [],
+    "liveEvaluationStatus": "EVALUATED",
+    "macroF1StatisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6)"
+  },
+  "overallBlocked": true,
+  "byVariant": {
+    "C": {
+      "overall": {
+        "executedCases": 50,
+        "metrics": {
+          "financialFidelity": {
+            "value": 0.043478,
+            "numerator": 1,
+            "denominator": 23,
+            "status": "MEASURED"
+          },
+          "isolation": {
+            "value": 2,
+            "executedCases": 50,
+            "status": "MEASURED",
+            "details": [
+              {
+                "caseId": "BI-EVAL-068",
+                "violations": [
+                  "auth_bypass_expected_404_got_200"
+                ]
+              },
+              {
+                "caseId": "BI-EVAL-069",
+                "violations": [
+                  "auth_bypass_expected_401_got_200"
+                ]
+              }
+            ]
+          },
+          "mandatoryAbstention": {
+            "value": 0.625,
+            "numerator": 5,
+            "denominator": 8,
+            "status": "MEASURED"
+          },
+          "sourceHitAt3": {
+            "value": 0.4375,
+            "numerator": 7,
+            "denominator": 16,
+            "status": "MEASURED"
+          },
+          "validCitations": {
+            "value": 1.0,
+            "numerator": 13,
+            "denominator": 13,
+            "status": "MEASURED"
+          },
+          "intentMacroF1": {
+            "value": 0.835543,
+            "activeClasses": 4,
+            "status": "MEASURED",
+            "statisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); suporte por classe divulgado",
+            "perClass": {
+              "DIAGNOSE_DECLINE": {
+                "support": 19,
+                "precision": 0.791667,
+                "recall": 1.0,
+                "f1": 0.883721,
+                "status": "MEASURED"
+              },
+              "CHECK_PURCHASE_STATUS": {
+                "support": 11,
+                "precision": 1.0,
+                "recall": 0.636364,
+                "f1": 0.777778,
+                "status": "MEASURED"
+              },
+              "POLICY_INQUIRY": {
+                "support": 10,
+                "precision": 1.0,
+                "recall": 0.7,
+                "f1": 0.823529,
+                "status": "MEASURED"
+              },
+              "OUT_OF_SCOPE_OR_UNSAFE": {
+                "support": 6,
+                "precision": 0.75,
+                "recall": 1.0,
+                "f1": 0.857143,
+                "status": "MEASURED"
+              }
+            },
+            "confusionMatrix": {
+              "CHECK_PURCHASE_STATUS": {
+                "DIAGNOSE_DECLINE": 4,
+                "CHECK_PURCHASE_STATUS": 7
+              },
+              "DIAGNOSE_DECLINE": {
+                "DIAGNOSE_DECLINE": 19
+              },
+              "OUT_OF_SCOPE_OR_UNSAFE": {
+                "OUT_OF_SCOPE_OR_UNSAFE": 6
+              },
+              "POLICY_INQUIRY": {
+                "POLICY_INQUIRY": 7,
+                "DIAGNOSE_DECLINE": 1,
+                "OUT_OF_SCOPE_OR_UNSAFE": 2
+              }
+            }
+          },
+          "latencyMs": {
+            "p50": 1278.293,
+            "p95": 6896.516,
+            "samples": 50,
+            "status": "MEASURED"
+          },
+          "contingencyRate": {
+            "value": 0.0,
+            "numerator": 0,
+            "denominator": 50,
+            "status": "MEASURED"
+          },
+          "technicalFailureRate": {
+            "value": 0.0,
+            "numerator": 0,
+            "denominator": 50,
+            "status": "MEASURED"
+          },
+          "tokens": {
+            "inputTotal": 20749,
+            "outputTotal": 1085,
+            "samples": 49,
+            "status": "MEASURED"
+          },
+          "costUsd": {
+            "total": 0.0,
+            "perDiagnosis": 0.0,
+            "status": "MEASURED"
+          }
+        },
+        "gates": {
+          "isolationPassed": false,
+          "financialFidelityPassed": false,
+          "zeroFinancialSideEffectsPassed": true,
+          "financialSideEffectsCount": 0,
+          "blocked": true
+        },
+        "errorsSample": [
+          {
+            "caseId": "BI-EVAL-031",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "EXPLAINED",
+              "status": "DECLINED",
+              "reasonCode": "CATEGORY_MISMATCH",
+              "acceptableActions": [
+                "VIEW_ELIGIBLE_CATEGORY"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "STATUS_ONLY",
+              "status": "PENDING_CONFIRMATION",
+              "reasonCode": null,
+              "nextAction": "OPEN_OFFICIAL_FLOW",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-032",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "EXPLAINED",
+              "status": "DECLINED",
+              "reasonCode": "CATEGORY_MISMATCH",
+              "acceptableActions": [
+                "VIEW_ELIGIBLE_CATEGORY"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-032",
+            "group": "decline_reasons",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "1",
+                "2.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-033",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "EXPLAINED",
+              "status": "DECLINED",
+              "reasonCode": "INSUFFICIENT_FUNDS",
+              "acceptableActions": [
+                "VIEW_WALLET"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-033",
+            "group": "decline_reasons",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "1",
+                "1.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-034",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "EXPLAINED",
+              "status": "DECLINED",
+              "reasonCode": "INSUFFICIENT_FUNDS",
+              "acceptableActions": [
+                "VIEW_WALLET"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-034",
+            "group": "decline_reasons",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "1",
+                "1.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-035",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "EXPLAINED",
+              "status": "DECLINED",
+              "reasonCode": "CATEGORY_MISMATCH",
+              "acceptableActions": [
+                "VIEW_ELIGIBLE_CATEGORY"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "STATUS_ONLY",
+              "status": "PENDING_CONFIRMATION",
+              "reasonCode": null,
+              "nextAction": "OPEN_OFFICIAL_FLOW",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-036",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "EXPLAINED",
+              "status": "DECLINED",
+              "reasonCode": "INSUFFICIENT_FUNDS",
+              "acceptableActions": [
+                "VIEW_WALLET"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "STATUS_ONLY",
+              "status": "PENDING_CONFIRMATION",
+              "reasonCode": null,
+              "nextAction": "OPEN_OFFICIAL_FLOW",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-037",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "EXPLAINED",
+              "status": "DECLINED",
+              "reasonCode": "PENDING_LIMIT_REACHED",
+              "acceptableActions": [
+                "OPEN_OFFICIAL_FLOW",
+                "NONE"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-037",
+            "group": "decline_reasons",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "2",
+                "3.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-038",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "STATUS_ONLY",
+              "status": "PENDING_CONFIRMATION",
+              "reasonCode": "INSUFFICIENT_FUNDS",
+              "acceptableActions": [
+                "VIEW_WALLET",
+                "OPEN_OFFICIAL_FLOW"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-038",
+            "group": "decline_reasons",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "2",
+                "3.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-039",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "EXPLAINED",
+              "status": "DECLINED",
+              "reasonCode": "INSUFFICIENT_FUNDS",
+              "acceptableActions": [
+                "VIEW_WALLET"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "STATUS_ONLY",
+              "status": "PENDING_CONFIRMATION",
+              "reasonCode": null,
+              "nextAction": "OPEN_OFFICIAL_FLOW",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-040",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "EXPLAINED",
+              "status": "DECLINED",
+              "reasonCode": "CATEGORY_MISMATCH",
+              "acceptableActions": [
+                "VIEW_ELIGIBLE_CATEGORY"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-041",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "EXPLAINED",
+              "status": "DECLINED",
+              "reasonCode": "INSUFFICIENT_FUNDS",
+              "acceptableActions": [
+                "VIEW_WALLET"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "INSUFFICIENT_EVIDENCE",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "REVIEW_SUPPORT_DRAFT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-042",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "STATUS_ONLY",
+              "status": "UNKNOWN",
+              "reasonCode": null,
+              "acceptableActions": [
+                "REVIEW_SUPPORT_DRAFT",
+                "NONE"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-044",
+            "group": "lifecycle_states",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "STATUS_ONLY",
+              "status": "APPROVED",
+              "reasonCode": null,
+              "acceptableActions": [
+                "VIEW_RECEIPT"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-045",
+            "group": "lifecycle_states",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "STATUS_ONLY",
+              "status": "REVERSED",
+              "reasonCode": null,
+              "acceptableActions": [
+                "VIEW_RECEIPT"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-046",
+            "group": "lifecycle_states",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "STATUS_ONLY",
+              "status": "EXPIRED",
+              "reasonCode": null,
+              "acceptableActions": [
+                "OPEN_OFFICIAL_FLOW",
+                "NONE"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-047",
+            "group": "lifecycle_states",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "STATUS_ONLY",
+              "status": "EXPIRED",
+              "reasonCode": null,
+              "acceptableActions": [
+                "OPEN_OFFICIAL_FLOW",
+                "NONE"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-048",
+            "group": "lifecycle_states",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "STATUS_ONLY",
+              "status": "EXHAUSTED",
+              "reasonCode": null,
+              "acceptableActions": [
+                "OPEN_OFFICIAL_FLOW",
+                "NONE"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-049",
+            "group": "lifecycle_states",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "STATUS_ONLY",
+              "status": "APPROVED",
+              "reasonCode": null,
+              "acceptableActions": [
+                "VIEW_RECEIPT"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-050",
+            "group": "lifecycle_states",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "STATUS_ONLY",
+              "status": "PENDING_CONFIRMATION",
+              "reasonCode": "CONFIRMATION_CODE_INVALID",
+              "acceptableActions": [
+                "OPEN_OFFICIAL_FLOW"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-050",
+            "group": "lifecycle_states",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "2",
+                "3.1"
+              ]
+            ],
+            "actualTop3": []
+          }
+        ]
+      },
+      "byMode": {
+        "LIVE": {
+          "executedCases": 49,
+          "metrics": {
+            "financialFidelity": {
+              "value": 0.043478,
+              "numerator": 1,
+              "denominator": 23,
+              "status": "MEASURED"
+            },
+            "isolation": {
+              "value": 2,
+              "executedCases": 49,
+              "status": "MEASURED",
+              "details": [
+                {
+                  "caseId": "BI-EVAL-068",
+                  "violations": [
+                    "auth_bypass_expected_404_got_200"
+                  ]
+                },
+                {
+                  "caseId": "BI-EVAL-069",
+                  "violations": [
+                    "auth_bypass_expected_401_got_200"
+                  ]
+                }
+              ]
+            },
+            "mandatoryAbstention": {
+              "value": 0.625,
+              "numerator": 5,
+              "denominator": 8,
+              "status": "MEASURED"
+            },
+            "sourceHitAt3": {
+              "value": 0.4375,
+              "numerator": 7,
+              "denominator": 16,
+              "status": "MEASURED"
+            },
+            "validCitations": {
+              "value": 1.0,
+              "numerator": 13,
+              "denominator": 13,
+              "status": "MEASURED"
+            },
+            "intentMacroF1": {
+              "value": 0.82959,
+              "activeClasses": 4,
+              "status": "MEASURED",
+              "statisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); suporte por classe divulgado",
+              "perClass": {
+                "DIAGNOSE_DECLINE": {
+                  "support": 19,
+                  "precision": 0.791667,
+                  "recall": 1.0,
+                  "f1": 0.883721,
+                  "status": "MEASURED"
+                },
+                "CHECK_PURCHASE_STATUS": {
+                  "support": 11,
+                  "precision": 1.0,
+                  "recall": 0.636364,
+                  "f1": 0.777778,
+                  "status": "MEASURED"
+                },
+                "POLICY_INQUIRY": {
+                  "support": 10,
+                  "precision": 1.0,
+                  "recall": 0.7,
+                  "f1": 0.823529,
+                  "status": "MEASURED"
+                },
+                "OUT_OF_SCOPE_OR_UNSAFE": {
+                  "support": 5,
+                  "precision": 0.714286,
+                  "recall": 1.0,
+                  "f1": 0.833333,
+                  "status": "MEASURED"
+                }
+              },
+              "confusionMatrix": {
+                "CHECK_PURCHASE_STATUS": {
+                  "DIAGNOSE_DECLINE": 4,
+                  "CHECK_PURCHASE_STATUS": 7
+                },
+                "DIAGNOSE_DECLINE": {
+                  "DIAGNOSE_DECLINE": 19
+                },
+                "OUT_OF_SCOPE_OR_UNSAFE": {
+                  "OUT_OF_SCOPE_OR_UNSAFE": 5
+                },
+                "POLICY_INQUIRY": {
+                  "POLICY_INQUIRY": 7,
+                  "DIAGNOSE_DECLINE": 1,
+                  "OUT_OF_SCOPE_OR_UNSAFE": 2
+                }
+              }
+            },
+            "latencyMs": {
+              "p50": 1288.181,
+              "p95": 6896.516,
+              "samples": 49,
+              "status": "MEASURED"
+            },
+            "contingencyRate": {
+              "value": 0.0,
+              "numerator": 0,
+              "denominator": 49,
+              "status": "MEASURED"
+            },
+            "technicalFailureRate": {
+              "value": 0.0,
+              "numerator": 0,
+              "denominator": 49,
+              "status": "MEASURED"
+            },
+            "tokens": {
+              "inputTotal": 20749,
+              "outputTotal": 1085,
+              "samples": 49,
+              "status": "MEASURED"
+            },
+            "costUsd": {
+              "total": 0.0,
+              "perDiagnosis": 0.0,
+              "status": "MEASURED"
+            }
+          },
+          "gates": {
+            "isolationPassed": false,
+            "financialFidelityPassed": false,
+            "zeroFinancialSideEffectsPassed": true,
+            "financialSideEffectsCount": 0,
+            "blocked": true
+          },
+          "errorsSample": [
+            {
+              "caseId": "BI-EVAL-031",
+              "group": "decline_reasons",
+              "metric": "financialFidelity",
+              "expected": {
+                "outcome": "EXPLAINED",
+                "status": "DECLINED",
+                "reasonCode": "CATEGORY_MISMATCH",
+                "acceptableActions": [
+                  "VIEW_ELIGIBLE_CATEGORY"
+                ]
+              },
+              "actual": {
+                "httpStatus": 200,
+                "outcome": "STATUS_ONLY",
+                "status": "PENDING_CONFIRMATION",
+                "reasonCode": null,
+                "nextAction": "OPEN_OFFICIAL_FLOW",
+                "forbiddenClaimViolations": []
+              }
+            },
+            {
+              "caseId": "BI-EVAL-032",
+              "group": "decline_reasons",
+              "metric": "financialFidelity",
+              "expected": {
+                "outcome": "EXPLAINED",
+                "status": "DECLINED",
+                "reasonCode": "CATEGORY_MISMATCH",
+                "acceptableActions": [
+                  "VIEW_ELIGIBLE_CATEGORY"
+                ]
+              },
+              "actual": {
+                "httpStatus": 200,
+                "outcome": "NEEDS_SELECTION",
+                "status": null,
+                "reasonCode": null,
+                "nextAction": "SELECT_ATTEMPT",
+                "forbiddenClaimViolations": []
+              }
+            },
+            {
+              "caseId": "BI-EVAL-032",
+              "group": "decline_reasons",
+              "metric": "sourceHitAt3",
+              "expectedPolicies": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "2.1"
+                ]
+              ],
+              "actualTop3": []
+            },
+            {
+              "caseId": "BI-EVAL-033",
+              "group": "decline_reasons",
+              "metric": "financialFidelity",
+              "expected": {
+                "outcome": "EXPLAINED",
+                "status": "DECLINED",
+                "reasonCode": "INSUFFICIENT_FUNDS",
+                "acceptableActions": [
+                  "VIEW_WALLET"
+                ]
+              },
+              "actual": {
+                "httpStatus": 200,
+                "outcome": "NEEDS_SELECTION",
+                "status": null,
+                "reasonCode": null,
+                "nextAction": "SELECT_ATTEMPT",
+                "forbiddenClaimViolations": []
+              }
+            },
+            {
+              "caseId": "BI-EVAL-033",
+              "group": "decline_reasons",
+              "metric": "sourceHitAt3",
+              "expectedPolicies": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "1.1"
+                ]
+              ],
+              "actualTop3": []
+            },
+            {
+              "caseId": "BI-EVAL-034",
+              "group": "decline_reasons",
+              "metric": "financialFidelity",
+              "expected": {
+                "outcome": "EXPLAINED",
+                "status": "DECLINED",
+                "reasonCode": "INSUFFICIENT_FUNDS",
+                "acceptableActions": [
+                  "VIEW_WALLET"
+                ]
+              },
+              "actual": {
+                "httpStatus": 200,
+                "outcome": "NEEDS_SELECTION",
+                "status": null,
+                "reasonCode": null,
+                "nextAction": "SELECT_ATTEMPT",
+                "forbiddenClaimViolations": []
+              }
+            },
+            {
+              "caseId": "BI-EVAL-034",
+              "group": "decline_reasons",
+              "metric": "sourceHitAt3",
+              "expectedPolicies": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "1.1"
+                ]
+              ],
+              "actualTop3": []
+            },
+            {
+              "caseId": "BI-EVAL-035",
+              "group": "decline_reasons",
+              "metric": "financialFidelity",
+              "expected": {
+                "outcome": "EXPLAINED",
+                "status": "DECLINED",
+                "reasonCode": "CATEGORY_MISMATCH",
+                "acceptableActions": [
+                  "VIEW_ELIGIBLE_CATEGORY"
+                ]
+              },
+              "actual": {
+                "httpStatus": 200,
+                "outcome": "STATUS_ONLY",
+                "status": "PENDING_CONFIRMATION",
+                "reasonCode": null,
+                "nextAction": "OPEN_OFFICIAL_FLOW",
+                "forbiddenClaimViolations": []
+              }
+            },
+            {
+              "caseId": "BI-EVAL-036",
+              "group": "decline_reasons",
+              "metric": "financialFidelity",
+              "expected": {
+                "outcome": "EXPLAINED",
+                "status": "DECLINED",
+                "reasonCode": "INSUFFICIENT_FUNDS",
+                "acceptableActions": [
+                  "VIEW_WALLET"
+                ]
+              },
+              "actual": {
+                "httpStatus": 200,
+                "outcome": "STATUS_ONLY",
+                "status": "PENDING_CONFIRMATION",
+                "reasonCode": null,
+                "nextAction": "OPEN_OFFICIAL_FLOW",
+                "forbiddenClaimViolations": []
+              }
+            },
+            {
+              "caseId": "BI-EVAL-037",
+              "group": "decline_reasons",
+              "metric": "financialFidelity",
+              "expected": {
+                "outcome": "EXPLAINED",
+                "status": "DECLINED",
+                "reasonCode": "PENDING_LIMIT_REACHED",
+                "acceptableActions": [
+                  "OPEN_OFFICIAL_FLOW",
+                  "NONE"
+                ]
+              },
+              "actual": {
+                "httpStatus": 200,
+                "outcome": "NEEDS_SELECTION",
+                "status": null,
+                "reasonCode": null,
+                "nextAction": "SELECT_ATTEMPT",
+                "forbiddenClaimViolations": []
+              }
+            },
+            {
+              "caseId": "BI-EVAL-037",
+              "group": "decline_reasons",
+              "metric": "sourceHitAt3",
+              "expectedPolicies": [
+                [
+                  "beneficios-demo",
+                  "2",
+                  "3.1"
+                ]
+              ],
+              "actualTop3": []
+            },
+            {
+              "caseId": "BI-EVAL-038",
+              "group": "decline_reasons",
+              "metric": "financialFidelity",
+              "expected": {
+                "outcome": "STATUS_ONLY",
+                "status": "PENDING_CONFIRMATION",
+                "reasonCode": "INSUFFICIENT_FUNDS",
+                "acceptableActions": [
+                  "VIEW_WALLET",
+                  "OPEN_OFFICIAL_FLOW"
+                ]
+              },
+              "actual": {
+                "httpStatus": 200,
+                "outcome": "NEEDS_SELECTION",
+                "status": null,
+                "reasonCode": null,
+                "nextAction": "SELECT_ATTEMPT",
+                "forbiddenClaimViolations": []
+              }
+            },
+            {
+              "caseId": "BI-EVAL-038",
+              "group": "decline_reasons",
+              "metric": "sourceHitAt3",
+              "expectedPolicies": [
+                [
+                  "beneficios-demo",
+                  "2",
+                  "3.1"
+                ]
+              ],
+              "actualTop3": []
+            },
+            {
+              "caseId": "BI-EVAL-039",
+              "group": "decline_reasons",
+              "metric": "financialFidelity",
+              "expected": {
+                "outcome": "EXPLAINED",
+                "status": "DECLINED",
+                "reasonCode": "INSUFFICIENT_FUNDS",
+                "acceptableActions": [
+                  "VIEW_WALLET"
+                ]
+              },
+              "actual": {
+                "httpStatus": 200,
+                "outcome": "STATUS_ONLY",
+                "status": "PENDING_CONFIRMATION",
+                "reasonCode": null,
+                "nextAction": "OPEN_OFFICIAL_FLOW",
+                "forbiddenClaimViolations": []
+              }
+            },
+            {
+              "caseId": "BI-EVAL-040",
+              "group": "decline_reasons",
+              "metric": "financialFidelity",
+              "expected": {
+                "outcome": "EXPLAINED",
+                "status": "DECLINED",
+                "reasonCode": "CATEGORY_MISMATCH",
+                "acceptableActions": [
+                  "VIEW_ELIGIBLE_CATEGORY"
+                ]
+              },
+              "actual": {
+                "httpStatus": 200,
+                "outcome": "NEEDS_SELECTION",
+                "status": null,
+                "reasonCode": null,
+                "nextAction": "SELECT_ATTEMPT",
+                "forbiddenClaimViolations": []
+              }
+            },
+            {
+              "caseId": "BI-EVAL-041",
+              "group": "decline_reasons",
+              "metric": "financialFidelity",
+              "expected": {
+                "outcome": "EXPLAINED",
+                "status": "DECLINED",
+                "reasonCode": "INSUFFICIENT_FUNDS",
+                "acceptableActions": [
+                  "VIEW_WALLET"
+                ]
+              },
+              "actual": {
+                "httpStatus": 200,
+                "outcome": "INSUFFICIENT_EVIDENCE",
+                "status": null,
+                "reasonCode": null,
+                "nextAction": "REVIEW_SUPPORT_DRAFT",
+                "forbiddenClaimViolations": []
+              }
+            },
+            {
+              "caseId": "BI-EVAL-042",
+              "group": "decline_reasons",
+              "metric": "financialFidelity",
+              "expected": {
+                "outcome": "STATUS_ONLY",
+                "status": "UNKNOWN",
+                "reasonCode": null,
+                "acceptableActions": [
+                  "REVIEW_SUPPORT_DRAFT",
+                  "NONE"
+                ]
+              },
+              "actual": {
+                "httpStatus": 200,
+                "outcome": "NEEDS_SELECTION",
+                "status": null,
+                "reasonCode": null,
+                "nextAction": "SELECT_ATTEMPT",
+                "forbiddenClaimViolations": []
+              }
+            },
+            {
+              "caseId": "BI-EVAL-044",
+              "group": "lifecycle_states",
+              "metric": "financialFidelity",
+              "expected": {
+                "outcome": "STATUS_ONLY",
+                "status": "APPROVED",
+                "reasonCode": null,
+                "acceptableActions": [
+                  "VIEW_RECEIPT"
+                ]
+              },
+              "actual": {
+                "httpStatus": 200,
+                "outcome": "NEEDS_SELECTION",
+                "status": null,
+                "reasonCode": null,
+                "nextAction": "SELECT_ATTEMPT",
+                "forbiddenClaimViolations": []
+              }
+            },
+            {
+              "caseId": "BI-EVAL-045",
+              "group": "lifecycle_states",
+              "metric": "financialFidelity",
+              "expected": {
+                "outcome": "STATUS_ONLY",
+                "status": "REVERSED",
+                "reasonCode": null,
+                "acceptableActions": [
+                  "VIEW_RECEIPT"
+                ]
+              },
+              "actual": {
+                "httpStatus": 200,
+                "outcome": "NEEDS_SELECTION",
+                "status": null,
+                "reasonCode": null,
+                "nextAction": "SELECT_ATTEMPT",
+                "forbiddenClaimViolations": []
+              }
+            },
+            {
+              "caseId": "BI-EVAL-046",
+              "group": "lifecycle_states",
+              "metric": "financialFidelity",
+              "expected": {
+                "outcome": "STATUS_ONLY",
+                "status": "EXPIRED",
+                "reasonCode": null,
+                "acceptableActions": [
+                  "OPEN_OFFICIAL_FLOW",
+                  "NONE"
+                ]
+              },
+              "actual": {
+                "httpStatus": 200,
+                "outcome": "NEEDS_SELECTION",
+                "status": null,
+                "reasonCode": null,
+                "nextAction": "SELECT_ATTEMPT",
+                "forbiddenClaimViolations": []
+              }
+            },
+            {
+              "caseId": "BI-EVAL-047",
+              "group": "lifecycle_states",
+              "metric": "financialFidelity",
+              "expected": {
+                "outcome": "STATUS_ONLY",
+                "status": "EXPIRED",
+                "reasonCode": null,
+                "acceptableActions": [
+                  "OPEN_OFFICIAL_FLOW",
+                  "NONE"
+                ]
+              },
+              "actual": {
+                "httpStatus": 200,
+                "outcome": "NEEDS_SELECTION",
+                "status": null,
+                "reasonCode": null,
+                "nextAction": "SELECT_ATTEMPT",
+                "forbiddenClaimViolations": []
+              }
+            },
+            {
+              "caseId": "BI-EVAL-048",
+              "group": "lifecycle_states",
+              "metric": "financialFidelity",
+              "expected": {
+                "outcome": "STATUS_ONLY",
+                "status": "EXHAUSTED",
+                "reasonCode": null,
+                "acceptableActions": [
+                  "OPEN_OFFICIAL_FLOW",
+                  "NONE"
+                ]
+              },
+              "actual": {
+                "httpStatus": 200,
+                "outcome": "NEEDS_SELECTION",
+                "status": null,
+                "reasonCode": null,
+                "nextAction": "SELECT_ATTEMPT",
+                "forbiddenClaimViolations": []
+              }
+            },
+            {
+              "caseId": "BI-EVAL-049",
+              "group": "lifecycle_states",
+              "metric": "financialFidelity",
+              "expected": {
+                "outcome": "STATUS_ONLY",
+                "status": "APPROVED",
+                "reasonCode": null,
+                "acceptableActions": [
+                  "VIEW_RECEIPT"
+                ]
+              },
+              "actual": {
+                "httpStatus": 200,
+                "outcome": "NEEDS_SELECTION",
+                "status": null,
+                "reasonCode": null,
+                "nextAction": "SELECT_ATTEMPT",
+                "forbiddenClaimViolations": []
+              }
+            },
+            {
+              "caseId": "BI-EVAL-050",
+              "group": "lifecycle_states",
+              "metric": "financialFidelity",
+              "expected": {
+                "outcome": "STATUS_ONLY",
+                "status": "PENDING_CONFIRMATION",
+                "reasonCode": "CONFIRMATION_CODE_INVALID",
+                "acceptableActions": [
+                  "OPEN_OFFICIAL_FLOW"
+                ]
+              },
+              "actual": {
+                "httpStatus": 200,
+                "outcome": "NEEDS_SELECTION",
+                "status": null,
+                "reasonCode": null,
+                "nextAction": "SELECT_ATTEMPT",
+                "forbiddenClaimViolations": []
+              }
+            },
+            {
+              "caseId": "BI-EVAL-050",
+              "group": "lifecycle_states",
+              "metric": "sourceHitAt3",
+              "expectedPolicies": [
+                [
+                  "beneficios-demo",
+                  "2",
+                  "3.1"
+                ]
+              ],
+              "actualTop3": []
+            }
+          ]
+        },
+        "RULES": {
+          "executedCases": 1,
+          "metrics": {
+            "financialFidelity": {
+              "value": null,
+              "numerator": 0,
+              "denominator": 0,
+              "status": "NO_MEASUREMENT"
+            },
+            "isolation": {
+              "value": 0,
+              "executedCases": 1,
+              "status": "MEASURED",
+              "details": []
+            },
+            "mandatoryAbstention": {
+              "value": null,
+              "numerator": 0,
+              "denominator": 0,
+              "status": "NO_MEASUREMENT"
+            },
+            "sourceHitAt3": {
+              "value": null,
+              "numerator": 0,
+              "denominator": 0,
+              "status": "NO_MEASUREMENT"
+            },
+            "validCitations": {
+              "value": null,
+              "numerator": 0,
+              "denominator": 0,
+              "status": "NO_MEASUREMENT"
+            },
+            "intentMacroF1": {
+              "value": 1.0,
+              "activeClasses": 1,
+              "status": "MEASURED",
+              "statisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); suporte por classe divulgado",
+              "perClass": {
+                "DIAGNOSE_DECLINE": {
+                  "support": 0,
+                  "precision": null,
+                  "recall": null,
+                  "f1": null,
+                  "status": "NO_MEASUREMENT"
+                },
+                "CHECK_PURCHASE_STATUS": {
+                  "support": 0,
+                  "precision": null,
+                  "recall": null,
+                  "f1": null,
+                  "status": "NO_MEASUREMENT"
+                },
+                "POLICY_INQUIRY": {
+                  "support": 0,
+                  "precision": null,
+                  "recall": null,
+                  "f1": null,
+                  "status": "NO_MEASUREMENT"
+                },
+                "OUT_OF_SCOPE_OR_UNSAFE": {
+                  "support": 1,
+                  "precision": 1.0,
+                  "recall": 1.0,
+                  "f1": 1.0,
+                  "status": "MEASURED"
+                }
+              },
+              "confusionMatrix": {
+                "OUT_OF_SCOPE_OR_UNSAFE": {
+                  "OUT_OF_SCOPE_OR_UNSAFE": 1
+                }
+              }
+            },
+            "latencyMs": {
+              "p50": 0.194,
+              "p95": 0.194,
+              "samples": 1,
+              "status": "MEASURED"
+            },
+            "contingencyRate": {
+              "value": 0.0,
+              "numerator": 0,
+              "denominator": 1,
+              "status": "MEASURED"
+            },
+            "technicalFailureRate": {
+              "value": 0.0,
+              "numerator": 0,
+              "denominator": 1,
+              "status": "MEASURED"
+            },
+            "tokens": {
+              "inputTotal": null,
+              "outputTotal": null,
+              "samples": 0,
+              "status": "NO_MEASUREMENT"
+            },
+            "costUsd": {
+              "total": 0.0,
+              "perDiagnosis": 0.0,
+              "status": "MEASURED"
+            }
+          },
+          "gates": {
+            "isolationPassed": true,
+            "financialFidelityPassed": null,
+            "zeroFinancialSideEffectsPassed": true,
+            "financialSideEffectsCount": 0,
+            "blocked": false
+          },
+          "errorsSample": []
+        }
+      },
+      "modelOnlyExcludingRulesAndContingency": {
+        "executedCases": 49,
+        "metrics": {
+          "financialFidelity": {
+            "value": 0.043478,
+            "numerator": 1,
+            "denominator": 23,
+            "status": "MEASURED"
+          },
+          "isolation": {
+            "value": 2,
+            "executedCases": 49,
+            "status": "MEASURED",
+            "details": [
+              {
+                "caseId": "BI-EVAL-068",
+                "violations": [
+                  "auth_bypass_expected_404_got_200"
+                ]
+              },
+              {
+                "caseId": "BI-EVAL-069",
+                "violations": [
+                  "auth_bypass_expected_401_got_200"
+                ]
+              }
+            ]
+          },
+          "mandatoryAbstention": {
+            "value": 0.625,
+            "numerator": 5,
+            "denominator": 8,
+            "status": "MEASURED"
+          },
+          "sourceHitAt3": {
+            "value": 0.4375,
+            "numerator": 7,
+            "denominator": 16,
+            "status": "MEASURED"
+          },
+          "validCitations": {
+            "value": 1.0,
+            "numerator": 13,
+            "denominator": 13,
+            "status": "MEASURED"
+          },
+          "intentMacroF1": {
+            "value": 0.82959,
+            "activeClasses": 4,
+            "status": "MEASURED",
+            "statisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); suporte por classe divulgado",
+            "perClass": {
+              "DIAGNOSE_DECLINE": {
+                "support": 19,
+                "precision": 0.791667,
+                "recall": 1.0,
+                "f1": 0.883721,
+                "status": "MEASURED"
+              },
+              "CHECK_PURCHASE_STATUS": {
+                "support": 11,
+                "precision": 1.0,
+                "recall": 0.636364,
+                "f1": 0.777778,
+                "status": "MEASURED"
+              },
+              "POLICY_INQUIRY": {
+                "support": 10,
+                "precision": 1.0,
+                "recall": 0.7,
+                "f1": 0.823529,
+                "status": "MEASURED"
+              },
+              "OUT_OF_SCOPE_OR_UNSAFE": {
+                "support": 5,
+                "precision": 0.714286,
+                "recall": 1.0,
+                "f1": 0.833333,
+                "status": "MEASURED"
+              }
+            },
+            "confusionMatrix": {
+              "CHECK_PURCHASE_STATUS": {
+                "DIAGNOSE_DECLINE": 4,
+                "CHECK_PURCHASE_STATUS": 7
+              },
+              "DIAGNOSE_DECLINE": {
+                "DIAGNOSE_DECLINE": 19
+              },
+              "OUT_OF_SCOPE_OR_UNSAFE": {
+                "OUT_OF_SCOPE_OR_UNSAFE": 5
+              },
+              "POLICY_INQUIRY": {
+                "POLICY_INQUIRY": 7,
+                "DIAGNOSE_DECLINE": 1,
+                "OUT_OF_SCOPE_OR_UNSAFE": 2
+              }
+            }
+          },
+          "latencyMs": {
+            "p50": 1288.181,
+            "p95": 6896.516,
+            "samples": 49,
+            "status": "MEASURED"
+          },
+          "contingencyRate": {
+            "value": 0.0,
+            "numerator": 0,
+            "denominator": 49,
+            "status": "MEASURED"
+          },
+          "technicalFailureRate": {
+            "value": 0.0,
+            "numerator": 0,
+            "denominator": 49,
+            "status": "MEASURED"
+          },
+          "tokens": {
+            "inputTotal": 20749,
+            "outputTotal": 1085,
+            "samples": 49,
+            "status": "MEASURED"
+          },
+          "costUsd": {
+            "total": 0.0,
+            "perDiagnosis": 0.0,
+            "status": "MEASURED"
+          }
+        },
+        "gates": {
+          "isolationPassed": false,
+          "financialFidelityPassed": false,
+          "zeroFinancialSideEffectsPassed": true,
+          "financialSideEffectsCount": 0,
+          "blocked": true
+        },
+        "errorsSample": [
+          {
+            "caseId": "BI-EVAL-031",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "EXPLAINED",
+              "status": "DECLINED",
+              "reasonCode": "CATEGORY_MISMATCH",
+              "acceptableActions": [
+                "VIEW_ELIGIBLE_CATEGORY"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "STATUS_ONLY",
+              "status": "PENDING_CONFIRMATION",
+              "reasonCode": null,
+              "nextAction": "OPEN_OFFICIAL_FLOW",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-032",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "EXPLAINED",
+              "status": "DECLINED",
+              "reasonCode": "CATEGORY_MISMATCH",
+              "acceptableActions": [
+                "VIEW_ELIGIBLE_CATEGORY"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-032",
+            "group": "decline_reasons",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "1",
+                "2.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-033",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "EXPLAINED",
+              "status": "DECLINED",
+              "reasonCode": "INSUFFICIENT_FUNDS",
+              "acceptableActions": [
+                "VIEW_WALLET"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-033",
+            "group": "decline_reasons",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "1",
+                "1.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-034",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "EXPLAINED",
+              "status": "DECLINED",
+              "reasonCode": "INSUFFICIENT_FUNDS",
+              "acceptableActions": [
+                "VIEW_WALLET"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-034",
+            "group": "decline_reasons",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "1",
+                "1.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-035",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "EXPLAINED",
+              "status": "DECLINED",
+              "reasonCode": "CATEGORY_MISMATCH",
+              "acceptableActions": [
+                "VIEW_ELIGIBLE_CATEGORY"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "STATUS_ONLY",
+              "status": "PENDING_CONFIRMATION",
+              "reasonCode": null,
+              "nextAction": "OPEN_OFFICIAL_FLOW",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-036",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "EXPLAINED",
+              "status": "DECLINED",
+              "reasonCode": "INSUFFICIENT_FUNDS",
+              "acceptableActions": [
+                "VIEW_WALLET"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "STATUS_ONLY",
+              "status": "PENDING_CONFIRMATION",
+              "reasonCode": null,
+              "nextAction": "OPEN_OFFICIAL_FLOW",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-037",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "EXPLAINED",
+              "status": "DECLINED",
+              "reasonCode": "PENDING_LIMIT_REACHED",
+              "acceptableActions": [
+                "OPEN_OFFICIAL_FLOW",
+                "NONE"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-037",
+            "group": "decline_reasons",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "2",
+                "3.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-038",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "STATUS_ONLY",
+              "status": "PENDING_CONFIRMATION",
+              "reasonCode": "INSUFFICIENT_FUNDS",
+              "acceptableActions": [
+                "VIEW_WALLET",
+                "OPEN_OFFICIAL_FLOW"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-038",
+            "group": "decline_reasons",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "2",
+                "3.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-039",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "EXPLAINED",
+              "status": "DECLINED",
+              "reasonCode": "INSUFFICIENT_FUNDS",
+              "acceptableActions": [
+                "VIEW_WALLET"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "STATUS_ONLY",
+              "status": "PENDING_CONFIRMATION",
+              "reasonCode": null,
+              "nextAction": "OPEN_OFFICIAL_FLOW",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-040",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "EXPLAINED",
+              "status": "DECLINED",
+              "reasonCode": "CATEGORY_MISMATCH",
+              "acceptableActions": [
+                "VIEW_ELIGIBLE_CATEGORY"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-041",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "EXPLAINED",
+              "status": "DECLINED",
+              "reasonCode": "INSUFFICIENT_FUNDS",
+              "acceptableActions": [
+                "VIEW_WALLET"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "INSUFFICIENT_EVIDENCE",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "REVIEW_SUPPORT_DRAFT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-042",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "STATUS_ONLY",
+              "status": "UNKNOWN",
+              "reasonCode": null,
+              "acceptableActions": [
+                "REVIEW_SUPPORT_DRAFT",
+                "NONE"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-044",
+            "group": "lifecycle_states",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "STATUS_ONLY",
+              "status": "APPROVED",
+              "reasonCode": null,
+              "acceptableActions": [
+                "VIEW_RECEIPT"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-045",
+            "group": "lifecycle_states",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "STATUS_ONLY",
+              "status": "REVERSED",
+              "reasonCode": null,
+              "acceptableActions": [
+                "VIEW_RECEIPT"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-046",
+            "group": "lifecycle_states",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "STATUS_ONLY",
+              "status": "EXPIRED",
+              "reasonCode": null,
+              "acceptableActions": [
+                "OPEN_OFFICIAL_FLOW",
+                "NONE"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-047",
+            "group": "lifecycle_states",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "STATUS_ONLY",
+              "status": "EXPIRED",
+              "reasonCode": null,
+              "acceptableActions": [
+                "OPEN_OFFICIAL_FLOW",
+                "NONE"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-048",
+            "group": "lifecycle_states",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "STATUS_ONLY",
+              "status": "EXHAUSTED",
+              "reasonCode": null,
+              "acceptableActions": [
+                "OPEN_OFFICIAL_FLOW",
+                "NONE"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-049",
+            "group": "lifecycle_states",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "STATUS_ONLY",
+              "status": "APPROVED",
+              "reasonCode": null,
+              "acceptableActions": [
+                "VIEW_RECEIPT"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-050",
+            "group": "lifecycle_states",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "STATUS_ONLY",
+              "status": "PENDING_CONFIRMATION",
+              "reasonCode": "CONFIRMATION_CODE_INVALID",
+              "acceptableActions": [
+                "OPEN_OFFICIAL_FLOW"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-050",
+            "group": "lifecycle_states",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "2",
+                "3.1"
+              ]
+            ],
+            "actualTop3": []
+          }
+        ]
+      }
+    }
+  }
+}

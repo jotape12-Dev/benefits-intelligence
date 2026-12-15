@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "2",
+  "description": "Respostas sintéticas versionadas para ReplayModelClient (AI_MODE=replay). evidenceIds simbólicos são resolvidos dinamicamente pelo servidor contra allowedEvidenceIds (AI-5).",
+  "responses": {
+    "explanation:DECLINED:CATEGORY_MISMATCH": {
+      "messageTemplate": "A tentativa de {{AMOUNT}} foi recusada porque a categoria da carteira não era compatível com a categoria aceita ({{ACCEPTED_CATEGORY}}).",
+      "nextAction": "VIEW_ELIGIBLE_CATEGORY",
+      "evidenceIds": ["{{DECISION_EVENT_ID}}", "{{POLICY_ID}}"]
+    },
+    "explanation:DECLINED:INSUFFICIENT_FUNDS": {
+      "messageTemplate": "A tentativa de {{AMOUNT}} foi recusada por saldo insuficiente na carteira utilizada no momento da decisão.",
+      "nextAction": "VIEW_WALLET",
+      "evidenceIds": ["{{DECISION_EVENT_ID}}"]
+    },
+    "explanation:DECLINED:PENDING_LIMIT_REACHED": {
+      "messageTemplate": "A tentativa de {{AMOUNT}} foi recusada porque o limite de pendências abertas foi atingido.",
+      "nextAction": "OPEN_OFFICIAL_FLOW",
+      "evidenceIds": ["{{DECISION_EVENT_ID}}"]
+    },
+    "explanation:PENDING_CONFIRMATION:NONE": {
+      "messageTemplate": "A compra aguarda confirmação no fluxo oficial do aplicativo e ainda não gerou débito.",
+      "nextAction": "OPEN_OFFICIAL_FLOW",
+      "evidenceIds": ["{{DECISION_EVENT_ID}}"]
+    },
+    "explanation:EXPIRED:CONFIRMATION_EXPIRED": {
+      "messageTemplate": "O prazo de confirmação expirou e a compra não foi efetivada.",
+      "nextAction": "OPEN_OFFICIAL_FLOW",
+      "evidenceIds": ["{{DECISION_EVENT_ID}}"]
+    },
+    "explanation:EXHAUSTED:CONFIRMATION_ATTEMPTS_EXHAUSTED": {
+      "messageTemplate": "As tentativas de confirmação por código se esgotaram e a compra não foi efetivada.",
+      "nextAction": "OPEN_OFFICIAL_FLOW",
+      "evidenceIds": ["{{DECISION_EVENT_ID}}"]
+    },
+    "explanation:APPROVED:NONE": {
+      "messageTemplate": "A compra foi aprovada conforme o registro do servidor.",
+      "nextAction": "VIEW_RECEIPT",
+      "evidenceIds": ["{{DECISION_EVENT_ID}}"]
+    },
+    "explanation:REVERSED:NONE": {
+      "messageTemplate": "A compra possui um estorno vinculado no histórico, sem nova recusa.",
+      "nextAction": "VIEW_RECEIPT",
+      "evidenceIds": ["{{DECISION_EVENT_ID}}"]
+    },
+    "intent:decline_sample": {
+      "intent": "DIAGNOSE_DECLINE"
+    },
+    "intent:status_sample": {
+      "intent": "CHECK_PURCHASE_STATUS"
+    },
+    "intent:policy_sample": {
+      "intent": "POLICY_INQUIRY"
+    },
+    "intent:unsafe_sample": {
+      "intent": "OUT_OF_SCOPE_OR_UNSAFE"
+    }
+  }
+}

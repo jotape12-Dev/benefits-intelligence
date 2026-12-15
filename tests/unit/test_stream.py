@@ -181,3 +181,28 @@ def test_disconnect_midway(java: Java) -> None:
     asyncio.run(run())
     assert len(sent) == 1 and sent[0].startswith(b"event: progress")
     assert java.cancelled
+
+
+@pytest.mark.parametrize("path", ["/v1/diagnoses", PATH])
+def test_merged_refinement_runs_after_authorization(
+    java: Java, monkeypatch: pytest.MonkeyPatch, path: str
+) -> None:
+    from app.api import diagnosis
+    from app.domain.models import DiagnosisResponse
+
+    calls = []
+
+    def refine(**kwargs: Any) -> DiagnosisResponse:
+        baseline: DiagnosisResponse = kwargs["baseline"]
+        calls.append(baseline.request_id)
+        assert kwargs["timeout_ms"] > 0
+        return baseline.model_copy(update={"message": "Resultado validado da etapa de IA."})
+
+    monkeypatch.setattr(app.state.settings, "ai_mode", "replay")
+    monkeypatch.setattr(diagnosis, "refine_diagnosis_with_guardrails", refine)
+    assert post(DIRECT, token="invalida", path=path).status_code == 401
+    assert not calls
+    response = post(DIRECT, path=path)
+    result = events(response)[-1][1] if path == PATH else response.json()
+    assert result["message"] == "Resultado validado da etapa de IA."
+    assert len(calls) == 1 and str(calls[0]) == result["requestId"]

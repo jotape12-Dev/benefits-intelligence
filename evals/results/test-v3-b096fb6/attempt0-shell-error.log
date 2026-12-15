@@ -1,0 +1,1 @@
+(eval):1: no such file or directory: env .venv/bin/python -m evals.run_variants --cases evals/cases.jsonl --split test --allow-frozen-test --database-url postgresql://intelligence:[REMOVIDO]@127.0.0.1:15999/intelligence
