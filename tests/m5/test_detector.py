@@ -104,6 +104,13 @@ class TestM5Detector(unittest.TestCase):
             units=units, daily=daily, reports=[], start_date=target, end_date=target
         )
         self.assertEqual(alerts, [])
+        from app.operations.exporter import activity_records
+
+        (record,) = activity_records(daily, units, target, alerts)
+        self.assertEqual(record["displayStatus"], "RECENT_ACTIVITY")
+        self.assertEqual(record["sampleSize"], 25)
+        self.assertEqual(record["evidence"]["personalDeclines"], 40)
+        self.assertEqual(record["evidence"]["observedValue"], 0)
 
     def test_terminal_outage_triggers_at_15pp_and_5_failures(self) -> None:
         unit = _make_unit()
@@ -126,6 +133,31 @@ class TestM5Detector(unittest.TestCase):
             units=units, daily=daily, reports=[], start_date=target, end_date=target
         )
         self.assertEqual(len(alerts), 1)
+        from dataclasses import replace
+
+        from app.operations.exporter import alert_to_ops_record, consolidate_ops_records
+
+        first = alerts[0]
+        self.assertEqual(first.detected_at_utc, datetime(2026, 11, 10, 3, tzinfo=UTC))
+        rows = [
+            alert_to_ops_record(
+                replace(
+                    first,
+                    local_date=target + timedelta(days=d),
+                    detected_at_utc=first.detected_at_utc + timedelta(days=d),
+                )
+            )
+            for d in (0, 1, 2, 4)
+        ]
+        self.assertTrue(rows[0]["episodeKey"].endswith("|2026-11-10"))
+        self.assertEqual(rows[0]["evidence"]["windowStartUtc"], "2026-11-09T03:00:00Z")
+        self.assertEqual(rows[0]["firstDetectedAt"], "2026-11-10T03:00:00Z")
+        merged = consolidate_ops_records(rows[::-1])
+        self.assertEqual(len(merged), 2)
+        self.assertEqual(merged[0]["id"], rows[0]["id"])
+        self.assertEqual(merged[0]["updatedAt"], "2026-11-12T03:00:00Z")
+        self.assertEqual(merged[0]["evidence"], rows[2]["evidence"])
+        self.assertEqual(merged[1], rows[3])
         self.assertEqual(alerts[0].alert_class, "TERMINAL_OUTAGE")
 
     def test_low_data_coverage_does_not_trigger_volume_drop(self) -> None:
@@ -271,7 +303,7 @@ class TestM5Detector(unittest.TestCase):
                 volume_tier="high",
                 alert_class="TERMINAL_OUTAGE",
                 detector="rule",
-                detected_at_utc=datetime(2026, 11, 10, 13, 0, 0, tzinfo=UTC),
+                detected_at_utc=datetime(2026, 11, 11, 3, 0, 0, tzinfo=UTC),
                 local_date=date(2026, 11, 10),
                 severity_score=30.0,
                 sample_size=25,
@@ -289,7 +321,7 @@ class TestM5Detector(unittest.TestCase):
                 volume_tier="high",
                 alert_class="VOLUME_DROP",
                 detector="rule",
-                detected_at_utc=datetime(2026, 11, 11, 13, 0, 0, tzinfo=UTC),
+                detected_at_utc=datetime(2026, 11, 12, 3, 0, 0, tzinfo=UTC),
                 local_date=date(2026, 11, 11),
                 severity_score=40.0,
                 sample_size=5,
@@ -312,8 +344,8 @@ class TestM5Detector(unittest.TestCase):
         self.assertEqual(res["episodePrecisionPrimary"]["truePositiveEpisodes"], 1)
         self.assertEqual(res["episodePrecisionPrimary"]["totalConsolidatedEpisodes"], 2)
         self.assertAlmostEqual(res["episodePrecisionPrimary"]["value"], 0.5)
-        # M5-2: TTD medido no fechamento da janela 24h (10/11 13:00Z + 24h = 11/11 13:00Z => 34h)
-        self.assertEqual(res["timeToDetectionHours"]["samples"], [34.0])
+        # D14: início 10/11 03:00Z, lote 11/11 03:00Z.
+        self.assertEqual(res["timeToDetectionHours"]["samples"], [24.0])
 
 
 if __name__ == "__main__":

@@ -2,17 +2,18 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
-from app.operations.models import DailyUnitSummary, MerchantAlert, UnitProfile
+from app.operations.detector import RuleDetectorConfig, _reference_days
+from app.operations.models import DailyUnitSummary, MerchantAlert, UnitProfile, daily_bounds
 from app.operations.reports import ReportCluster
 
 OPS_ALERT_NAMESPACE = UUID("f89495bc-ba5e-5c3b-bfc5-0bd7a5fcf3b0")
-DEFAULT_DETECTOR_VERSION = "vitral-m5-1.0.0"
+DEFAULT_DETECTOR_VERSION = "vitral-m5-1.1.0"
 
 _ALERT_TO_SIGNAL: dict[str, str] = {
     "TERMINAL_OUTAGE": "TECHNICAL_FAILURE_RATE",
@@ -76,10 +77,15 @@ def alert_to_ops_record(
     detector_version: str = DEFAULT_DETECTOR_VERSION,
     source: str = "SYNTHETIC",
 ) -> dict[str, Any]:
-    """Converte MerchantAlert interno para linha JSONL compatível com ops-alerts.schema.json."""
+    """Converte MerchantAlert da REGRA para linha JSONL (D13: MAD roda só em sombra)."""
+    if alert.detector != "rule":
+        raise ValueError(
+            f"D13: apenas alertas da regra principal ('rule') podem ser emitidos na fila "
+            f"operacional; recebido detector={alert.detector!r} (MAD permanece apenas em sombra)."
+        )
     signal = _ALERT_TO_SIGNAL[alert.alert_class]
-    first_dt = alert.detected_at_utc.astimezone(UTC)
-    window_end = first_dt + timedelta(hours=24)
+    window_start, window_end = daily_bounds(alert.local_date, "America/Sao_Paulo")
+    first_dt = window_end
     alert_id, episode_key = make_ops_alert_id(
         merchant_id=alert.merchant_id,
         category=alert.category,
@@ -104,7 +110,7 @@ def alert_to_ops_record(
 
     evidence: dict[str, Any] = {
         "source": source,
-        "windowStartUtc": _iso_z(first_dt),
+        "windowStartUtc": _iso_z(window_start),
         "windowEndUtc": _iso_z(window_end),
         "metric": metric,
         "observedValue": observed_val,
@@ -199,8 +205,8 @@ def insufficient_data_ops_record(
 ) -> dict[str, Any]:
     """Linha informativa INSUFFICIENT_DATA (não acusa a loja; taxa nula sem denominador)."""
     signal = "TECHNICAL_FAILURE_RATE"
-    first_dt = summary.first_window_utc.astimezone(UTC)
-    window_end = first_dt + timedelta(hours=24)
+    window_start, window_end = daily_bounds(summary.local_date, unit.timezone)
+    first_dt = window_end
     alert_id, episode_key = make_ops_alert_id(
         merchant_id=summary.merchant_id,
         category=unit.category,
@@ -229,7 +235,7 @@ def insufficient_data_ops_record(
         "version": 1,
         "evidence": {
             "source": source,
-            "windowStartUtc": _iso_z(first_dt),
+            "windowStartUtc": _iso_z(window_start),
             "windowEndUtc": _iso_z(window_end),
             "metric": "RATE",
             "observedValue": None,
@@ -240,6 +246,79 @@ def insufficient_data_ops_record(
             "personalDeclines": None,
         },
     }
+
+
+def activity_records(
+    daily: dict[tuple[str, date], DailyUnitSummary],
+    units: dict[str, UnitProfile],
+    day: date,
+    alerts: Sequence[MerchantAlert],
+) -> list[dict[str, Any]]:
+    """Retrato do último dia fechado. Não sobrepõe sinais da regra nessa janela."""
+    flagged = {a.merchant_id for a in alerts if a.local_date == day and a.detector == "rule"}
+    cfg = RuleDetectorConfig()
+    records = []
+    for mid, unit in sorted(units.items()):
+        cur = daily.get((mid, day))
+        if mid in flagged or cur is None or not cur.expected_open_hours:
+            continue
+        refs = [
+            r
+            for r in _reference_days(daily, mid, day)
+            if r.avg_data_coverage >= cfg.min_data_coverage
+        ]
+        n = sum(r.eligible_attempts for r in refs)
+        record = insufficient_data_ops_record(cur, unit)
+        rate = cur.operational_rate.rate
+        if (
+            cur.approvals
+            and rate is not None
+            and cur.eligible_attempts >= cfg.min_window_eligible
+            and cur.avg_data_coverage >= cfg.min_data_coverage
+            and n >= cfg.min_reference_eligible
+        ):
+            reference = sum(r.confirmed_technical_failures for r in refs) / n
+            if (rate - reference) * 100 >= cfg.min_delta_pp:
+                continue
+            record.update(
+                displayStatus="RECENT_ACTIVITY",
+                observedFact="Houve aprovações no último dia analisado.",
+                suggestedHypothesis="A atividade observada não garante aceitação futura.",
+                nextCheck="Conferir a categoria e o cadastro antes da visita.",
+                trend="UP" if rate > reference else "DOWN" if rate < reference else "STABLE",
+            )
+            record["evidence"].update(
+                observedValue=rate,
+                referenceValue=reference,
+                referenceSampleSize=n,
+                confirmedTechnicalFailures=cur.confirmed_technical_failures,
+                personalDeclines=cur.personal_declines,
+            )
+        records.append(record)
+    return records
+
+
+def consolidate_ops_records(records: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Mantém a identidade inicial e a evidência diária mais recente do episódio."""
+    output: list[dict[str, Any]] = []
+    latest: dict[tuple[str, str, str], int] = {}
+    for rec in sorted(records, key=lambda r: r["firstDetectedAt"]):
+        key = (rec["merchantId"], rec["category"], rec["signal"])
+        if rec["displayStatus"] == "UNDER_VERIFICATION" and rec["signal"] != "REPORT_CLUSTER":
+            idx = latest.get(key)
+            if idx is not None:
+                prior = output[idx]
+                if prior["evidence"]["windowEndUtc"] == rec["evidence"]["windowStartUtc"]:
+                    output[idx] = {
+                        **rec,
+                        "id": prior["id"],
+                        "episodeKey": prior["episodeKey"],
+                        "firstDetectedAt": prior["firstDetectedAt"],
+                    }
+                    continue
+            latest[key] = len(output)
+        output.append(rec)
+    return output
 
 
 def write_ops_alerts_jsonl(records: Sequence[dict[str, Any]], out_path: Path) -> int:
@@ -253,6 +332,7 @@ def write_ops_alerts_jsonl(records: Sequence[dict[str, Any]], out_path: Path) ->
         seen.add(rec_id)
         unique.append(rec)
 
+    unique = consolidate_ops_records(unique)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with out_path.open("w", encoding="utf-8") as fh:
         for rec in unique:

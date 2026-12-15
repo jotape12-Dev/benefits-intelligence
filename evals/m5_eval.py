@@ -5,7 +5,7 @@
 Os detectores em `app/operations/` NUNCA acessam rótulos de incidentes.
 
 Métricas reportadas (em dados SINTÉTICOS, seed=20261215):
-- Alertas consolidados por unidade e episódio (gap <= 2 dias)
+- Alertas consolidados por unidade e episódio (dias consecutivos)
 - Precisão entre os 10 primeiros alertas diários (com contagens exatas quando < 10)
 - Cobertura de incidentes (recall por episódio)
 - Tempo até detecção (horas desde o início do incidente até o 1º alerta compatível)
@@ -124,7 +124,7 @@ def load_ground_truth(path: Path) -> list[GroundTruthIncident]:
 def consolidate_alerts_by_episode(
     alerts: Sequence[MerchantAlert],
     *,
-    max_gap_days: int = 2,
+    max_gap_days: int = 1,
 ) -> list[ConsolidatedEpisodeAlert]:
     """Consolida alertas diários contíguos da mesma (merchant_id, alert_class) em episódios."""
     grouped: dict[tuple[str, str], list[MerchantAlert]] = defaultdict(list)
@@ -159,11 +159,6 @@ def _to_episode(batch: list[MerchantAlert]) -> ConsolidatedEpisodeAlert:
         max_severity=max(a.severity_score for a in batch),
         day_count=len(batch),
     )
-
-
-def _alert_available_at_utc(alert: MerchantAlert) -> datetime:
-    """M5-2: instante em que o alerta da janela 24h realmente existe (fechamento da janela)."""
-    return alert.detected_at_utc + timedelta(hours=24)
 
 
 def _alert_matches_incident(alert: MerchantAlert, inc: GroundTruthIncident) -> bool:
@@ -255,10 +250,10 @@ def evaluate_detector_split(
         ]
         if matching_alerts:
             detected_incident_ids.add(inc.incident_id)
-            first_alert = min(matching_alerts, key=_alert_available_at_utc)
+            first_alert = min(matching_alerts, key=lambda a: a.detected_at_utc)
             # M5-2: tempo até detecção medido no fechamento da janela 24h (quando o alerta existe)
             delta_h = max(
-                (_alert_available_at_utc(first_alert) - inc.start_utc).total_seconds() / 3600.0,
+                (first_alert.detected_at_utc - inc.start_utc).total_seconds() / 3600.0,
                 0.0,
             )
             detection_hours.append(round(delta_h, 2))
@@ -335,7 +330,7 @@ def evaluate_detector_split(
         "timeToDetectionHours": {
             "definition": (
                 "Horas desde startUtc do incidente até o fechamento "
-                "da janela de 24h do 1º alerta compatível."
+                "do dia local do 1º alerta compatível (D14, meia-noite seguinte)."
             ),
             "mean": round(statistics.mean(detection_hours), 2) if detection_hours else None,
             "median": round(statistics.median(detection_hours), 2) if detection_hours else None,

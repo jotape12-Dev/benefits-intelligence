@@ -3,10 +3,18 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
+
+
+def daily_bounds(day: date, timezone: str) -> tuple[datetime, datetime]:
+    """D14: dia civil local [início, fim), disponível no instante fim."""
+    zone = ZoneInfo(timezone)
+    start = datetime.combine(day, time.min, zone)
+    return start.astimezone(UTC), (start + timedelta(days=1)).astimezone(UTC)
+
 
 AlertClass = Literal["TERMINAL_OUTAGE", "VOLUME_DROP", "CATEGORY_MISMATCH_DRIFT"]
 DetectorKind = Literal["rule", "robust_mad"]

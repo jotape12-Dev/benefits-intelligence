@@ -168,6 +168,30 @@ class TestM6ReportsAndOpsExport(unittest.TestCase):
             count = write_ops_alerts_jsonl(records, out)
             self.assertGreater(count, 0)
 
+    def test_d13_exporter_refuses_mad_shadow_alerts(self) -> None:
+        from app.operations import MerchantAlert
+
+        mad_alert = MerchantAlert(
+            alert_id="mad-1",
+            merchant_id="8871edcf-545b-4677-a2d7-5354864a6406",
+            unit_code="unit-001",
+            category="REFEICAO",
+            volume_tier="high",
+            alert_class="TERMINAL_OUTAGE",
+            detector="robust_mad",
+            detected_at_utc=datetime(2026, 12, 13, 15, 0, tzinfo=UTC),
+            local_date=date(2026, 12, 13),
+            severity_score=5.2,
+            sample_size=30,
+            reference_size=20,
+            current_rate=0.3,
+            reference_rate=0.02,
+            delta_pp=28.0,
+            explanation="shadow",
+        )
+        with self.assertRaisesRegex(ValueError, "D13"):
+            alert_to_ops_record(mad_alert)
+
 
 if __name__ == "__main__":
     unittest.main()
