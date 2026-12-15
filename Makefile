@@ -1,5 +1,5 @@
 export JAVA_DATASET ?= demo
-export JAVA_API_REF ?= f36ead7779e54a42a1e464703bddb5c0aef83d53
+export JAVA_API_REF ?= dbc956c
 export JAVA_API_CLONE ?= ../beneficios-api
 PY := .venv/bin/python
 COMPOSE := $(shell if docker compose version >/dev/null 2>&1; then echo docker compose; elif test -x .venv/bin/docker-compose; then echo .venv/bin/docker-compose; elif command -v docker-compose >/dev/null; then echo docker-compose; fi)
@@ -26,7 +26,7 @@ compose-check:
 
 .PHONY: up-python
 up-python: compose-check .local/db_password
-	$(STACK) up --build --wait --wait-timeout 90 db api
+	STACK_HEALTH_PATH=live $(STACK) up --build --wait --wait-timeout 90 db api
 
 up: compose-check .local/db_password
 	python3 -m scripts.build_java

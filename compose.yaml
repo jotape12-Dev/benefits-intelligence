@@ -81,7 +81,7 @@ services:
       ENABLE_MERCHANTS: "${ENABLE_MERCHANTS:-false}"
       ENABLE_STREAMING: "${ENABLE_STREAMING:-false}"
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/${STACK_HEALTH_PATH:-ready}', timeout=4)"]
       interval: 3s
       timeout: 5s
       retries: 15
