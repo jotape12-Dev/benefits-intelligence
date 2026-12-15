@@ -806,7 +806,7 @@ def test_variant_c_shares_deadline_between_calls() -> None:
     )
     assert result["reasonCode"] == "INSUFFICIENT_FUNDS"
     assert len(stub.calls) == 2
-    assert 0 < stub.calls[1].timeout_ms < stub.calls[0].timeout_ms <= 8000
+    assert 0 < stub.calls[1].timeout_ms < stub.calls[0].timeout_ms <= 7950
     stub.calls.clear()
     result = asyncio.run(
         _run_single_case(

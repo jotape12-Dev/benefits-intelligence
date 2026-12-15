@@ -386,7 +386,10 @@ async def _run_single_case(
     timeout_ms: int,
 ) -> dict[str, Any]:
     started = time.monotonic()
-    deadline = started + timeout_ms / 1000
+    # O cancelamento devolve controle no próximo ciclo do loop. Deixe até 50 ms
+    # para o fallback e a montagem da resposta, sem censurar a latência medida.
+    reserve_ms = min(50, timeout_ms // 10)
+    deadline = started + (timeout_ms - reserve_ms) / 1000
 
     def remaining_ms() -> int:
         return max(int((deadline - time.monotonic()) * 1000), 0)
