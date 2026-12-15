@@ -42,3 +42,6 @@ Manter a REGRA como detector principal; mediana/MAD roda apenas em sombra (compa
 
 ## D14 (CTO, 15/12/2026) — instante de detecção no M5
 A análise é em lote diário: o alerta só pode existir quando o dia local da janela termina. `detectedAt`/`firstDetectedAt` = 00:00 local seguinte ao dia analisado (America/Sao_Paulo), e o tempo até detecção é medido até esse instante (≈24 h no caso auditado, sem somar 24 h à abertura da loja). `episodeKey` e o UUIDv5 seguem o contrato: data local de `firstDetectedAt`. Alternativa: fechamento da loja (19,5 h); descartada por supor uma execução que o projeto não tem. Custo: métrica mais conservadora.
+
+## D15 (CTO, 15/12/2026) — classificador de relatos do M6 como medido
+Teste único (a0160ca, fixtures/m6 v1.1.0): macro-F1 0,688 (52/78) contra 1,000 no dev (66/66): o classificador por regras não generaliza. Decisão: publicar o resultado como está, sem reajuste sobre o teste; classificação tratada como sugestão sujeita a revisão humana. Melhorias futuras exigem novo conjunto de teste independente (v2) da Prova. Alternativa: iterar agora (descartada: contaminaria o teste). Custo: qualidade baixa em 'aceitação' e 'outros' permanece no MVP do M6.
