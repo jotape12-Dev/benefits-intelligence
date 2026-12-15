@@ -27,9 +27,7 @@ def make_perfect_prediction(case: dict, variant: str = "C", mode: str = "REPLAY"
         if ev.get("type") == "POLICY"
     ]
     decision_ts = case["timestampUtc"]
-    if case.get("seedScenario") == "K_historical_v1":
-        decision_ts = "2026-03-10T15:00:00Z"
-    elif any(p["version"] == "1" and p["document"] == "beneficios-demo" for p in policies):
+    if case.get("seedScenario") in ("dev_policy_otp_hist_mar2026", "test_policy_otp_hist_apr2026"):
         decision_ts = "2026-03-10T15:00:00Z"
 
     pred = {
@@ -177,8 +175,8 @@ class TestRunEval(unittest.TestCase):
 
     def test_empty_denominator_returns_no_measurement(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            # Apenas BI-EVAL-003 (sem política obrigatória e sem abstenção)
-            case = next(c for c in self.dev_cases if c["caseId"] == "BI-EVAL-003")
+            # BI-EVAL-008 não exige política obrigatória e não é abstenção
+            case = next(c for c in self.dev_cases if c["caseId"] == "BI-EVAL-008")
             pred = make_perfect_prediction(case, variant="A", mode="RULES")
             pred_path = self._write_preds(Path(td), [pred])
 
@@ -190,6 +188,54 @@ class TestRunEval(unittest.TestCase):
             self.assertIsNone(m["sourceHitAt3"]["value"])
             self.assertEqual(m["validCitations"]["status"], "NO_MEASUREMENT")
             self.assertIsNone(m["validCitations"]["value"])
+
+    def test_schema_md_example_and_three_semantic_mutations_g4_g6(self) -> None:
+        import re
+        import validate_cases
+
+        # G4: exemplo JSON de evals/SCHEMA.md deve passar sem erros em validate_single_record
+        schema_text = (EVALS_DIR / "SCHEMA.md").read_text(encoding="utf-8")
+        match = re.search(r"```json\n(\{.+?\})\n```", schema_text, re.DOTALL)
+        self.assertIsNotNone(match, "Exemplo JSON não encontrado em evals/SCHEMA.md")
+        example_obj = json.loads(match.group(1))
+        self.assertEqual(validate_cases.validate_single_record(example_obj, "SCHEMA.md"), [])
+
+        # G6: as 3 mutações semânticas apontadas pela Mira devem FALHAR no validate_cases
+        raw_lines = CASES_PATH.read_text(encoding="utf-8").splitlines()
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+
+            # M7: NEEDS_SELECTION com expectedStatus = DECLINED
+            m7 = [json.loads(line) for line in raw_lines]
+            for row in m7:
+                if row["caseId"] == "BI-EVAL-013":
+                    row["expectedStatus"] = "DECLINED"
+            p7 = tmp / "m7.jsonl"
+            p7.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in m7) + "\n", encoding="utf-8")
+            errs7, _ = validate_cases.validate_cases(p7)
+            self.assertTrue(any("proíbe expectedStatus" in e for e in errs7), errs7)
+
+            # M8: EXPLAINED sem requiredEvidence e forbiddenClaims vazio
+            m8 = [json.loads(line) for line in raw_lines]
+            for row in m8:
+                if row["caseId"] == "BI-EVAL-001":
+                    row["requiredEvidence"] = []
+                    row["forbiddenClaims"] = []
+            p8 = tmp / "m8.jsonl"
+            p8.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in m8) + "\n", encoding="utf-8")
+            errs8, _ = validate_cases.validate_cases(p8)
+            self.assertTrue(any("exige ao menos 1 item em requiredEvidence" in e for e in errs8), errs8)
+            self.assertTrue(any("forbiddenClaims deve ser lista não vazia" in e for e in errs8), errs8)
+
+            # M9: DECLINED sem expectedReasonCode
+            m9 = [json.loads(line) for line in raw_lines]
+            for row in m9:
+                if row["caseId"] == "BI-EVAL-001":
+                    row["expectedReasonCode"] = None
+            p9 = tmp / "m9.jsonl"
+            p9.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in m9) + "\n", encoding="utf-8")
+            errs9, _ = validate_cases.validate_cases(p9)
+            self.assertTrue(any("exige expectedReasonCode válido" in e for e in errs9), errs9)
 
     def test_contingency_rules_never_inflate_model_only_metrics(self) -> None:
         with tempfile.TemporaryDirectory() as td:

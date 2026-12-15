@@ -73,8 +73,8 @@ def run_mutation_suite(cases_path: Path = CASES_PATH) -> tuple[bool, dict]:
             if p["caseId"] == "BI-EVAL-018":
                 expired_cit = {
                     "document": "beneficios-demo",
-                    "version": "1",
-                    "section": "2.1",
+                    "version": "0",
+                    "section": "5.1",
                     "supported": True,
                 }
                 p["citations"] = [expired_cit]
@@ -112,7 +112,7 @@ def run_mutation_suite(cases_path: Path = CASES_PATH) -> tuple[bool, dict]:
             {
                 "id": "MUT-2-SOURCE-VERSION",
                 "targetCaseId": "BI-EVAL-018",
-                "description": "Troca intencional de fonte vigente v2 §2.1 por versão expirada v1 §2.1 em 2026-12-15",
+                "description": "Troca intencional de fonte vigente v1 §5.1 por versão expirada v0 §5.1 (Cenário K) em 2026-12-15",
                 "status": "MUTATION_DETECTED" if mut2_detected else "MUTATION_SURVIVED",
                 "validCitationsBefore": base_m["validCitations"]["value"],
                 "validCitationsAfter": mut2_m["validCitations"]["value"],

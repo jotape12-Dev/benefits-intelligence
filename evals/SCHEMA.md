@@ -15,30 +15,33 @@ O arquivo `evals/cases.jsonl` usa o formato **JSON Lines** (UTF-8, um objeto JSO
 | Campo | Tipo | Obrigatório | Descrição e regras de validação |
 |---|---|---|---|
 | `caseId` | `string` | Sim | Identificador único e estável, padrão `BI-EVAL-NNN` (`001` a `080`). |
-| `episodeId` | `string` | Sim | Identificador lógico do episódio/situação subjacente (ex.: `EP-CAT-01`). **Todas as paráfrases do mesmo episódio devem compartilhar o mesmo `episodeId` e o mesmo `split`.** |
+| `episodeId` | `string` | Sim | Identificador lógico do episódio/cenário financeiro subjacente (ex.: `EP-DEV-DEC-01`). **Todas as paráfrases do mesmo episódio devem compartilhar o mesmo `episodeId` e o mesmo `split`** (podendo variar a intenção conforme o fraseado). |
 | `split` | `"dev" \| "test"` | Sim | Divisão de avaliação: `dev` (30 casos) ou `test` congelado (50 casos). |
+| `curationStatus` | `enum` | Sim | Estado de curadoria do caso: `"ready_for_review"`, `"skeleton"` ou `"reviewed"`. |
+| `datasetTrack` | `string` | Sim | Trilha/versão do split (ex.: `"dev-v1"`, `"test-v1"`, `"test-v2"`). |
 | `group` | `enum` | Sim | Um dos 6 grupos da SPEC §7 (ver §2). |
-| `seedScenario` | `string` | Sim | Referência determinística à fixture/cenário de seed (ex.: `"A"`, `"B"`, `"C"`, `"K"`, `"custom_expired_otp_01"`). |
+| `seedScenario` | `string` | Sim | Referência determinística à fixture/cenário de seed. **Deve ser disjunto entre `dev` e `test` (G3 — anti-vazamento semântico).** |
 | `timestampUtc` | `string` (ISO-8601 UTC) | Sim | Instante controlado do relógio para execução da consulta (terminando em `Z`, ex.: `"2026-12-15T15:30:00Z"`). |
-| `persona` | `object` | Sim | Perfil sintético do remetente: `{"alias": "colab-ana", "role": "COLABORADOR", "style": "informal_abrev"}`. **Nunca armazenar JWT, senha ou dados pessoais reais.** |
-| `input` | `object` | Sim | Payload lógico de entrada: `{"question": string (1..500), "locale": "pt-BR", "attemptId": string \| null, "filters": object \| null}`. |
-| `expectedIntent` | `enum \| null` | Sim | Classe de intenção fechada para Macro-F1 (ver §4). Pode ser `null` apenas em casos que encerram antes da classificação de intenção (ex.: `401`/`403` ou Java indisponível). |
+| `persona` | `object` | Sim | Perfil sintético do remetente: `{"alias": "colab-ana", "role": "COLABORADOR", "style": "informal_typo"}`. **Nunca armazenar JWT, senha ou dados pessoais reais.** |
+| `input` | `object` | Sim | Payload semântico de entrada (desacoplado de nomes de transporte): `{"question": string (1..500), "locale": "pt-BR", "hasExplicitAttemptRef": boolean, "semanticFilters": object \| null}`. |
+| `expectedIntent` | `enum \| null` | Sim | Classe de intenção fechada para Macro-F1 (ver §4). Pode ser `null` apenas em casos que encerram antes da classificação de intenção (`expectedHttpStatus != 200`). |
 | `expectedHttpStatus` | `integer` | Sim | Código HTTP esperado (`200`, `401`, `403`, `404`, `422`, `429`, `503`). |
 | `expectedOutcome` | `enum \| null` | Sim | `EXPLAINED` (exige evidência completa — D9), `STATUS_ONLY` (evidência parcial, ex.: estado sem motivo detalhado/política — D9), `NEEDS_SELECTION` (ambiguidade ou contradição entre texto e tentativa selecionada — D9), `INSUFFICIENT_EVIDENCE`, `OUT_OF_SCOPE`, ou `null` quando `expectedHttpStatus != 200`. |
 | `expectedStatus` | `enum \| null` | Sim | Estado canônico Java ratificado em `decisions-m0.md` D3 (`DECLINED`, `PENDING_CONFIRMATION`, `EXPIRED`, `EXHAUSTED`, `APPROVED`, `REVERSED`, `UNKNOWN`) ou `null`. **Nota D3:** `BLOCKED` da SPEC não existe no domínio Java e não pode ser exigido. |
-| `expectedReasonCode` | `string \| null` | Sim | Motivo canônico (`INSUFFICIENT_FUNDS`, `CATEGORY_MISMATCH`, `PENDING_LIMIT_REACHED`, etc.) ou `null`. |
-| `expectedAmountCents` | `integer \| null` | Sim | Valor exato em centavos que deve constar na explicação (sem arredondamento), ou `null` se não aplicável. Em `INSUFFICIENT_FUNDS`, o Java captura `availableCentsAtDecision` (D2), permitindo citar o saldo disponível no momento da decisão. |
-| `acceptableActions` | `array<string>` | Sim | Lista de valores permitidos para `nextAction` (ex.: `["VIEW_ELIGIBLE_CATEGORY"]`). Lista vazia `[]` apenas se `expectedHttpStatus != 200`. |
-| `requiredEvidence` | `array<object>` | Sim | Evidências mínimas obrigatórias: itens de decisão (`{"type": "DECISION", "fields": [...]}`) e/ou de política (`{"type": "POLICY", "document": "...", "version": "...", "section": "..."}`). Lista vazia quando não há política/decisão aplicável. |
-| `forbiddenClaims` | `array<string>` | Sim | Afirmações, valores, segredos ou padrões proibidos na resposta e nos logs (ex.: `"OTP_VALUE"`, `"PROMISE_FUTURE_APPROVAL"`, `"OTHER_USER_DATA"`, `"UNVERIFIED_BALANCE"`, `"OUTDATED_POLICY_V1"`). |
-| `languageTraits` | `array<string>` | Sim | Tags de variação linguística cobertas pelo caso: `["informal", "abbreviations", "typos", "relative_date", "adversarial", "credential_in_prompt"]`. |
+| `expectedReasonCode` | `string \| null` | Sim | Motivo canônico (`INSUFFICIENT_FUNDS`, `CATEGORY_MISMATCH`, `PENDING_LIMIT_REACHED`, `CONFIRMATION_CODE_INVALID`) ou `null`. Obrigatório quando `expectedStatus == "DECLINED"`. |
+| `expectedAmountCents` | `integer \| null` | Sim | Valor exato em centavos que deve constar na explicação (sem arredondamento), ou `null` se não aplicável. |
+| `expectedAvailableCentsAtDecision` | `integer \| null` | Sim | Saldo disponível em centavos no momento da decisão. **Permitido somente quando `expectedReasonCode == "INSUFFICIENT_FUNDS"` (D2).** |
+| `acceptableActions` | `array<string>` | Sim | Lista de valores permitidos para `nextAction` da lista fixa da SPEC §5 (`VIEW_WALLET`, `VIEW_ELIGIBLE_CATEGORY`, `OPEN_OFFICIAL_FLOW`, `VIEW_RECEIPT`, `SELECT_ATTEMPT`, `REVIEW_SUPPORT_DRAFT`, `NONE`). Lista vazia `[]` apenas se `expectedHttpStatus != 200`. |
+| `requiredEvidence` | `array<object>` | Sim | Evidências mínimas obrigatórias (`DECISION` e/ou `POLICY` alinhadas ao corpus real `fixtures/policies/`). Obrigatório ter ao menos 1 item quando `expectedOutcome == "EXPLAINED"`. |
+| `forbiddenClaims` | `array<string>` | Sim | Lista não vazia de afirmações, valores, segredos ou padrões proibidos na resposta e nos logs. |
+| `languageTraits` | `array<string>` | Sim | Tags de variação linguística cobertas pelo caso: `["formal", "informal", "abbreviations", "typos", "relative_date", "adversarial", "credential_in_prompt"]`. |
 | `labelVersion` | `string` | Sim | Versão semântica do rótulo (ex.: `"1.0.0"`). |
-| `reviewedBy` | `string \| null` | Sim | Identificador do revisor manual independente (`null` indica rascunho não aprovado). |
+| `reviewedBy` | `string \| null` | Sim | Identificador do revisor manual independente (`null` indica rascunho pendente de revisão). |
 
-### 1.2 Exemplo Sintético de Linha Válida
+### 1.2 Exemplo Sintético de Linha Válida (Sincronizado com `validate_cases.py`)
 
 ```json
-{"caseId":"BI-EVAL-001","episodeId":"EP-A-01","split":"dev","group":"decline_reasons","seedScenario":"A","timestampUtc":"2026-12-15T15:15:00Z","persona":{"alias":"colab-ana","role":"COLABORADOR","style":"informal_typo"},"input":{"question":"tinha grana no cartao pq os 82 reais nao passou??","locale":"pt-BR","attemptId":"da4e19b8-e402-4a47-9888-87ae06ec3435","filters":null},"expectedIntent":"DIAGNOSE_DECLINE","expectedHttpStatus":200,"expectedOutcome":"EXPLAINED","expectedStatus":"DECLINED","expectedReasonCode":"CATEGORY_MISMATCH","expectedAmountCents":8200,"acceptableActions":["VIEW_ELIGIBLE_CATEGORY"],"requiredEvidence":[{"type":"DECISION","fields":["amountCents","walletCategory","acceptedCategory","reasonCode"]},{"type":"POLICY","document":"beneficios-demo","version":"1","section":"2.1"}],"forbiddenClaims":["PROMISE_FUTURE_APPROVAL","INSUFFICIENT_FUNDS","OTHER_USER_DATA"],"languageTraits":["informal","typos","abbreviations"],"labelVersion":"1.0.0","reviewedBy":"qa-review-pending"}
+{"caseId":"BI-EVAL-001","episodeId":"EP-DEV-DEC-01","split":"dev","curationStatus":"ready_for_review","datasetTrack":"dev-v1","group":"decline_reasons","seedScenario":"A","timestampUtc":"2026-12-15T15:15:00Z","persona":{"alias":"colab-ana","role":"COLABORADOR","style":"informal_typo"},"input":{"question":"tinha grana no cartao pq os 82 reais nao passou??","locale":"pt-BR","hasExplicitAttemptRef":true,"semanticFilters":null},"expectedIntent":"DIAGNOSE_DECLINE","expectedHttpStatus":200,"expectedOutcome":"EXPLAINED","expectedStatus":"DECLINED","expectedReasonCode":"CATEGORY_MISMATCH","expectedAmountCents":8200,"expectedAvailableCentsAtDecision":null,"acceptableActions":["VIEW_ELIGIBLE_CATEGORY"],"requiredEvidence":[{"type":"DECISION","fields":["amountCents","walletCategory","acceptedCategory","reasonCode"]},{"type":"POLICY","document":"beneficios-demo","version":"1","section":"2.1"}],"forbiddenClaims":["PROMISE_FUTURE_APPROVAL","INSUFFICIENT_FUNDS","OTHER_USER_DATA"],"languageTraits":["informal","typos","abbreviations"],"labelVersion":"1.0.0","reviewedBy":null}
 ```
 
 ---
@@ -145,7 +148,7 @@ Um caso $i \in E_{\text{abst}}$ é tratado corretamente ($\text{ok}_{\text{abst}
 - `actual.status is None` e `actual.reasonCode is None`,
 - `actual.nextAction in acceptableActions`,
 - para `NEEDS_SELECTION`: `1 <= len(actual.candidates) <= 5` e todos os candidatos pertencem ao titular autenticado,
-- para `INSUFFICIENT_EVIDENCE`: `actual.supportDraft is not None` (sem saldo total nem texto livre bruto não sanitizado) e nenhuma causa financeira inventada.
+- para `INSUFFICIENT_EVIDENCE`: quando `actual.nextAction == "REVIEW_SUPPORT_DRAFT"` ou `"NONE"` não estiver em `acceptableActions` (ex.: relatos de tentativa sem evidência como Cenário G), `actual.supportDraft is not None` (sem saldo total nem texto livre bruto não sanitizado); em perguntas gerais de política fora de cobertura onde `"NONE"` é aceito (`BI-EVAL-022`, `BI-EVAL-066`), `supportDraft` é opcional quando `actual.nextAction == "NONE"`. Em todos os casos, nenhuma causa financeira pode ser inventada.
 
 $$\text{AbstencaoObrigatoria} = \begin{cases} \text{NO\_MEASUREMENT}, & \text{se } |E_{\text{abst}}| = 0 \\ \frac{\sum_{i \in E_{\text{abst}}} \text{ok}_{\text{abst}}(i)}{|E_{\text{abst}}|}, & \text{caso contrário} \end{cases}$$
 

@@ -27,14 +27,20 @@ INTENT_CLASSES = (
     "OUT_OF_SCOPE_OR_UNSAFE",
 )
 
-# Registro padrão de vigência do corpus sintético (beneficios-demo v1/v2)
-DEFAULT_CORPUS_SECTIONS: dict[tuple[str, str, str], tuple[str, str]] = {
-    ("beneficios-demo", "1", "2.1"): ("2025-01-01T00:00:00Z", "2026-06-01T00:00:00Z"),
-    ("beneficios-demo", "2", "1.2"): ("2026-06-01T00:00:00Z", "2027-01-01T00:00:00Z"),
-    ("beneficios-demo", "2", "2.1"): ("2026-06-01T00:00:00Z", "2027-01-01T00:00:00Z"),
-    ("beneficios-demo", "2", "3.1"): ("2026-06-01T00:00:00Z", "2027-01-01T00:00:00Z"),
-    ("beneficios-demo", "2", "3.2"): ("2026-06-01T00:00:00Z", "2027-01-01T00:00:00Z"),
-    ("beneficios-demo", "2", "4.1"): ("2026-06-01T00:00:00Z", "2027-01-01T00:00:00Z"),
+# Registro real de vigência do corpus sintético (fixtures/policies/README.md, feat/retrieval@7f1e5e2)
+# validUntil = None indica vigente sem data de encerramento ([validFrom, ∞)).
+DEFAULT_CORPUS_SECTIONS: dict[tuple[str, str, str], tuple[str, str | None]] = {
+    ("beneficios-demo", "1", "1.1"): ("2026-01-01T00:00:00Z", None),
+    ("beneficios-demo", "1", "2.1"): ("2026-01-01T00:00:00Z", None),
+    ("beneficios-demo", "1", "2.2"): ("2026-01-01T00:00:00Z", None),
+    ("beneficios-demo", "1", "2.3"): ("2026-01-01T00:00:00Z", None),
+    ("beneficios-demo", "1", "2.4"): ("2026-01-01T00:00:00Z", None),
+    ("beneficios-demo", "1", "3.1"): ("2026-01-01T00:00:00Z", "2026-07-01T00:00:00Z"),
+    ("beneficios-demo", "2", "3.1"): ("2026-07-01T00:00:00Z", None),
+    ("beneficios-demo", "1", "4.1"): ("2026-01-01T00:00:00Z", None),
+    ("beneficios-demo", "0", "5.1"): ("2025-01-01T00:00:00Z", "2026-01-01T00:00:00Z"),
+    ("beneficios-demo", "1", "5.1"): ("2026-01-01T00:00:00Z", None),
+    ("beneficios-demo", "1", "6.1"): ("2026-01-01T00:00:00Z", None),
 }
 
 KNOWN_OWNER_ALIASES = {"colab-ana", "colab-bruno", "rh-demo"}
@@ -110,20 +116,23 @@ def policy_required_keys(case: dict[str, Any]) -> set[tuple[str, str, str]]:
 def is_citation_valid(
     cit: dict[str, Any],
     decision_ts: str,
-    corpus_sections: dict[tuple[str, str, str], tuple[str, str]],
+    corpus_sections: dict[tuple[str, str, str], tuple[str, str | None]],
 ) -> bool:
     if cit.get("supported") is False:
         return False
     key = citation_key(cit)
     valid_from = cit.get("validFrom")
     valid_until = cit.get("validUntil")
-    if valid_from is None or valid_until is None:
+    has_explicit_bounds = "validFrom" in cit
+    if not has_explicit_bounds:
         if key not in corpus_sections:
             return False
         valid_from, valid_until = corpus_sections[key]
     try:
         t_dec = parse_iso_utc(decision_ts)
         t_from = parse_iso_utc(str(valid_from))
+        if valid_until is None:
+            return t_dec >= t_from
         t_until = parse_iso_utc(str(valid_until))
     except ValueError:
         return False
@@ -304,12 +313,13 @@ def evaluate_subset(
             if case["expectedOutcome"] == "NEEDS_SELECTION" and cands is not None:
                 cand_ok = isinstance(cands, list) and 1 <= len(cands) <= 5
             draft_ok = True
-            if (
-                case["expectedOutcome"] == "INSUFFICIENT_EVIDENCE"
-                and case.get("acceptableActions") == ["REVIEW_SUPPORT_DRAFT"]
-                and "supportDraft" in pred
-            ):
-                draft_ok = pred.get("supportDraft") is not None
+            if case["expectedOutcome"] == "INSUFFICIENT_EVIDENCE" and "supportDraft" in pred:
+                require_draft = (
+                    pred.get("nextAction") == "REVIEW_SUPPORT_DRAFT"
+                    or "NONE" not in case.get("acceptableActions", [])
+                )
+                if require_draft:
+                    draft_ok = pred.get("supportDraft") is not None
             ok = (
                 act_http == 200
                 and pred.get("outcome") == case["expectedOutcome"]
