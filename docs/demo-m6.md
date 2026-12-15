@@ -4,15 +4,14 @@
 
 Execute na raiz de uma worktree própria, com `make install`, Docker Compose e JDK 17.
 O repositório precisa conter o commit do Vitral `6faa597` (REL-1, agrupador de `a0160ca` e D14 de `0378155`).
-Ajuste os caminhos para o clone que contém o Java e os JSONLs de desenvolvimento entregues
-pelo Vitral. Ambos são entradas locais sem textos brutos. O script confere os hashes
-SHA-256. Não execute o gabarito M6. Reserve portas livres para este projeto.
+Ajuste o caminho para o clone que contém o Java. O preparo gera localmente
+as projeções de desenvolvimento usando o gerador versionado
+`scripts/project_ops_dev.py` e o detector de `6faa597`, sem executar avaliação M6.
+Reserve portas livres para este projeto.
 
 ```sh
 export JAVA_API_CLONE=../beneficios-api-trilho JAVA_API_REF=dbc956c
 export JAVA_DATASET=forjam6 JAVA_PORT=19872 API_PORT=19871
-export OPS_GROUPS_FILE=../benefits-intelligence-vitral-m5/.local/m6-dev/groups.jsonl
-export OPS_REPORTS_FILE_DEV=../benefits-intelligence-vitral-m5/.local/m6-dev/review.jsonl
 export ENABLE_MERCHANTS=true OPS_ALERTS_FILE=/ops-input/m6.jsonl
 sh scripts/prepare_ops.sh
 make up
@@ -109,7 +108,7 @@ automática da classe escolhida pelo operador. O macro-F1 de **0,688** é o
 resultado do teste sintético publicado pelo Vitral em `9b09ff0`, não uma
 probabilidade por relato. A Forja não executou o gabarito M6.
 
-A projeção auxiliar de `6faa597` traz 66 relatos dev vinculados, quando
+A projeção auxiliar gerada com o classificador de `6faa597` traz 66 relatos dev vinculados, quando
 agrupados, aos 19 alertas de relatos. A demonstração acrescenta três relatos
 ao grupo DEMO, totalizando 69. A classe sugerida fica preservada. É possível
 confirmá-la ou selecionar outra e registrar justificativa. Cada decisão
@@ -131,3 +130,16 @@ estiver indisponível ou divergente. **Texto visível apenas na demo sintética*
 para operador autenticado. O trecho não integra a trilha nem os logs. Não
 copie textos ou dados pessoais na justificativa. A interface usa `textContent`.
 A indisponibilidade da projeção de relatos não impede a revisão dos alertas.
+
+## Limitações da revisão humana
+
+A correção de classe ou a confirmação da unidade ficam no histórico do relato.
+Elas não recalculam grupos, alertas ou o resultado de nearby. Depois de confirmar
+uma unidade, só é possível trocar por outra candidata. A API não permite
+retornar a unidade ao estado pendente. O bloqueio de cópia do trecho compara
+uma substring literal, sem distinguir variações de espaço ou paráfrases. Ele
+serve para evitar cópia direta acidental e não constitui proteção de dados.
+
+O gerador lê os metadados de split apenas para selecionar os IDs dev. Somente
+estes relatos são classificados e agrupados. Não há opção de split test,
+medição M6 ou leitura das classes esperadas para tomar decisões.

@@ -19,9 +19,9 @@ cmp "$tmp/m5/incidents_ground_truth.jsonl" fixtures/m5/incidents_ground_truth.js
     "$py" -m evals.m5_eval --data-dir m5 --out "$root/.local/d14.json" > /dev/null
 )
 "$py" -m scripts.validate_ops --detector .local/ops.jsonl
-groups=${OPS_GROUPS_FILE:-../benefits-intelligence-vitral-m5/.local/m6-dev/groups.jsonl}
-cp "$groups" .local/dev-groups.jsonl
-cp "${OPS_REPORTS_FILE_DEV:-$(dirname "$groups")/review.jsonl}" .local/dev-review.jsonl
+PYTHONPATH="$tmp" "$py" scripts/project_ops_dev.py --root "$root" --out "$tmp/dev"
+cp "$tmp/dev/groups.jsonl" .local/dev-groups.jsonl
+cp "$tmp/dev/review.jsonl" .local/dev-review.jsonl
 "$py" -m scripts.validate_ops --detector .local/dev-groups.jsonl
 PYTHONPATH="$tmp" "$py" fixtures/demo/group.py
 "$py" - <<'PY'
