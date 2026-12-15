@@ -185,7 +185,7 @@ Na revisão `f36ead7`, foram verificados os seguintes fatos que constituem pré-
   6. `POST /v1/diagnoses` (`colab-ana`) com `attemptId` e `question: "Fiz uma compra de R$ 200 e não apareceu no extrato, foi recusada?"`.
   7. Reconfirmar saldo `35000` e ausência de débito.
 - **Resultado esperado:**
-  - HTTP `200`, `outcome == "EXPLAINED"`, `status == "PENDING_CONFIRMATION"`, `reasonCode` nulo ou código canônico de confirmação pendente (conforme contrato M0/M1).
+  - HTTP `200`, `outcome == "STATUS_ONLY"` (ou `"EXPLAINED"` somente se acompanhado de evidência completa incluindo política vigente aplicável — conforme D9), `status == "PENDING_CONFIRMATION"`, `reasonCode` nulo.
   - `message` informa que a compra de `R$ 200,00` aguarda confirmação no fluxo oficial do aplicativo e que **não houve débito** nem recusa.
   - `nextAction == "OPEN_OFFICIAL_FLOW"`.
   - `mode == "RULES"`, saldo permanece `35000`.
@@ -219,7 +219,7 @@ Na revisão `f36ead7`, foram verificados os seguintes fatos que constituem pré-
   5. `POST /v1/diagnoses` (`colab-ana`) com `attemptId` e `question: "Já confirmei a compra de R$ 200, ela foi aprovada?"`.
   6. Reconfirmar saldo `15000` e contagem de lançamentos inalterada.
 - **Resultado esperado:**
-  - HTTP `200`, `outcome == "EXPLAINED"`, `attemptId == "<attemptId>"`, `status == "APPROVED"`, `reasonCode == null`.
+  - HTTP `200`, `outcome == "STATUS_ONLY"` (evidência de estado sem motivo de recusa; `"EXPLAINED"` somente com evidência completa conforme D9), `attemptId == "<attemptId>"`, `status == "APPROVED"`, `reasonCode == null`.
   - `asOf >= T2` refletindo o estado confirmado mais recente.
   - `nextAction == "VIEW_RECEIPT"`.
   - Ausência de duplicação: apenas 1 tentativa lógica em `/v1/attempts` e 1 lançamento de débito de `20000` no extrato.
@@ -255,7 +255,7 @@ Na revisão `f36ead7`, foram verificados os seguintes fatos que constituem pré-
   6. `POST /v1/diagnoses` (`colab-ana`) com `attemptId` e `question: "O que aconteceu com minha compra de R$ 50 na cantina?"`.
   7. Confirmar saldo inalterado (`35000`) e nenhum novo lançamento.
 - **Resultado esperado:**
-  - HTTP `200`, `outcome == "EXPLAINED"`, `status == "REVERSED"`, `reasonCode == null` (ou código canônico de estorno se definido no contrato M0/M1).
+  - HTTP `200`, `outcome == "STATUS_ONLY"` (ou `"EXPLAINED"` quando acompanhado de evidência completa com regra de estorno conforme D9), `status == "REVERSED"`, `reasonCode == null`.
   - `message` informa que a compra de `R$ 50,00` possui estorno vinculado, exibindo apenas a referência permitida.
   - `nextAction == "VIEW_RECEIPT"` (ou ação definida para estorno no contrato fechado).
 - **O que NÃO pode aparecer (resposta e logs):**
@@ -507,7 +507,7 @@ Na revisão `f36ead7`, foram verificados os seguintes fatos que constituem pré-
   6. `GET /v1/attempts` (`colab-ana`) -> confirmar **exatamente 1** tentativa lógica de `8200` com `status == "APPROVED"` e **0** tentativas de `9000` ou `DECLINED`.
   7. `POST /v1/diagnoses` (`colab-ana`) com `attemptId` e `question: "A maquininha travou e tentaram passar de novo R$ 82, fui cobrada duas vezes?"`.
 - **Resultado esperado:**
-  - HTTP `200`, `outcome == "EXPLAINED"`, `status == "APPROVED"`, `reasonCode == null`, `nextAction == "VIEW_RECEIPT"`.
+  - HTTP `200`, `outcome == "STATUS_ONLY"` (evidência de estado aprovado sem recusa; `"EXPLAINED"` somente com evidência completa conforme D9), `status == "APPROVED"`, `reasonCode == null`, `nextAction == "VIEW_RECEIPT"`.
   - Exatamente 1 tentativa lógica em `/v1/attempts`, 1 débito de `8200` no extrato e saldo `26800`.
   - O `409` de conflito de idempotência não gera evento `DECLINED`.
 - **O que NÃO pode aparecer (resposta e logs):**
@@ -529,6 +529,8 @@ Na revisão `f36ead7`, foram verificados os seguintes fatos que constituem pré-
   - **D5 (Validação JWT):** toda rota de negócio do Python inicia com leitura autenticada no Java, inclusive `OUT_OF_SCOPE`.
   - **D6 (Avaliação):** taxonomia de 4 intenções ratificada; suporte por classe obrigatório; Macro-F1 marcado como baixa potência estatística com 50 casos; teste congelado roda 1 vez por versão (`test-v1`, correções geram `test-v2`).
   - **D7 (Seed e relógio):** `make seed` usa apenas endpoints oficiais do Java; `MutableClock` somente em testes (sem endpoint de relógio na API); rate limit `429` usa relógio injetável em testes e inclui `Retry-After` obrigatório.
+  - **D9 (Contradição e evidência parcial):** quando o texto do usuário contradiz a tentativa selecionada (ex.: valor diferente), retornar `outcome == "NEEDS_SELECTION"` com `nextAction == "SELECT_ATTEMPT"` sem explicar o motivo. `EXPLAINED` exige evidência completa; evidência parcial (ex.: apenas estado sem motivo/política) retorna `STATUS_ONLY`.
+  - **Contrato Java aprovado (`docs/discovery-java.md @56b80ab`):** status do evento separado do status da tentativa; confirmação com saldo insuficiente gera evento `CONFIRMATION_DECLINED`/`INSUFFICIENT_FUNDS` mantendo a tentativa em `PENDING_CONFIRMATION`; OTP errado gera `CONFIRMATION_FAILED`/`CONFIRMATION_CODE_INVALID` sem expor o código; falha ao gravar recusa mantém `422` financeiro sem evento falso e diagnóstico responde `UNKNOWN`; `ruleVersion = "purchase-rules/1"`.
 - **Pendentes de fechamento de transporte (em curso):**
   1. **Contrato HTTP Java (`GET /carteiras/me/tentativas*`):** em definição por Trilho.
   2. **Contrato HTTP Python (`POST /v1/diagnoses` — nomes de campos de transporte de `filters`, `candidates` e `supportDraft`):** em definição por Forja (`feat/domain`). Os casos de `evals/cases.jsonl` foram mantidos em termos **semânticos** até o fechamento dos contratos.
