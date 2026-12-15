@@ -1,6 +1,9 @@
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal
+from uuid import UUID
 
-from pydantic import AwareDatetime
+from pydantic import AwareDatetime, ConfigDict, Field
 
 from app.domain.models import (
     Action,
@@ -9,6 +12,7 @@ from app.domain.models import (
     DecisionEvidence,
     DiagnosisResponse,
     Outcome,
+    PolicyEvidence,
     Reason,
     Reference,
     Status,
@@ -18,7 +22,11 @@ from app.domain.models import (
 class Decision(Contract):
     """Somente fatos de uma leitura autorizada, sem inferências da pergunta."""
 
-    attempt_id: Reference
+    model_config = ConfigDict(frozen=True)
+    attempt_id: UUID
+    occurred_at: AwareDatetime | None = None
+    available_cents_at_decision: int | None = Field(default=None, strict=True, ge=0)
+    wallet_category: Literal["alimentação", "refeição"] | None = None
     event_id: Reference | None = None
     as_of: AwareDatetime | None = None
     status: Status | None = None
@@ -40,7 +48,10 @@ STATUS_RULES = {
         Action.OPEN_OFFICIAL_FLOW,
     ),
     Status.EXPIRED: ("A confirmação expirou. Consulte o app.", Action.OPEN_OFFICIAL_FLOW),
-    Status.BLOCKED: ("A confirmação foi bloqueada. Consulte o app.", Action.OPEN_OFFICIAL_FLOW),
+    Status.EXHAUSTED: (
+        "As tentativas de confirmação se esgotaram. Consulte o app.",
+        Action.OPEN_OFFICIAL_FLOW,
+    ),
     Status.APPROVED: ("A compra foi aprovada.", Action.VIEW_RECEIPT),
     Status.REVERSED: ("Há um estorno vinculado à compra.", Action.VIEW_RECEIPT),
 }
@@ -49,11 +60,20 @@ STATUS_RULES = {
 def explain(decision: Decision, request_id: str) -> DiagnosisResponse:
     status = decision.status
     reason = decision.reason_code
+    reasons = {
+        Status.DECLINED: {
+            Reason.CATEGORY_MISMATCH,
+            Reason.INSUFFICIENT_FUNDS,
+            Reason.PENDING_LIMIT_REACHED,
+        },
+        Status.EXPIRED: {Reason.CONFIRMATION_EXPIRED},
+        Status.EXHAUSTED: {Reason.CONFIRMATION_ATTEMPTS_EXHAUSTED},
+    }
     if (
         not decision.event_id
         or not decision.as_of
         or status in (None, Status.UNKNOWN)
-        or (status != Status.DECLINED and reason is not None)
+        or (reason is not None and reason not in reasons.get(status, set()))
     ):
         return DiagnosisResponse(
             request_id=request_id,
@@ -74,22 +94,42 @@ def explain(decision: Decision, request_id: str) -> DiagnosisResponse:
         action = Action.NONE
         if reason is not None:
             evidence.fields.append("reasonCode")
-            outcome = Outcome.EXPLAINED
+            if decision.amount_cents is not None:
+                outcome = Outcome.EXPLAINED
             if reason == Reason.INSUFFICIENT_FUNDS:
                 message = (
                     f"{subject} foi recusada por saldo insuficiente na carteira naquele momento."
                 )
+                if decision.available_cents_at_decision is not None:
+                    evidence.fields.append("availableCentsAtDecision")
+                    message += f" Saldo na decisão: {reais(decision.available_cents_at_decision)}."
                 action = Action.VIEW_WALLET
+            elif reason == Reason.PENDING_LIMIT_REACHED:
+                message = f"{subject} foi recusada porque o limite de pendências foi atingido."
+                action = Action.OPEN_OFFICIAL_FLOW
             elif reason == Reason.CATEGORY_MISMATCH:
                 message = (
                     f"{subject} foi recusada porque a categoria não era aceita nessa tentativa."
                 )
+                if not decision.accepted_category or not decision.wallet_category:
+                    outcome = Outcome.STATUS_ONLY
+                if decision.wallet_category:
+                    evidence.fields.append("walletCategory")
+                    message += f" A carteira usada era de {decision.wallet_category}."
                 if decision.accepted_category:
                     evidence.fields.append("acceptedCategory")
                     message += f" A categoria aceita era {decision.accepted_category}."
                     action = Action.VIEW_ELIGIBLE_CATEGORY
     else:
         message, action = STATUS_RULES[status]
+        if reason:
+            evidence.fields.append("reasonCode")
+        if decision.occurred_at and decision.amount_cents is not None:
+            outcome = Outcome.EXPLAINED
+            evidence.fields.append("amountCents")
+            message = message.replace("A compra", f"A compra de {reais(decision.amount_cents)}")
+            if status == Status.REVERSED:
+                message = f"Há um estorno vinculado à compra de {reais(decision.amount_cents)}."
 
     return DiagnosisResponse(
         request_id=request_id,
@@ -102,3 +142,29 @@ def explain(decision: Decision, request_id: str) -> DiagnosisResponse:
         message=message,
         evidence=[evidence],
     )
+
+
+@dataclass(frozen=True)
+class PolicySection:
+    evidence: PolicyEvidence
+    start: datetime
+    end: datetime
+    text: str
+
+
+def cite_category_rule(
+    result: DiagnosisResponse, decision: Decision, sections: tuple[PolicySection, ...]
+) -> None:
+    """Somente metadados da seção permitida. Texto documental nunca define a saída."""
+    when = decision.occurred_at
+    if not when or result.reason_code != Reason.CATEGORY_MISMATCH:
+        return
+    eligible = [
+        section.evidence
+        for section in sections
+        if section.start <= when < section.end
+        and section.evidence.document == "beneficios-demo"
+        and section.evidence.section == "2.1"
+    ]
+    if len(eligible) == 1:
+        result.evidence.append(eligible[0])

@@ -21,7 +21,9 @@
             "$ref": "#/components/schemas/Cents"
           },
           "attemptId": {
-            "$ref": "#/components/schemas/Reference"
+            "format": "uuid",
+            "title": "Attemptid",
+            "type": "string"
           },
           "occurredAt": {
             "format": "date-time",
@@ -62,7 +64,7 @@
             "type": "array"
           },
           "id": {
-            "$ref": "#/components/schemas/Reference"
+            "$ref": "#/components/schemas/Reference-Output"
           },
           "type": {
             "const": "DECISION",
@@ -98,7 +100,19 @@
           "attemptId": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Reference"
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attemptid"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reference-Input"
               },
               {
                 "type": "null"
@@ -153,12 +167,14 @@
           "attemptId": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Reference"
+                "format": "uuid",
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Attemptid"
           },
           "candidates": {
             "items": {
@@ -167,6 +183,21 @@
             "maxItems": 5,
             "title": "Candidates",
             "type": "array"
+          },
+          "candidatesHasMore": {
+            "default": false,
+            "title": "Candidateshasmore",
+            "type": "boolean"
+          },
+          "candidatesNextCursor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reference-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "evidence": {
             "items": {
@@ -195,16 +226,6 @@
           "nextAction": {
             "$ref": "#/components/schemas/Action"
           },
-          "nextCursor": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Reference"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "outcome": {
             "$ref": "#/components/schemas/Outcome"
           },
@@ -219,7 +240,7 @@
             ]
           },
           "requestId": {
-            "$ref": "#/components/schemas/Reference"
+            "$ref": "#/components/schemas/Reference-Output"
           },
           "status": {
             "anyOf": [
@@ -271,7 +292,7 @@
             "type": "string"
           },
           "requestId": {
-            "$ref": "#/components/schemas/Reference"
+            "$ref": "#/components/schemas/Reference-Output"
           }
         },
         "required": [
@@ -288,14 +309,14 @@
           "amountCents": {
             "$ref": "#/components/schemas/Cents"
           },
-          "date": {
+          "localDate": {
             "format": "date",
-            "title": "Date",
+            "title": "Localdate",
             "type": "string"
           }
         },
         "required": [
-          "date",
+          "localDate",
           "amountCents"
         ],
         "title": "Filters",
@@ -320,7 +341,7 @@
             "type": "string"
           },
           "id": {
-            "$ref": "#/components/schemas/Reference"
+            "$ref": "#/components/schemas/Reference-Output"
           },
           "section": {
             "title": "Section",
@@ -348,13 +369,22 @@
       },
       "Reason": {
         "enum": [
+          "CONFIRMATION_EXPIRED",
+          "CONFIRMATION_ATTEMPTS_EXHAUSTED",
           "INSUFFICIENT_FUNDS",
+          "PENDING_LIMIT_REACHED",
           "CATEGORY_MISMATCH"
         ],
         "title": "Reason",
         "type": "string"
       },
-      "Reference": {
+      "Reference-Input": {
+        "maxLength": 200,
+        "minLength": 1,
+        "pattern": "^\\S+$",
+        "type": "string"
+      },
+      "Reference-Output": {
         "minLength": 1,
         "pattern": "^\\S+$",
         "type": "string"
@@ -364,7 +394,7 @@
           "DECLINED",
           "PENDING_CONFIRMATION",
           "EXPIRED",
-          "BLOCKED",
+          "EXHAUSTED",
           "APPROVED",
           "REVERSED",
           "UNKNOWN"
@@ -396,7 +426,7 @@
             "type": "string"
           },
           "reference": {
-            "$ref": "#/components/schemas/Reference"
+            "$ref": "#/components/schemas/Reference-Output"
           }
         },
         "required": [

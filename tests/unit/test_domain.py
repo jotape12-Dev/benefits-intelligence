@@ -9,7 +9,7 @@ from app.domain.rules import Decision, explain, reais
 
 def response(**fields: object) -> DiagnosisResponse:
     facts = {
-        "attemptId": "a",
+        "attemptId": "00000000-0000-4000-8000-000000000001",
         "eventId": "e",
         "asOf": "2026-12-15T13:00:00Z",
         "status": "DECLINED",
@@ -43,7 +43,7 @@ def test_declines() -> None:
         (Status.APPROVED, Action.VIEW_RECEIPT),
         (Status.REVERSED, Action.VIEW_RECEIPT),
         (Status.EXPIRED, Action.OPEN_OFFICIAL_FLOW),
-        (Status.BLOCKED, Action.OPEN_OFFICIAL_FLOW),
+        (Status.EXHAUSTED, Action.OPEN_OFFICIAL_FLOW),
         (Status.PENDING_CONFIRMATION, Action.OPEN_OFFICIAL_FLOW),
     ],
 )

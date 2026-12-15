@@ -1,6 +1,6 @@
 import asyncio
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 import psycopg
@@ -8,6 +8,8 @@ import pytest
 
 from app.api import health
 from app.config import Settings
+from app.domain.limits import JavaFailure
+from app.domain.rules import Decision
 from app.integrations.java import FakeJavaClient, JavaClient
 from app.main import app
 
@@ -43,15 +45,14 @@ def test_database_error(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_fake_isolation() -> None:
-    attempt = {"attemptId": "id-1"}
-    java: JavaClient = FakeJavaClient({"alice": {"id-1": attempt}, "bob": {}})
-    assert asyncio.run(java.list_my_attempts(token="alice")) == [attempt]
-    assert asyncio.run(java.get_my_attempt(token="alice", attempt_id="id-1")) == attempt
-    assert asyncio.run(java.list_my_attempts(token="bob")) == []
-    for key in ("id-1", "absent"):
-        assert asyncio.run(java.get_my_attempt(token="bob", attempt_id=key)) is None
-    with pytest.raises(PermissionError):
-        asyncio.run(java.list_my_attempts(token="invalid"))
+    key = uuid4()
+    attempt = Decision.model_validate({"attemptId": key})
+    java: JavaClient = FakeJavaClient({"alice": (attempt,), "bob": ()})
+    assert asyncio.run(java.get_my_attempt(token="alice", attempt_id=key)).value == attempt
+    for token, target, status in [("bob", key, 404), ("bob", uuid4(), 404), ("invalid", key, 401)]:
+        with pytest.raises(JavaFailure) as exc:
+            asyncio.run(java.get_my_attempt(token=token, attempt_id=target))
+        assert exc.value.status == status
 
 
 def test_config(monkeypatch: pytest.MonkeyPatch) -> None:

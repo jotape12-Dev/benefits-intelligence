@@ -1,8 +1,10 @@
 from datetime import date as Date
 from enum import StrEnum
 from typing import Annotated, Literal, Self
+from uuid import UUID
 
 from pydantic import (
+    AliasChoices,
     AwareDatetime,
     BaseModel,
     ConfigDict,
@@ -21,14 +23,17 @@ class Status(StrEnum):
     DECLINED = "DECLINED"
     PENDING_CONFIRMATION = "PENDING_CONFIRMATION"
     EXPIRED = "EXPIRED"
-    BLOCKED = "BLOCKED"
+    EXHAUSTED = "EXHAUSTED"
     APPROVED = "APPROVED"
     REVERSED = "REVERSED"
     UNKNOWN = "UNKNOWN"
 
 
 class Reason(StrEnum):
+    CONFIRMATION_EXPIRED = "CONFIRMATION_EXPIRED"
+    CONFIRMATION_ATTEMPTS_EXHAUSTED = "CONFIRMATION_ATTEMPTS_EXHAUSTED"
     INSUFFICIENT_FUNDS = "INSUFFICIENT_FUNDS"
+    PENDING_LIMIT_REACHED = "PENDING_LIMIT_REACHED"
     CATEGORY_MISMATCH = "CATEGORY_MISMATCH"
 
 
@@ -55,15 +60,15 @@ class Contract(BaseModel):
 
 
 class Filters(Contract):
-    date: Date
+    local_date: Date = Field(validation_alias=AliasChoices("localDate", "date"))
     amount_cents: Cents
 
-    @field_validator("date", mode="before")
+    @field_validator("local_date", mode="before")
     @classmethod
-    def local_date(cls, value: object) -> Date:
+    def parse_date(cls, value: object) -> Date:
         if isinstance(value, str) and len(value) == 10:
             parsed = Date.fromisoformat(value)
-            if parsed.isoformat() == value:
+            if parsed.isoformat() == value and parsed != Date.max:
                 return parsed
         raise ValueError("Use AAAA-MM-DD")
 
@@ -79,12 +84,13 @@ class DiagnosisRequest(Contract):
     )
     question: str = Field(min_length=1, max_length=500, pattern=r"\S", repr=False)
     locale: Literal["pt-BR"] = "pt-BR"
-    attempt_id: Reference | None = None
+    attempt_id: UUID | None = None
+    cursor: Reference | None = Field(default=None, max_length=200)
     filters: Filters | None = None
 
     @model_validator(mode="after")
     def alternative_selection(self) -> Self:
-        if self.attempt_id is not None and self.filters is not None:
+        if self.attempt_id is not None and (self.filters is not None or self.cursor is not None):
             raise ValueError("Escolha attemptId ou filters")
         return self
 
@@ -114,7 +120,7 @@ class PolicyEvidence(Contract):
 
 
 class Candidate(Contract):
-    attempt_id: Reference
+    attempt_id: UUID
     occurred_at: AwareDatetime
     amount_cents: Cents
 
@@ -131,7 +137,7 @@ class DiagnosisResponse(Contract):
     model_config = ConfigDict(validate_by_name=True)
     request_id: Reference
     outcome: Outcome
-    attempt_id: Reference | None = None
+    attempt_id: UUID | None = None
     status: Status | None = None
     reason_code: Reason | None = None
     as_of: AwareDatetime | None = None
@@ -140,7 +146,8 @@ class DiagnosisResponse(Contract):
     evidence: list[DecisionEvidence | PolicyEvidence] = Field(default_factory=list)
     mode: Literal["RULES"] = "RULES"
     candidates: list[Candidate] = Field(default_factory=list, max_length=5)
-    next_cursor: Reference | None = None
+    candidates_has_more: bool = False
+    candidates_next_cursor: Reference | None = None
     support_draft: SupportDraft | None = None
 
 

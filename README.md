@@ -2,7 +2,7 @@
 
 O serviço FastAPI expõe saúde e o contrato de diagnóstico. A porta de leitura Java em
 `app/integrations/java.py` é provisória e tem um fake para testes com dados
-fictícios. O contrato Java, o adaptador HTTP e o fluxo completo estão pendentes.
+fictícios. O contrato Java está aprovado. A integração com M1 está pendente.
 
 ## Execução local
 
@@ -55,10 +55,10 @@ o conjunto de avaliação e o executor. `eval-live` permanece desabilitado.
 Gere `contracts/diagnosis.openapi.json` com `.venv/bin/python -m app.export_contract`.
 O teste de contrato compara o arquivo com o esquema gerado e a operação registrada.
 `POST /v1/diagnoses` recebe `question`, `locale` (padrão pt-BR) e opcionalmente
-`attemptId` ou `filters` com `date` local em AAAA-MM-DD e `amountCents` inteiro positivo.
-Sem seletor, a pergunta ainda é válida. Até existir autorização Java, a rota
-retorna 401 sem Bearer, 422 para entrada inválida ou sensível e 503 quando
-seria necessário consultar Java. Não use tokens reais.
+`attemptId` ou `filters` com `localDate` (também aceita `date`) em AAAA-MM-DD e `amountCents` inteiro positivo.
+Sem seletor, a pergunta ainda é válida. Sem adaptador injetado, a rota retorna 401 sem Bearer, 422 para entrada
+inválida e 503 quando seria necessário consultar Java. Com o fake injetado,
+a leitura autorizada precede a análise da pergunta e o bloqueio de segredos. Não use tokens reais.
 
 As regras em `app/domain/rules.py` recebem somente fatos autorizados. Recusa
 confirmada sem motivo permite informar apenas o estado. Sem evento, instante
@@ -67,9 +67,18 @@ padrões conservadores e pode bloquear números legítimos ou perder formatos
 desconhecidos. Não há envio ao modelo. A telemetria INFO aceita apenas ID de
 correlação, duração, modo, classe de resultado e quantidade de leituras.
 
-Na integração futura, aplicar `app.state.limiter.allow` à identidade validada
-pelo Java. A janela de 60 segundos vale por processo. Envolver a operação
-assíncrona em `within_deadline` com `diagnosis_timeout_ms` (teto de oito segundos)
-e usar o mesmo `ReadBudget` para todas as leituras. O limite de três inclui
-uma única repetição possível após timeout, erro de conexão ou HTTP 502/503/504.
-Estes componentes são exercitados isoladamente até a integração.
+O orquestrador limita cada identidade autenticada por processo, com janela
+móvel de 60 segundos. O prazo máximo é de oito segundos e o orçamento de três
+leituras inclui autenticação e até uma repetição transitória. A lista usa
+janela local convertida para UTC e filtra centavos no Python. Reenvie os
+mesmos filtros com `cursor` igual a `candidatesNextCursor` enquanto
+`candidatesHasMore` for verdadeiro. Uma página parcial pode não conter
+correspondências. Se houver ambiguidade, confirme com o UUID em `attemptId`.
+Contradição de valor ou data reconhecida solicita confirmação sem explicar.
+
+Execute `.venv/bin/python -m pytest tests/unit/test_orchestrator.py -v` para
+os cenários A–L com o fake. A suíte verifica as projeções de leitura em RULES.
+I demonstra independência do modelo, sem exercitar fallback de provedor.
+K usa seções sintéticas injetadas com vigência e referência permitida.
+L recebe a projeção já deduplicada. Replay, débito, rollback e persistência
+no Java exigem testes M1 separados.

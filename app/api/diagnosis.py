@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from time import monotonic_ns
 from typing import Annotated
 from uuid import uuid4
@@ -8,8 +9,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.domain.input import SensitiveInput, guard_model_input
+from app.domain.input import SensitiveInput
+from app.domain.limits import JavaFailure, ReadBudget, ReadLimitExceeded, within_deadline
 from app.domain.models import DiagnosisRequest, DiagnosisResponse, ErrorResponse
+from app.domain.orchestrator import diagnose as run_rules
+from app.integrations.java import JavaClient
 from app.telemetry.events import record
 
 router = APIRouter()
@@ -23,7 +27,9 @@ MESSAGES = {
 }
 
 
-def error(code: int, started_ns: int, warning: SensitiveInput | None = None) -> JSONResponse:
+def error(
+    code: int, started_ns: int, warning: SensitiveInput | None = None, reads: int = 0
+) -> JSONResponse:
     request_id = uuid4()
     body = ErrorResponse.model_validate(
         {
@@ -32,7 +38,7 @@ def error(code: int, started_ns: int, warning: SensitiveInput | None = None) -> 
             "message": str(warning) if warning else MESSAGES[code],
         }
     )
-    record(request_id, started_ns, code)
+    record(request_id, started_ns, code, reads)
     return JSONResponse(body.model_dump(by_alias=True), status_code=code)
 
 
@@ -52,6 +58,7 @@ async def invalid_input(request: Request, exc: Exception) -> Response:
     },
 )
 async def diagnose(
+    request: Request,
     body: DiagnosisRequest,
     credentials: Annotated[
         HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))
@@ -60,9 +67,38 @@ async def diagnose(
     start = monotonic_ns()
     if credentials is None:
         return error(401, start)
+    java: JavaClient | None = request.app.state.java
+    if java is None:
+        return error(503, start)
+    token = credentials.credentials
+    rid = uuid4()
+    reads = 0
+
+    async def operation(budget: ReadBudget) -> DiagnosisResponse:
+        nonlocal reads
+        try:
+            return await run_rules(
+                body,
+                token,
+                java_client,
+                budget,
+                request.app.state.limiter,
+                str(rid),
+                datetime.now(UTC),
+                request.app.state.sections,
+            )
+        finally:
+            reads = budget.used
+
+    java_client = java
     try:
-        guard_model_input(body.question)
+        result = await within_deadline(operation, request.app.state.settings.diagnosis_timeout_ms)
     except SensitiveInput as exc:
-        return error(422, start, exc)
-    # Sem validação Java, nenhuma pergunta segue para inferência ou diagnóstico.
-    return error(503, start)
+        return error(422, start, exc, reads)
+    except JavaFailure as exc:
+        code = 422 if exc.status == 400 else exc.status
+        return error(code if code in MESSAGES else 503, start, reads=reads)
+    except ReadLimitExceeded, TimeoutError, ConnectionError:
+        return error(503, start, reads=reads)
+    record(rid, start, result.outcome, reads)
+    return JSONResponse(result.model_dump(mode="json", by_alias=True))

@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from app.api.diagnosis import MESSAGES, error
 from app.domain.models import DiagnosisRequest, DiagnosisResponse, ErrorResponse
 from app.export_contract import OUTPUT, schema
+from app.integrations.java import FakeJavaClient
 from app.main import app
 
 PATH = "/v1/diagnoses"
@@ -40,7 +41,7 @@ def test_schema_is_current() -> None:
         {"locale": "en"},
         {"ownerId": "x"},
         {"attemptId": " "},
-        {"attemptId": "a", "filters": FILTERS},
+        {"attemptId": "00000000-0000-4000-8000-000000000001", "filters": FILTERS},
         {"filters": {**FILTERS, "date": "2026-02-29"}},
         {"filters": {**FILTERS, "date": 0}},
         *[{"filters": {**FILTERS, "amountCents": v}} for v in [True, 0, -1, "10", 1.0, 1.5]],
@@ -53,22 +54,26 @@ def test_invalid(invalid: dict[str, object]) -> None:
 
 def test_valid() -> None:
     assert DiagnosisRequest.model_validate({"question": "?", "filters": FILTERS}).filters
-    assert (
-        DiagnosisRequest.model_validate({"question": "a" * 500, "attemptId": "abc"}).attempt_id
-        == "abc"
-    )
+    assert DiagnosisRequest.model_validate(
+        {"question": "a" * 500, "attemptId": "00000000-0000-4000-8000-000000000001"}
+    ).attempt_id == UUID("00000000-0000-4000-8000-000000000001")
     assert DiagnosisRequest(question="?").locale == "pt-BR"
 
 
 def test_response_constraints() -> None:
-    candidate = {"attemptId": "x", "occurredAt": "2026-12-15T13:00:00Z", "amountCents": 100}
+    candidate = {
+        "attemptId": "00000000-0000-4000-8000-000000000001",
+        "occurredAt": "2026-12-15T13:00:00Z",
+        "amountCents": 100,
+    }
     selection = {
         "requestId": "a",
         "outcome": "NEEDS_SELECTION",
         "message": "Selecione.",
         "nextAction": "SELECT_ATTEMPT",
         "candidates": [candidate] * 5,
-        "nextCursor": "more",
+        "candidatesNextCursor": "more",
+        "candidatesHasMore": True,
     }
     assert len(DiagnosisResponse.model_validate(selection).candidates) == 5
     invalid: list[dict[str, object]] = [
@@ -81,8 +86,11 @@ def test_response_constraints() -> None:
             DiagnosisResponse.model_validate({**selection, **override})
 
 
-def test_logs_and_responses(caplog: pytest.LogCaptureFixture) -> None:
+def test_logs_and_responses(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
     jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW1vIn0.fake"
+    monkeypatch.setitem(app.state._state, "java", FakeJavaClient({"a": ()}, sessions={jwt: "a"}))
     headers = {"Authorization": f"Bearer {jwt}", "X-Custom": "cabecalho-privado"}
     question = "minha pergunta privada"
     otp = "928174"
@@ -93,7 +101,7 @@ def test_logs_and_responses(caplog: pytest.LogCaptureFixture) -> None:
             ids = set()
             for code, body, auth in [
                 (401, {"question": question}, {}),
-                (503, {"question": question}, headers),
+                (401, {"question": question}, {"Authorization": "Bearer invalid"}),
                 (422, {"question": question + " " + otp}, headers),
                 (422, {"question": question, "token": jwt}, headers),
             ]:
