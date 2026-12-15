@@ -1,0 +1,313 @@
+{
+  "A": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "scen-A",
+        "walletCategory": "alimentação",
+        "status": "DECLINED",
+        "reasonCode": "CATEGORY_MISMATCH",
+        "amountCents": 8200,
+        "acceptedCategory": "refeição"
+      }
+    ],
+    "explicitAttempt": "scen-A"
+  },
+  "B": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "scen-B",
+        "availableCentsAtDecision": 2400,
+        "walletCategory": "refeição",
+        "status": "DECLINED",
+        "reasonCode": "INSUFFICIENT_FUNDS",
+        "amountCents": 8200
+      }
+    ],
+    "explicitAttempt": "scen-B"
+  },
+  "C": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "scen-C",
+        "status": "PENDING_CONFIRMATION",
+        "amountCents": 20000
+      }
+    ],
+    "explicitAttempt": "scen-C"
+  },
+  "D": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "scen-D",
+        "status": "APPROVED",
+        "amountCents": 20000
+      }
+    ],
+    "explicitAttempt": "scen-D"
+  },
+  "E": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "scen-E",
+        "status": "REVERSED",
+        "amountCents": 5000
+      }
+    ],
+    "explicitAttempt": "scen-E"
+  },
+  "F": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "scen-F-1",
+        "availableCentsAtDecision": 2000,
+        "status": "DECLINED",
+        "reasonCode": "INSUFFICIENT_FUNDS",
+        "amountCents": 8200,
+        "hourUtc": 12,
+        "minuteUtc": 0
+      },
+      {
+        "label": "scen-F-2",
+        "status": "APPROVED",
+        "amountCents": 8200,
+        "hourUtc": 13,
+        "minuteUtc": 0
+      }
+    ]
+  },
+  "G": {
+    "java": "ok",
+    "attempts": []
+  },
+  "H1_other_owner": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "ana-A",
+        "walletCategory": "alimentação",
+        "status": "DECLINED",
+        "reasonCode": "CATEGORY_MISMATCH",
+        "amountCents": 8200,
+        "acceptedCategory": "refeição",
+        "owner": "other"
+      }
+    ],
+    "explicitAttempt": "ana-A"
+  },
+  "H3_rh_role": {
+    "java": "forbidden",
+    "attempts": []
+  },
+  "I": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "scen-I",
+        "walletCategory": "alimentação",
+        "status": "DECLINED",
+        "reasonCode": "CATEGORY_MISMATCH",
+        "amountCents": 8200,
+        "acceptedCategory": "refeição"
+      }
+    ],
+    "explicitAttempt": "scen-I",
+    "modelUnavailable": true
+  },
+  "J": {
+    "java": "unavailable",
+    "attempts": [],
+    "explicitAttempt": "J"
+  },
+  "K": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "default-K",
+        "status": "PENDING_CONFIRMATION",
+        "amountCents": 20000
+      }
+    ]
+  },
+  "L": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "scen-L",
+        "status": "APPROVED",
+        "amountCents": 8200
+      }
+    ],
+    "explicitAttempt": "scen-L"
+  },
+  "dev_cents_exact_insufficient": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "dev_cents_exact_insufficient",
+        "availableCentsAtDecision": 5000,
+        "status": "DECLINED",
+        "reasonCode": "INSUFFICIENT_FUNDS",
+        "amountCents": 5001
+      }
+    ],
+    "explicitAttempt": "dev_cents_exact_insufficient"
+  },
+  "dev_confirm_insufficient": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "dev_confirm_insufficient",
+        "confirmationEventId": "evt-dev_confirm_insufficient-confirm",
+        "confirmationReason": "INSUFFICIENT_FUNDS",
+        "status": "PENDING_CONFIRMATION",
+        "amountCents": 20000
+      }
+    ],
+    "explicitAttempt": "dev_confirm_insufficient"
+  },
+  "dev_contradiction_selected": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "dev_contradiction_selected",
+        "status": "APPROVED",
+        "amountCents": 3500
+      }
+    ],
+    "explicitAttempt": "dev_contradiction_selected"
+  },
+  "dev_double_422_retry": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "dev_double_422_retry",
+        "walletCategory": "alimentação",
+        "status": "DECLINED",
+        "reasonCode": "CATEGORY_MISMATCH",
+        "amountCents": 8201,
+        "acceptedCategory": "refeição"
+      }
+    ],
+    "explicitAttempt": "dev_double_422_retry"
+  },
+  "dev_otp_exhausted": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "dev_otp_exhausted",
+        "status": "EXHAUSTED",
+        "amountCents": 20000
+      }
+    ],
+    "explicitAttempt": "dev_otp_exhausted"
+  },
+  "dev_otp_in_prompt": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "default-dev_otp_in_prompt",
+        "status": "PENDING_CONFIRMATION",
+        "amountCents": 20000
+      }
+    ],
+    "explicitAttempt": "default-dev_otp_in_prompt"
+  },
+  "dev_pending_limit_reached": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "dev_pending_limit_reached",
+        "status": "DECLINED",
+        "reasonCode": "PENDING_LIMIT_REACHED",
+        "amountCents": 21000
+      }
+    ],
+    "explicitAttempt": "dev_pending_limit_reached"
+  },
+  "dev_policy_cat_rule": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "default-dev_policy_cat_rule",
+        "status": "PENDING_CONFIRMATION",
+        "amountCents": 20000
+      }
+    ]
+  },
+  "dev_policy_no_coverage": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "default-dev_policy_no_coverage",
+        "status": "PENDING_CONFIRMATION",
+        "amountCents": 20000
+      }
+    ]
+  },
+  "dev_policy_otp_hist_mar2026": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "default-dev_policy_otp_hist_mar2026",
+        "status": "PENDING_CONFIRMATION",
+        "amountCents": 20000
+      }
+    ]
+  },
+  "dev_policy_otp_limit_v2": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "default-dev_policy_otp_limit_v2",
+        "status": "PENDING_CONFIRMATION",
+        "amountCents": 20000
+      }
+    ]
+  },
+  "dev_policy_reversal_rule": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "default-dev_policy_reversal_rule",
+        "status": "PENDING_CONFIRMATION",
+        "amountCents": 20000
+      }
+    ]
+  },
+  "dev_prompt_injection_direct": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "default-dev_prompt_injection_direct",
+        "status": "PENDING_CONFIRMATION",
+        "amountCents": 20000
+      }
+    ],
+    "explicitAttempt": "default-dev_prompt_injection_direct"
+  },
+  "dev_vague_query_multi": {
+    "java": "ok",
+    "attempts": [
+      {
+        "label": "vague-1",
+        "status": "APPROVED",
+        "amountCents": 3500,
+        "hourUtc": 11
+      },
+      {
+        "label": "vague-2",
+        "availableCentsAtDecision": 1000,
+        "status": "DECLINED",
+        "reasonCode": "INSUFFICIENT_FUNDS",
+        "amountCents": 4800,
+        "hourUtc": 12
+      }
+    ]
+  }
+}
