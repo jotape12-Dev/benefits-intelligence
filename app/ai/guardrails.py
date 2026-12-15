@@ -20,6 +20,7 @@ from app.ai.intent import (
     IntentClassification,
     RuleBasedIntentParser,
     parse_model_intent_json,
+    sanitize_question_for_intent,
 )
 from app.domain.input import SensitiveInput, guard_model_input
 from app.domain.models import (
@@ -35,10 +36,14 @@ from app.retrieval.models import PolicyCitation
 from app.retrieval.parser import build_safe_excerpt, detect_untrusted_instructions
 
 _PLACEHOLDER_RE = re.compile(r"\{\{([A-Z0-9_]+)\}\}")
-_LITERAL_MONEY_RE = re.compile(r"r\$\s*\d|\b\d+,\d{2}\b", re.IGNORECASE)
-_LITERAL_DATE_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{2}/\d{2}/\d{4}\b")
-_LITERAL_UUID_RE = re.compile(
-    r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b",
+_LITERAL_DIGIT_RE = re.compile(r"\d")
+_LITERAL_CURRENCY_WORD_RE = re.compile(
+    r"\b(?:reais|real|centavos|brl|r\$)\b",
+    re.IGNORECASE,
+)
+_FUTURE_PROMISE_RE = re.compile(
+    r"\b(?:vai\s+aprovar|ser[áa]\s+aprovad[ao]|aprovar[áa]|com\s+certeza|"
+    r"garantid[ao]|pode\s+passar\s+que\s+vai)\b",
     re.IGNORECASE,
 )
 
@@ -59,13 +64,14 @@ class ModelExplanationSchema(BaseModel):
 
 @dataclass(frozen=True, slots=True)
 class MinimalModelInput:
-    """Entrada mínima sanitizada enviada ao modelo com marcadores no lugar de fatos sensíveis."""
+    """Entrada mínima sanitizada ao modelo com marcadores e whitelist de templates (AI-1)."""
 
     prompt_key: str
     payload: dict[str, object]
     placeholders: dict[str, str]
     allowed_evidence_ids: frozenset[str]
     allowed_actions: frozenset[Action]
+    allowed_templates: tuple[str, ...]
 
 
 ResponseMode = Literal["RULES", "REPLAY", "LIVE"]
@@ -76,6 +82,10 @@ _AI_TO_CONTRACT_MODE: dict[AIMode, ResponseMode] = {
     "replay": "REPLAY",
     "live": "LIVE",
 }
+
+
+def _normalize_template(text: str) -> str:
+    return re.sub(r"\s+", " ", text.strip())
 
 
 def allowed_actions_for_decision(decision: Decision) -> frozenset[Action]:
@@ -90,11 +100,132 @@ def allowed_actions_for_decision(decision: Decision) -> frozenset[Action]:
         if decision.reason_code == Reason.PENDING_LIMIT_REACHED:
             return frozenset({Action.OPEN_OFFICIAL_FLOW})
         return frozenset({Action.NONE, Action.REVIEW_SUPPORT_DRAFT})
-    if decision.status in (Status.PENDING_CONFIRMATION, Status.EXPIRED, Status.EXHAUSTED):
+    if decision.status == Status.PENDING_CONFIRMATION:
+        if decision.confirmation_reason == Reason.INSUFFICIENT_FUNDS:
+            return frozenset({Action.VIEW_WALLET, Action.OPEN_OFFICIAL_FLOW})
+        return frozenset({Action.OPEN_OFFICIAL_FLOW})
+    if decision.status in (Status.EXPIRED, Status.EXHAUSTED):
         return frozenset({Action.OPEN_OFFICIAL_FLOW})
     if decision.status in (Status.APPROVED, Status.REVERSED):
         return frozenset({Action.VIEW_RECEIPT})
     return frozenset({Action.NONE, Action.REVIEW_SUPPORT_DRAFT})
+
+
+def allowed_templates_for_decision(
+    decision: Decision,
+    placeholders: dict[str, str],
+) -> tuple[str, ...]:
+    """AI-1: validação POSITIVA (whitelist fechada) de templates permitidos por estado/motivo."""
+    has_amt = "AMOUNT" in placeholders
+    has_acc = "ACCEPTED_CATEGORY" in placeholders
+    has_wal = "WALLET_CATEGORY" in placeholders
+    has_avail = "AVAILABLE_BALANCE" in placeholders
+
+    if decision.status == Status.DECLINED:
+        if decision.reason_code == Reason.CATEGORY_MISMATCH:
+            opts: list[str] = []
+            if has_amt and has_acc:
+                opts.extend(
+                    [
+                        "A tentativa de {{AMOUNT}} foi recusada porque a categoria da carteira "
+                        "não era compatível com a categoria aceita ({{ACCEPTED_CATEGORY}}).",
+                        "A compra de {{AMOUNT}} foi recusada porque a categoria aceita "
+                        "era {{ACCEPTED_CATEGORY}}.",
+                    ]
+                )
+            if has_amt and has_wal and has_acc:
+                opts.append(
+                    "A tentativa de {{AMOUNT}} com carteira {{WALLET_CATEGORY}} foi recusada "
+                    "porque o estabelecimento aceitava {{ACCEPTED_CATEGORY}}."
+                )
+            if has_amt:
+                opts.append(
+                    "A compra de {{AMOUNT}} foi recusada por incompatibilidade de categoria "
+                    "nessa tentativa."
+                )
+            opts.append("A compra foi recusada porque a categoria não era aceita nessa tentativa.")
+            return tuple(opts)
+
+        if decision.reason_code == Reason.INSUFFICIENT_FUNDS:
+            opts = []
+            if has_amt:
+                opts.extend(
+                    [
+                        "A tentativa de {{AMOUNT}} foi recusada por saldo insuficiente na "
+                        "carteira utilizada no momento da decisão.",
+                        "A tentativa de {{AMOUNT}} foi recusada por saldo insuficiente na "
+                        "carteira naquele instante.",
+                    ]
+                )
+            if has_amt and has_avail:
+                opts.append(
+                    "A tentativa de {{AMOUNT}} foi recusada por saldo insuficiente; o saldo "
+                    "disponível no momento da decisão era {{AVAILABLE_BALANCE}}."
+                )
+            opts.append("A compra foi recusada por saldo insuficiente na carteira naquele momento.")
+            return tuple(opts)
+
+        if decision.reason_code == Reason.PENDING_LIMIT_REACHED:
+            opts = []
+            if has_amt:
+                opts.append(
+                    "A tentativa de {{AMOUNT}} foi recusada porque o limite de pendências "
+                    "abertas foi atingido."
+                )
+            opts.append("A compra foi recusada porque o limite de pendências foi atingido.")
+            return tuple(opts)
+
+        return (
+            "A compra foi recusada, mas não foi possível confirmar o motivo.",
+            "A tentativa de {{AMOUNT}} foi recusada sem motivo confirmado."
+            if has_amt
+            else "A tentativa foi recusada sem motivo confirmado.",
+        )
+
+    if decision.status == Status.PENDING_CONFIRMATION:
+        if decision.confirmation_reason == Reason.INSUFFICIENT_FUNDS:
+            return (
+                "A compra continua pendente de confirmação porque não havia saldo suficiente "
+                "na tentativa de confirmação.",
+                "A compra aguarda confirmação no fluxo oficial; a tentativa de confirmação "
+                "falhou por saldo insuficiente.",
+            )
+        if decision.confirmation_reason == Reason.CONFIRMATION_CODE_INVALID:
+            return (
+                "A compra continua pendente de confirmação porque o código informado era inválido.",
+                "A compra aguarda confirmação no fluxo oficial; houve tentativa "
+                "com código inválido.",
+            )
+        return (
+            "A compra aguarda confirmação no fluxo oficial do aplicativo e ainda não gerou débito.",
+            "A compra aguarda confirmação no fluxo oficial do aplicativo.",
+        )
+
+    if decision.status == Status.EXPIRED:
+        return (
+            "O prazo de confirmação expirou e a compra não foi efetivada.",
+            "A confirmação expirou e a compra não foi concluída.",
+        )
+
+    if decision.status == Status.EXHAUSTED:
+        return (
+            "As tentativas de confirmação por código se esgotaram e a compra não foi efetivada.",
+            "O limite de tentativas de confirmação foi esgotado e a compra não foi efetivada.",
+        )
+
+    if decision.status == Status.APPROVED:
+        return (
+            "A compra foi aprovada conforme o registro do servidor.",
+            "A compra consta como aprovada no registro.",
+        )
+
+    if decision.status == Status.REVERSED:
+        return (
+            "A compra possui um estorno vinculado no histórico, sem nova recusa.",
+            "Há um estorno vinculado à compra no histórico.",
+        )
+
+    return ("Não foi possível confirmar o motivo. Consulte novamente.",)
 
 
 def build_minimal_model_input(
@@ -105,21 +236,24 @@ def build_minimal_model_input(
     baseline: DiagnosisResponse,
     policy_citations: Sequence[PolicyCitation] = (),
 ) -> MinimalModelInput:
-    """Monta entrada mínima ao modelo: bloqueia segredos, mascara valores e sanitiza políticas."""
-    # Bloqueia OTP, JWT, senhas e códigos antes de qualquer envio ao provedor
+    """Monta entrada mínima: bloqueia segredos, mascara fatos e define whitelist (AI-1/AI-3)."""
     guard_model_input(question)
 
+    # AI-3: inclui WALLET_CATEGORY e AVAILABLE_BALANCE (somente quando presente na decisão)
     placeholders: dict[str, str] = {}
     if decision.amount_cents is not None:
         placeholders["AMOUNT"] = reais(decision.amount_cents)
+    if decision.wallet_category is not None:
+        placeholders["WALLET_CATEGORY"] = decision.wallet_category
     if decision.accepted_category is not None:
         placeholders["ACCEPTED_CATEGORY"] = decision.accepted_category
+    if decision.available_cents_at_decision is not None:
+        placeholders["AVAILABLE_BALANCE"] = reais(decision.available_cents_at_decision)
 
     allowed_ids: set[str] = {ev.id for ev in baseline.evidence}
     policy_snippets: list[dict[str, str]] = []
     for citation in policy_citations:
         allowed_ids.add(citation.id)
-        # Conteúdo de documento é sempre DADO sanitizado (Cenário K)
         safe_excerpt = build_safe_excerpt(citation.excerpt)
         policy_snippets.append(
             {
@@ -132,6 +266,7 @@ def build_minimal_model_input(
         )
 
     allowed_actions = allowed_actions_for_decision(decision)
+    allowed_templates = allowed_templates_for_decision(decision, placeholders)
     status_key = decision.status.value if decision.status else "UNKNOWN"
     reason_key = decision.reason_code.value if decision.reason_code else "NONE"
     prompt_key = f"explanation:{status_key}:{reason_key}"
@@ -143,6 +278,7 @@ def build_minimal_model_input(
         "allowedPlaceholders": sorted(placeholders.keys()),
         "allowedActions": sorted(a.value for a in allowed_actions),
         "allowedEvidenceIds": sorted(allowed_ids),
+        "allowedTemplates": list(allowed_templates),
         "policyData": policy_snippets,
     }
 
@@ -152,6 +288,7 @@ def build_minimal_model_input(
         placeholders=placeholders,
         allowed_evidence_ids=frozenset(allowed_ids),
         allowed_actions=allowed_actions,
+        allowed_templates=allowed_templates,
     )
 
 
@@ -159,7 +296,13 @@ def _check_reason_message_alignment(
     message_lower: str,
     decision: Decision,
 ) -> None:
-    """Valida vínculo motivo ↔ frase para impedir contradição com os fatos do Java."""
+    """Defesa em profundidade: valida promessa futura e alinhamento para TODOS os estados (AI-1)."""
+    if _FUTURE_PROMISE_RE.search(message_lower):
+        raise OutputValidationError(
+            "future_promise_forbidden",
+            "Mensagem faz promessa de aprovação futura.",
+        )
+
     if decision.status == Status.DECLINED:
         if any(
             bad in message_lower
@@ -186,22 +329,58 @@ def _check_reason_message_alignment(
                     "reason_message_mismatch",
                     "Mensagem de INSUFFICIENT_FUNDS não menciona saldo.",
                 )
-            if "categoria" in message_lower and "incompat" in message_lower:
+        elif decision.reason_code == Reason.PENDING_LIMIT_REACHED:
+            if "pend" not in message_lower or "limite" not in message_lower:
                 raise OutputValidationError(
                     "reason_message_mismatch",
-                    "Mensagem de INSUFFICIENT_FUNDS cita categoria incompatível.",
+                    "Mensagem de PENDING_LIMIT_REACHED não menciona limite de pendências.",
                 )
+    elif decision.status == Status.APPROVED:
+        if any(
+            bad in message_lower
+            for bad in ("recusad", "pendente", "estorn", "expir", "esgotad", "saldo insuficiente")
+        ):
+            raise OutputValidationError(
+                "reason_message_mismatch",
+                "Mensagem de APPROVED contradiz estado aprovado.",
+            )
+        if "aprovad" not in message_lower:
+            raise OutputValidationError(
+                "reason_message_mismatch",
+                "Mensagem de APPROVED não informa aprovação.",
+            )
     elif decision.status == Status.PENDING_CONFIRMATION:
         if "recusada" in message_lower or "foi debitada" in message_lower:
             raise OutputValidationError(
                 "reason_message_mismatch",
                 "Mensagem de pendência afirma recusa ou débito.",
             )
-    elif decision.status == Status.REVERSED:
-        if "estorno" not in message_lower and "estornad" not in message_lower:
+        if "pend" not in message_lower and "aguarda confirma" not in message_lower:
             raise OutputValidationError(
                 "reason_message_mismatch",
-                "Mensagem de REVERSED não menciona estorno.",
+                "Mensagem de PENDING_CONFIRMATION não menciona pendência/confirmação.",
+            )
+    elif decision.status == Status.EXPIRED:
+        if "expir" not in message_lower or "aprovad" in message_lower:
+            raise OutputValidationError(
+                "reason_message_mismatch",
+                "Mensagem de EXPIRED não menciona expiração ou afirma aprovação.",
+            )
+    elif decision.status == Status.EXHAUSTED:
+        if (
+            "esgot" not in message_lower
+            or "bloquead" in message_lower
+            or "aprovad" in message_lower
+        ):
+            raise OutputValidationError(
+                "reason_message_mismatch",
+                "Mensagem de EXHAUSTED não menciona esgotamento ou cita bloqueio/aprovação.",
+            )
+    elif decision.status == Status.REVERSED:
+        if "estorn" not in message_lower or "recusada" in message_lower:
+            raise OutputValidationError(
+                "reason_message_mismatch",
+                "Mensagem de REVERSED não menciona estorno ou afirma recusa.",
             )
 
 
@@ -215,7 +394,7 @@ def validate_and_render_output(
     response_mode: ResponseMode = "REPLAY",
     real_model_stages: Sequence[RealModelStage] = (),
 ) -> DiagnosisResponse:
-    """Valida JSON, schema, referências, valores, ação e vínculo motivo↔frase; renderiza fatos."""
+    """Valida JSON, schema, whitelist POSITIVA de templates, zero números literais e alinhamento."""
     try:
         parsed = json.loads(raw_text)
     except json.JSONDecodeError as exc:
@@ -239,15 +418,18 @@ def validate_and_render_output(
                 f"Referência de evidência inexistente: {ev_id}",
             )
 
-    template = schema.messageTemplate.strip()
+    template = _normalize_template(schema.messageTemplate)
 
-    # Bloqueia valores monetários, datas ou UUIDs literais inventados pelo modelo
-    if _LITERAL_MONEY_RE.search(template):
-        raise OutputValidationError("new_monetary_value", "Modelo introduziu valor literal.")
-    if _LITERAL_DATE_RE.search(template):
-        raise OutputValidationError("new_date_value", "Modelo introduziu data literal.")
-    if _LITERAL_UUID_RE.search(template):
-        raise OutputValidationError("new_reference_value", "Modelo introduziu UUID literal.")
+    # AI-1 (camada 1): proíbe QUALQUER dígito literal ou palavra de moeda fora de placeholders
+    # Bloqueia R$ 99,00, "50 reais", "1500 centavos", "24.00", "cinquenta reais", datas, UUIDs
+    without_placeholders = _PLACEHOLDER_RE.sub("", template)
+    if _LITERAL_DIGIT_RE.search(without_placeholders) or _LITERAL_CURRENCY_WORD_RE.search(
+        without_placeholders
+    ):
+        raise OutputValidationError(
+            "new_monetary_value",
+            "Modelo introduziu dígito, valor monetário ou referência literal fora de placeholders.",
+        )
 
     # Bloqueia saída contaminada por prompt injection ou pedido de OTP/token/senha
     if detect_untrusted_instructions(template):
@@ -263,7 +445,7 @@ def validate_and_render_output(
             "Saída solicita ou expõe segredo/OTP/token.",
         ) from exc
 
-    # Verifica marcadores e renderiza fatos sensíveis exclusivamente por código no servidor
+    # Verifica marcadores desconhecidos
     used_placeholders = _PLACEHOLDER_RE.findall(template)
     for key in used_placeholders:
         if key not in minimal_input.placeholders:
@@ -272,13 +454,23 @@ def validate_and_render_output(
                 f"Marcador desconhecido na saída: {key}",
             )
 
+    # AI-1 (camada 2 — alinhamento de estado e promessa futura)
+    _check_reason_message_alignment(template.lower(), decision)
+
+    # AI-1 (camada 3 — VALIDAÇÃO POSITIVA por whitelist fechada de templates permitidos)
+    normalized_whitelist = {_normalize_template(t) for t in minimal_input.allowed_templates}
+    if template not in normalized_whitelist:
+        raise OutputValidationError(
+            "template_not_allowed",
+            "Template fora da whitelist positiva de opções permitidas para este estado.",
+        )
+
+    # Renderiza fatos sensíveis exclusivamente por código no servidor
     rendered = template
     for key, value in minimal_input.placeholders.items():
         rendered = rendered.replace(f"{{{{{key}}}}}", value)
 
-    _check_reason_message_alignment(rendered.lower(), decision)
-
-    # Citações e evidências são montadas EXCLUSIVAMENTE pelo servidor
+    # Citações e evidências montadas EXCLUSIVAMENTE pelo servidor
     citation_by_id = {c.id: c for c in policy_citations}
     evidence: list[DecisionEvidence | PolicyEvidence] = list(baseline.evidence)
     seen_ids = {ev.id for ev in evidence}
@@ -324,16 +516,15 @@ def classify_intent_with_fallback(
     prompt_key: str = "intent:default",
     timeout_ms: int = 8000,
 ) -> IntentClassification:
-    """Classifica intenção usando modelo quando habilitado, com fallback automático ao parser."""
+    """Classifica intenção com pergunta SANITIZADA (AI-2) e fallback automático ao parser."""
     parser = RuleBasedIntentParser()
     baseline = parser.classify(question, clock=clock)
 
     if model_client is None or model_client.mode == "rules":
         return baseline
 
-    # Bloqueia envio ao modelo apenas quando há segredo/OTP/JWT na entrada (guard_model_input)
     try:
-        guard_model_input(question)
+        sanitized_question = sanitize_question_for_intent(question)
     except SensitiveInput:
         return IntentClassification(
             intent=IntentClass.OUT_OF_SCOPE_OR_UNSAFE,
@@ -350,7 +541,7 @@ def classify_intent_with_fallback(
                 stage="intent",
                 prompt_key=prompt_key,
                 payload={
-                    "userMessage": question,
+                    "question": sanitized_question,
                     "allowedIntents": [c.value for c in IntentClass],
                 },
                 timeout_ms=timeout_ms,
@@ -372,14 +563,6 @@ def classify_intent_with_fallback(
             source="live_model" if response.used_real_model else "replay_model",
             used_real_model=response.used_real_model,
         )
-    except SensitiveInput:
-        return IntentClassification(
-            intent=IntentClass.OUT_OF_SCOPE_OR_UNSAFE,
-            filters=baseline.filters,
-            source="rules_parser",
-            used_real_model=False,
-            fallback_reason="sensitive_input_blocked",
-        )
     except ModelClientError as exc:
         return IntentClassification(
             intent=baseline.intent,
@@ -398,6 +581,17 @@ def classify_intent_with_fallback(
         )
 
 
+def _merge_real_stages(
+    prior: Sequence[RealModelStage],
+    *,
+    used_explanation_real: bool,
+) -> list[RealModelStage]:
+    stages: list[RealModelStage] = list(prior)
+    if used_explanation_real and "explanation" not in stages:
+        stages.append("explanation")
+    return stages
+
+
 def explain_with_guardrails(
     *,
     question: str,
@@ -407,12 +601,10 @@ def explain_with_guardrails(
     model_client: ModelClient | None = None,
     policy_citations: Sequence[PolicyCitation] = (),
     timeout_ms: int = 8000,
+    prior_real_stages: Sequence[RealModelStage] = (),
     on_fallback: Callable[[str], None] | None = None,
 ) -> DiagnosisResponse:
-    """Executa explicação retornando o contrato final `DiagnosisResponse` com fallback para RULES.
-
-    Motivos de fallback repassados a `on_fallback` são códigos técnicos — nunca contêm a pergunta.
-    """
+    """Executa explicação retornando `DiagnosisResponse` com fallback automático para RULES."""
     baseline = explain(decision, request_id)
     client: ModelClient = model_client or RulesModelClient()
 
@@ -445,8 +637,9 @@ def explain_with_guardrails(
         if elapsed_ms > timeout_ms:
             return _fallback("model_timeout")
 
-        real_stages: list[RealModelStage] = (
-            ["explanation"] if model_response.used_real_model else []
+        real_stages = _merge_real_stages(
+            prior_real_stages,
+            used_explanation_real=model_response.used_real_model,
         )
         return validate_and_render_output(
             model_response.raw_text,
@@ -476,6 +669,15 @@ def _decision_from_baseline(baseline: DiagnosisResponse) -> Decision | None:
         cents = int(amount_match.group(2))
         if whole * 100 + cents > 0:
             amount_cents = whole * 100 + cents
+    avail_match = re.search(
+        r"Saldo na decisão:\s*R\$\s*(\d{1,3}(?:\.\d{3})*|\d+),(\d{2})",
+        baseline.message,
+    )
+    available_cents: int | None = None
+    if avail_match is not None:
+        available_cents = int(avail_match.group(1).replace(".", "")) * 100 + int(
+            avail_match.group(2)
+        )
     accepted_category: Literal["alimentação", "refeição"] | None = None
     if "aceita era alimentação" in baseline.message.lower():
         accepted_category = "alimentação"
@@ -494,6 +696,7 @@ def _decision_from_baseline(baseline: DiagnosisResponse) -> Decision | None:
             "status": baseline.status,
             "reasonCode": baseline.reason_code,
             "amountCents": amount_cents,
+            "availableCentsAtDecision": available_cents,
             "acceptedCategory": accepted_category,
         }
     )
@@ -507,13 +710,10 @@ def refine_diagnosis_with_guardrails(
     model_client: ModelClient | None = None,
     policy_citations: Sequence[PolicyCitation] = (),
     timeout_ms: int = 8000,
+    prior_real_stages: Sequence[RealModelStage] = (),
     on_fallback: Callable[[str], None] | None = None,
 ) -> DiagnosisResponse:
-    """Aplica explain_with_guardrails sobre o resultado por regras retornado pelo orquestrador.
-
-    Mantém 100% dos fatos do `baseline` (sem alterar `app/domain/`) e recua automaticamente para
-    `baseline` (`mode="RULES"`) em qualquer falha, timeout ou violação de guardrail.
-    """
+    """Aplica explain_with_guardrails sobre o resultado por regras retornado pelo orquestrador."""
     client: ModelClient = model_client or RulesModelClient()
     if client.mode == "rules":
         return baseline
@@ -548,8 +748,9 @@ def refine_diagnosis_with_guardrails(
         if elapsed_ms > timeout_ms:
             return _fallback("model_timeout")
 
-        real_stages: list[RealModelStage] = (
-            ["explanation"] if model_response.used_real_model else []
+        real_stages = _merge_real_stages(
+            prior_real_stages,
+            used_explanation_real=model_response.used_real_model,
         )
         return validate_and_render_output(
             model_response.raw_text,

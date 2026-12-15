@@ -24,6 +24,7 @@ from app.ai.guardrails import (
     RealModelStage,
     ResponseMode,
     allowed_actions_for_decision,
+    allowed_templates_for_decision,
     build_minimal_model_input,
     classify_intent_with_fallback,
     explain_with_guardrails,
@@ -40,6 +41,7 @@ from app.ai.intent import (
     extract_category,
     extract_filters,
     extract_local_date,
+    sanitize_question_for_intent,
 )
 from app.ai.tools import (
     ALLOWED_TOOLS,
@@ -79,6 +81,7 @@ __all__ = [
     "ToolViolationError",
     "TransportResult",
     "allowed_actions_for_decision",
+    "allowed_templates_for_decision",
     "build_minimal_model_input",
     "build_model_client",
     "classify_intent_with_fallback",
@@ -89,5 +92,6 @@ __all__ = [
     "extract_filters",
     "extract_local_date",
     "refine_diagnosis_with_guardrails",
+    "sanitize_question_for_intent",
     "validate_and_render_output",
 ]

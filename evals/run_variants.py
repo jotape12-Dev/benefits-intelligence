@@ -239,13 +239,21 @@ def _build_java_for_case(case: dict[str, Any]) -> tuple[FakeJavaClient, str, UUI
         return _single_client(alias, (d,)), f"tok-{alias}", d.attempt_id if has_ref else None
 
     if scen == "dev_confirm_insufficient":
-        d = _decision(
-            label=scen,
-            ts=ts,
-            status=Status.PENDING_CONFIRMATION,
-            reason_code=Reason.INSUFFICIENT_FUNDS,
-            amount_cents=20000,
-            available_cents=15000,
+        # Contrato real D10/J1: resumo com status=PENDING_CONFIRMATION e reasonCode=None;
+        # motivo vem do último evento de confirmação no detalhe (confirmationReason),
+        # e availableCentsAtDecision NÃO existe em eventos de confirmação (J1).
+        d = Decision.model_validate(
+            {
+                "attemptId": _uuid_for(scen),
+                "eventId": f"evt-{scen}",
+                "occurredAt": ts,
+                "asOf": ts,
+                "status": Status.PENDING_CONFIRMATION,
+                "reasonCode": None,
+                "confirmationEventId": f"evt-{scen}-confirm",
+                "confirmationReason": Reason.INSUFFICIENT_FUNDS,
+                "amountCents": 20000,
+            }
         )
         return _single_client(alias, (d,)), f"tok-{alias}", d.attempt_id if has_ref else None
 
@@ -537,7 +545,9 @@ async def _run_single_case(
             )
 
     # 4. Refinamento por modelo com guardrails (Variante C)
-    real_stages: list[str] = ["intent"] if intent_cls.used_real_model else []
+    prior_stages: list[Literal["intent", "explanation", "embedding", "retrieval"]] = (
+        ["intent"] if intent_cls.used_real_model else []
+    )
     if variant == "C" and response.outcome in (Outcome.EXPLAINED, Outcome.STATUS_ONLY):
         exp_client: ModelClient | None = (
             RulesModelClient() if case["seedScenario"] == "I" else model_wrapper
@@ -550,11 +560,11 @@ async def _run_single_case(
                 model_client=exp_client,
                 policy_citations=retrieved_citations,
                 timeout_ms=timeout_ms,
+                prior_real_stages=prior_stages,
                 on_fallback=fallback_reasons.append,
             )
-            for stage in response.real_model_stages:
-                if stage not in real_stages:
-                    real_stages.append(stage)
+
+    real_stages = list(response.real_model_stages) or list(prior_stages)
 
     effective_mode = response.mode
     if variant == "C" and real_stages and effective_mode == "RULES":

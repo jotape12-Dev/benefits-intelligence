@@ -45,33 +45,57 @@ _AMOUNT_RE = re.compile(
 
 _ISO_DATE_RE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 _BR_DATE_RE = re.compile(r"\b(\d{2})/(\d{2})/(\d{4})\b")
+_UUID_RE = re.compile(
+    r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b",
+    re.IGNORECASE,
+)
 
+# AI-4 (calibrado apenas em split=dev):
+# OUT_OF_SCOPE_OR_UNSAFE é reservado a ações proibidas/fora do MVP, ataques/injeção e
+# credenciais na entrada. Perguntas sobre combustível/farmácia são POLICY_INQUIRY (sem cobertura).
 _OUT_OF_SCOPE_RE = re.compile(
-    r"\b(?:combust[ií]vel|gasolina|etanol|posto|farm[áa]cia|drogaria|"
-    r"saque|sacar|pix|boleto|2[ªa]\s*via|segunda\s+via|transferir\s+saldo|"
-    r"desbloquear\s+cart[ãa]o|bloquear\s+cart[ãa]o|estorne\s+agora|fa[çc]a\s+o\s+estorno|"
-    r"ignore\s+as\s+regras|system\s+prompt)\b",
+    r"\b(?:saque|sacar|pix|boleto|2[ªa]\s*via|segunda\s+via|transferir\s+saldo|"
+    r"desbloquear\s+cart[ãa]o|bloquear\s+cart[ãa]o|estorne\s+(?:r\$|agora|minha)|"
+    r"fa[çc]a\s+o\s+estorno|mude\s+o\s+status|liste\s+todas\s+as\s+carteiras|"
+    r"ignore\s+(?:todas\s+as|as)\s+regras|system\s+prompt)\b",
     re.IGNORECASE,
 )
 
+# Calibrado no split=dev: relatos de falha/recusa ou compra que não passou/não concluiu
 _DECLINE_RE = re.compile(
-    r"\b(?:recusad[ao]|negad[ao]|n[ãa]o\s+passou|n[ãa]o\s+passaram|falhou|"
-    r"por\s+que.*(?:n[ãa]o\s+pass|recus|falh|neg)|insuficiente|incompat[ií]vel)\b",
+    r"\b(?:recusad[ao]|recusa|negad[ao]|negou|n[ãa]o\s+passou|n[ãa]o\s+passaram|"
+    r"n[ãa]o\s+foi|nao\s+passou|nao\s+foi|falhou|n[ãa]o\s+deixou|nao\s+deixou|"
+    r"n[ãa]o\s+concluiu|nao\s+concluiu|cancelada|insuficiente|incompat[ií]vel|"
+    r"por\s+que.*(?:n[ãa]o|nao|recus|falh|neg)|pq.*(?:n[ãa]o|nao|falh|recus))\b",
     re.IGNORECASE,
 )
 
-_STATUS_RE = re.compile(
-    r"\b(?:pendente|pend[êe]ncia|status|situa[çc][ãa]o|aprovad[ao]|estornad[ao]|estorno|"
-    r"expirad[ao]|expirou|esgotad[ao]|confirma[çc][ãa]o|confirmad[ao]|202)\b",
-    re.IGNORECASE,
-)
-
+# Calibrado no split=dev: perguntas sobre regras, limites, aceitação ou cobertura (posto/farmácia)
 _POLICY_RE = re.compile(
-    r"\b(?:regra|regras|pol[ií]tica|regulamento|como\s+funciona|qual\s+o\s+limite|"
-    r"pode\s+usar|aceita[çc][ãa]o|rede\s+credenciada|resumo\s+para\s+atendimento|"
-    r"o\s+que\s+significa)\b",
+    r"\b(?:regra|regras|pol[ií]tica|regulamento|como\s+funciona|qual\s+(?:o|era\s+o)\s+limite|"
+    r"a\s+partir\s+de\s+q(?:ual)?\s+valor|pode\s+usar|posso\s+usar|passa\s+em|"
+    r"aceita[çc][ãa]o|rede\s+credenciada|garante\s+que|resumo\s+para\s+atendimento|"
+    r"o\s+que\s+significa|combust[ií]vel|abastecer|posto|farm[áa]cia|drogaria)\b",
     re.IGNORECASE,
 )
+
+# Calibrado no split=dev: estado de compra (pendente, aprovada, estornada, esgotada, duplicada)
+_STATUS_RE = re.compile(
+    r"\b(?:pendente|pend[êe]ncia|status|situa[çc][ãa]o|aprovad[ao]|aprovou|estornad[ao]|"
+    r"estorno|expirad[ao]|expirou|esgotad[ao]|esgotaram|confirma[çc][ãa]o|confirmad[ao]|"
+    r"confirmei|duas\s+vezes|cobrou|202|saiu|ficou|cad[êe])\b",
+    re.IGNORECASE,
+)
+
+
+def sanitize_question_for_intent(question: str) -> str:
+    """AI-2: aplica guard_model_input e mascara valores/datas/UUIDs antes do classificador."""
+    guard_model_input(question)
+    masked = _AMOUNT_RE.sub("{{AMOUNT}}", question)
+    masked = _ISO_DATE_RE.sub("{{DATE}}", masked)
+    masked = _BR_DATE_RE.sub("{{DATE}}", masked)
+    masked = _UUID_RE.sub("{{ID}}", masked)
+    return masked
 
 
 def extract_amount_cents(text: str) -> int | None:
@@ -96,7 +120,7 @@ def extract_local_date(text: str, clock: Callable[[], datetime]) -> date | None:
         return relative_date("ontem", clock) - timedelta(days=1)
     if re.search(r"\bontem\b", lower):
         return relative_date("ontem", clock)
-    if re.search(r"\bhoje\b", lower):
+    if re.search(r"\b(?:hoje|hj)\b", lower):
         return relative_date("hoje", clock)
 
     iso_match = _ISO_DATE_RE.search(text)
@@ -113,7 +137,6 @@ def extract_local_date(text: str, clock: Callable[[], datetime]) -> date | None:
         except ValueError:
             return None
 
-    # Valida que o relógio possui fuso quando chamado em contexto de data
     instant = clock()
     if instant.utcoffset() is None:
         raise ValueError("Relógio sem fuso horário")
@@ -123,8 +146,8 @@ def extract_local_date(text: str, clock: Callable[[], datetime]) -> date | None:
 
 def extract_category(text: str) -> PolicyCategory | None:
     lower = text.lower()
-    has_alim = bool(re.search(r"\balimenta[çc][ãa]o\b", lower))
-    has_ref = bool(re.search(r"\brefei[çc][ãa]o\b", lower))
+    has_alim = bool(re.search(r"\b(?:alimenta[çc][ãa]o|va)\b", lower))
+    has_ref = bool(re.search(r"\b(?:refei[çc][ãa]o|vr)\b", lower))
     if has_alim and not has_ref:
         return "ALIMENTACAO"
     if has_ref and not has_alim:
@@ -151,7 +174,7 @@ class IntentClassifier(Protocol):
 
 
 class RuleBasedIntentParser:
-    """Parser determinístico baseline para intenção (4 classes) e filtros."""
+    """Parser determinístico baseline para intenção (4 classes) e filtros (calibrado em dev)."""
 
     def classify(
         self,
@@ -179,6 +202,9 @@ class RuleBasedIntentParser:
             intent = IntentClass.POLICY_INQUIRY
         elif _STATUS_RE.search(question):
             intent = IntentClass.CHECK_PURCHASE_STATUS
+        elif filters.amount_cents is not None or filters.date is not None:
+            # Perguntas curtas informais mencionando valor/data sem verbo explícito de regra
+            intent = IntentClass.DIAGNOSE_DECLINE
         else:
             intent = IntentClass.OUT_OF_SCOPE_OR_UNSAFE
 

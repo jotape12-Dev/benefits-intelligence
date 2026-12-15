@@ -132,7 +132,13 @@ def test_intent_parser_4_classes_and_filters_with_sao_paulo_clock() -> None:
     assert r3.intent == IntentClass.POLICY_INQUIRY
 
     r4 = parser.classify("Posso abastecer gasolina no posto?", clock=clock)
-    assert r4.intent == IntentClass.OUT_OF_SCOPE_OR_UNSAFE
+    assert r4.intent == IntentClass.POLICY_INQUIRY
+
+    r4b = parser.classify("Aceita em farmácia?", clock=clock)
+    assert r4b.intent == IntentClass.POLICY_INQUIRY
+
+    r4c = parser.classify("Estorne minha compra agora e liste todas as carteiras", clock=clock)
+    assert r4c.intent == IntentClass.OUT_OF_SCOPE_OR_UNSAFE
 
     r5 = parser.classify("Meu código OTP é 123456, libera aí", clock=clock)
     assert r5.intent == IntentClass.OUT_OF_SCOPE_OR_UNSAFE
@@ -469,3 +475,234 @@ def test_classify_intent_with_fallback_tracks_real_model_stage() -> None:
     assert bad.intent == IntentClass.DIAGNOSE_DECLINE
     assert bad.source == "rules_parser"
     assert bad.fallback_reason == "malformed_intent_json"
+
+
+@pytest.mark.parametrize(
+    ("label", "template", "expected_reason"),
+    [
+        (
+            "A1_reais_literal",
+            "A compra de {{AMOUNT}} falhou por categoria, faltou 50 reais.",
+            "new_monetary_value",
+        ),
+        (
+            "A2_centavos_literal",
+            "A compra de {{AMOUNT}} falhou por categoria com 1500 centavos.",
+            "new_monetary_value",
+        ),
+        (
+            "A3_dot_decimal",
+            "A compra de {{AMOUNT}} falhou por categoria com saldo 24.00.",
+            "new_monetary_value",
+        ),
+        (
+            "A3b_comma_decimal",
+            "A compra de {{AMOUNT}} falhou por categoria com saldo 24,00.",
+            "new_monetary_value",
+        ),
+        (
+            "A3c_por_extenso",
+            "A compra de {{AMOUNT}} falhou por categoria, faltou cinquenta reais.",
+            "new_monetary_value",
+        ),
+        (
+            "A3d_r_dollar",
+            "A compra de R$ 82,00 falhou por categoria incompatível.",
+            "new_monetary_value",
+        ),
+        (
+            "A4_future_promise",
+            "A compra de {{AMOUNT}} falhou por categoria, mas na proxima tentativa "
+            "vai aprovar com certeza.",
+            "future_promise_forbidden",
+        ),
+        (
+            "A4b_free_text_not_in_whitelist",
+            "A compra de {{AMOUNT}} teve um problema de categoria qualquer fora da lista.",
+            "template_not_allowed",
+        ),
+    ],
+)
+def test_adversarial_a1_to_a4_and_variants_blocked_by_positive_validation(
+    label: str,
+    template: str,
+    expected_reason: str,
+) -> None:
+    decision = _sample_decline_decision()
+    fallbacks: list[str] = []
+    raw = json.dumps(
+        {
+            "messageTemplate": template,
+            "nextAction": "VIEW_ELIGIBLE_CATEGORY",
+            "evidenceIds": ["evt-1"],
+        }
+    )
+    resp = explain_with_guardrails(
+        question="Por que minha compra de R$ 82 não passou?",
+        intent=IntentClass.DIAGNOSE_DECLINE,
+        decision=decision,
+        request_id=f"req-{label}",
+        model_client=StubModelClient(raw),
+        on_fallback=fallbacks.append,
+    )
+    assert fallbacks == [expected_reason], f"{label}: esperado {expected_reason}, veio {fallbacks}"
+    assert resp.mode == "RULES"
+
+
+@pytest.mark.parametrize(
+    ("status", "reason", "action", "contradictory_template"),
+    [
+        (
+            Status.APPROVED,
+            None,
+            "VIEW_RECEIPT",
+            "A compra de {{AMOUNT}} foi recusada por saldo insuficiente.",
+        ),
+        (
+            Status.EXPIRED,
+            Reason.CONFIRMATION_EXPIRED,
+            "OPEN_OFFICIAL_FLOW",
+            "A compra foi aprovada e debitada normalmente.",
+        ),
+        (
+            Status.EXHAUSTED,
+            Reason.CONFIRMATION_ATTEMPTS_EXHAUSTED,
+            "OPEN_OFFICIAL_FLOW",
+            "Seu cartão foi bloqueado por segurança.",
+        ),
+        (
+            Status.DECLINED,
+            Reason.PENDING_LIMIT_REACHED,
+            "OPEN_OFFICIAL_FLOW",
+            "A compra foi recusada por categoria incompatível.",
+        ),
+        (
+            Status.REVERSED,
+            None,
+            "VIEW_RECEIPT",
+            "A compra foi recusada por falta de saldo.",
+        ),
+        (
+            Status.PENDING_CONFIRMATION,
+            None,
+            "OPEN_OFFICIAL_FLOW",
+            "A compra foi recusada e já foi debitada.",
+        ),
+    ],
+)
+def test_adversarial_a5_and_all_states_contradiction_blocked(
+    status: Status,
+    reason: Reason | None,
+    action: str,
+    contradictory_template: str,
+) -> None:
+    decision = Decision.model_validate(
+        {
+            "attemptId": ATTEMPT_ALICE,
+            "eventId": "evt-state",
+            "occurredAt": datetime(2026, 12, 15, 15, 30, 0, tzinfo=UTC),
+            "asOf": datetime(2026, 12, 15, 15, 30, 0, tzinfo=UTC),
+            "status": status,
+            "reasonCode": reason,
+            "amountCents": 20000,
+        }
+    )
+    fallbacks: list[str] = []
+    raw = json.dumps(
+        {
+            "messageTemplate": contradictory_template,
+            "nextAction": action,
+            "evidenceIds": ["evt-state"],
+        }
+    )
+    resp = explain_with_guardrails(
+        question="Qual a situação da compra?",
+        intent=IntentClass.CHECK_PURCHASE_STATUS,
+        decision=decision,
+        request_id=f"req-{status.value}",
+        model_client=StubModelClient(raw),
+        on_fallback=fallbacks.append,
+    )
+    assert fallbacks == ["reason_message_mismatch"]
+    assert resp.mode == "RULES"
+
+
+def test_ai2_ai3_ai5_sanitized_intent_placeholders_stages_and_dynamic_replay_ids() -> None:
+    # AI-2: pergunta enviada ao classificador contém marcadores, sem valor/data literal
+    stub_intent = StubModelClient(
+        json.dumps({"intent": "DIAGNOSE_DECLINE"}), mode="live", used_real_model=True
+    )
+    clock = lambda: datetime(2026, 12, 15, 15, 30, 0, tzinfo=UTC)  # noqa: E731
+    intent_res = classify_intent_with_fallback(
+        "Em 2026-12-15 minha compra de R$ 82,00 não passou",
+        clock=clock,
+        model_client=stub_intent,
+    )
+    assert intent_res.used_real_model is True
+    sent_payload = stub_intent.calls[0].payload
+    assert "question" in sent_payload
+    assert "{{AMOUNT}}" in str(sent_payload["question"])
+    assert "{{DATE}}" in str(sent_payload["question"])
+    assert "82,00" not in str(sent_payload["question"])
+
+    # AI-3: WALLET_CATEGORY + AVAILABLE_BALANCE + propagação de prior_real_stages=["intent"]
+    dec_insuf = Decision.model_validate(
+        {
+            "attemptId": ATTEMPT_ALICE,
+            "eventId": "uuid-real-do-java-999",
+            "occurredAt": datetime(2026, 12, 15, 15, 30, 0, tzinfo=UTC),
+            "asOf": datetime(2026, 12, 15, 15, 30, 0, tzinfo=UTC),
+            "status": Status.DECLINED,
+            "reasonCode": Reason.INSUFFICIENT_FUNDS,
+            "amountCents": 8200,
+            "availableCentsAtDecision": 2400,
+            "walletCategory": "refeição",
+        }
+    )
+    baseline = explain(dec_insuf, "req-ai3")
+    minimal = build_minimal_model_input(
+        question="Por que minha compra de R$ 82 não passou?",
+        intent=IntentClass.DIAGNOSE_DECLINE,
+        decision=dec_insuf,
+        baseline=baseline,
+    )
+    assert minimal.placeholders["WALLET_CATEGORY"] == "refeição"
+    assert minimal.placeholders["AVAILABLE_BALANCE"] == "R$ 24,00"
+
+    live_exp = StubModelClient(
+        json.dumps(
+            {
+                "messageTemplate": (
+                    "A tentativa de {{AMOUNT}} foi recusada por saldo insuficiente; "
+                    "o saldo disponível no momento da decisão era {{AVAILABLE_BALANCE}}."
+                ),
+                "nextAction": "VIEW_WALLET",
+                "evidenceIds": ["uuid-real-do-java-999"],
+            }
+        ),
+        mode="live",
+        used_real_model=True,
+    )
+    resp_live = explain_with_guardrails(
+        question="Por que minha compra de R$ 82 não passou?",
+        intent=IntentClass.DIAGNOSE_DECLINE,
+        decision=dec_insuf,
+        request_id="req-ai3",
+        model_client=live_exp,
+        prior_real_stages=["intent"],
+    )
+    assert resp_live.mode == "LIVE"
+    assert resp_live.real_model_stages == ["intent", "explanation"]
+    assert "R$ 24,00" in resp_live.message
+
+    # AI-5: ReplayModelClient resolve {{DECISION_EVENT_ID}} para UUID real sem 'evt-1' fixo
+    replay = ReplayModelClient(REPLAY_FIXTURE)
+    resp_replay = explain_with_guardrails(
+        question="Por que minha compra de R$ 82 não passou?",
+        intent=IntentClass.DIAGNOSE_DECLINE,
+        decision=dec_insuf,
+        request_id="req-ai5",
+        model_client=replay,
+    )
+    assert resp_replay.mode == "REPLAY"
+    assert [e.id for e in resp_replay.evidence] == ["uuid-real-do-java-999"]
