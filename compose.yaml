@@ -1,0 +1,46 @@
+services:
+  db:
+    image: pgvector/pgvector:0.8.1-pg16
+    environment:
+      POSTGRES_DB: intelligence
+      POSTGRES_USER: intelligence
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "intelligence"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    secrets: [db_password]
+    ports:
+      - "127.0.0.1:${API_PORT:-18000}:8000"
+    environment:
+      APP_ENV: "${APP_ENV:-local}"
+      AI_MODE: "${AI_MODE:-rules}"
+      JAVA_API_BASE_URL: "${JAVA_API_BASE_URL:-http://beneficios-api:8080}"
+      DIAGNOSIS_TIMEOUT_MS: "${DIAGNOSIS_TIMEOUT_MS:-8000}"
+      MAX_MODEL_CALLS: "${MAX_MODEL_CALLS:-2}"
+      MAX_INPUT_TOKENS: "${MAX_INPUT_TOKENS:-2500}"
+      MAX_OUTPUT_TOKENS: "${MAX_OUTPUT_TOKENS:-350}"
+      REQUESTS_PER_USER_PER_MINUTE: "${REQUESTS_PER_USER_PER_MINUTE:-10}"
+      EXTERNAL_AI_DAILY_BUDGET_USD: "${EXTERNAL_AI_DAILY_BUDGET_USD:-0}"
+      ENABLE_MERCHANTS: "${ENABLE_MERCHANTS:-false}"
+      ENABLE_STREAMING: "${ENABLE_STREAMING:-false}"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4)"]
+      interval: 3s
+      timeout: 5s
+      retries: 15
+volumes:
+  data:
+secrets:
+  db_password:
+    file: .local/db_password
