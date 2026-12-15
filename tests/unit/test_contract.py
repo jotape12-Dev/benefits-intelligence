@@ -122,3 +122,19 @@ def test_logs_and_responses(
     assert all(set(e) == {"requestId", "durationMs", "mode", "result", "javaReads"} for e in events)
     for private in [jwt, otp, question, "Authorization", "Bearer", "X-Custom", "cabecalho-privado"]:
         assert private not in caplog.text
+
+
+@pytest.mark.parametrize("mode", ["RULES", "REPLAY", "LIVE"])
+def test_model_stages(mode: str) -> None:
+    stages = ["intent", "explanation"] if mode == "LIVE" else []
+    body = DiagnosisResponse.model_validate(
+        {
+            "requestId": "test",
+            "outcome": "OUT_OF_SCOPE",
+            "message": "Teste",
+            "nextAction": "NONE",
+            "mode": mode,
+            "realModelStages": stages,
+        }
+    )
+    assert body.mode == mode and body.model_dump(by_alias=True)["realModelStages"] == stages

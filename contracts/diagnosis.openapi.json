@@ -218,8 +218,12 @@
             "type": "string"
           },
           "mode": {
-            "const": "RULES",
             "default": "RULES",
+            "enum": [
+              "RULES",
+              "REPLAY",
+              "LIVE"
+            ],
             "title": "Mode",
             "type": "string"
           },
@@ -228,6 +232,19 @@
           },
           "outcome": {
             "$ref": "#/components/schemas/Outcome"
+          },
+          "realModelStages": {
+            "items": {
+              "enum": [
+                "intent",
+                "explanation",
+                "embedding",
+                "retrieval"
+              ],
+              "type": "string"
+            },
+            "title": "Realmodelstages",
+            "type": "array"
           },
           "reasonCode": {
             "anyOf": [

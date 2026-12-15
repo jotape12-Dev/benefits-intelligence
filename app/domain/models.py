@@ -144,7 +144,10 @@ class DiagnosisResponse(Contract):
     message: str
     next_action: Action
     evidence: list[DecisionEvidence | PolicyEvidence] = Field(default_factory=list)
-    mode: Literal["RULES"] = "RULES"
+    mode: Literal["RULES", "REPLAY", "LIVE"] = "RULES"
+    real_model_stages: list[Literal["intent", "explanation", "embedding", "retrieval"]] = Field(
+        default_factory=list
+    )
     candidates: list[Candidate] = Field(default_factory=list, max_length=5)
     candidates_has_more: bool = False
     candidates_next_cursor: Reference | None = None
