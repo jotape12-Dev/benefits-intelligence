@@ -122,6 +122,15 @@ async def diagnose(
             if not cursor or len(items) >= 5 or budget.used >= 3:
                 break
             current = await page(cursor, 5 - len(items))
+        if cursor and not items:
+            return DiagnosisResponse(
+                request_id=request_id,
+                outcome=Outcome.INSUFFICIENT_EVIDENCE,
+                next_action=Action.NONE,
+                candidates_has_more=True,
+                candidates_next_cursor=cursor,
+                message="Restam páginas. Continue a busca para confirmar a tentativa.",
+            )
         if cursor or (items and (len(items) > 1 or not filters or body.cursor or budget.used >= 3)):
             return selection(request_id, items, cursor)
         if not items:
@@ -150,7 +159,25 @@ async def diagnose(
         ):
             raise JavaFailure(500)
     if contradicts(question, decision, now):
-        return selection(request_id, [])
+        if decision.occurred_at is None or decision.amount_cents is None:
+            return DiagnosisResponse(
+                request_id=request_id,
+                outcome=Outcome.INSUFFICIENT_EVIDENCE,
+                next_action=Action.NONE,
+                message="Faltam dados para confirmar a tentativa.",
+            )
+        return selection(
+            request_id,
+            [
+                Candidate.model_validate(
+                    {
+                        "attemptId": decision.attempt_id,
+                        "occurredAt": decision.occurred_at,
+                        "amountCents": decision.amount_cents,
+                    }
+                )
+            ],
+        )
     result = explain(decision, request_id)
     cite_category_rule(result, decision, sections)
     return result

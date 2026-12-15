@@ -154,6 +154,14 @@ class DiagnosisResponse(Contract):
     candidates_next_cursor: Reference | None = None
     support_draft: SupportDraft | None = None
 
+    @model_validator(mode="after")
+    def consistent_selection(self) -> Self:
+        if self.candidates_has_more != bool(self.candidates_next_cursor):
+            raise ValueError("Paginação inconsistente")
+        if (self.outcome == Outcome.NEEDS_SELECTION) != bool(self.candidates):
+            raise ValueError("Seleção exige candidatos")
+        return self
+
 
 class ErrorResponse(Contract):
     request_id: Reference

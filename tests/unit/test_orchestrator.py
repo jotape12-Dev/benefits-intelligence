@@ -194,7 +194,7 @@ def test_single_filter_and_conflict(java: FakeJavaClient) -> None:
     assert java.calls == [("GET", PATH), ("GET", f"{PATH}/{A}")]
     body = post(question="Por que a compra de R$ 83,01 falhou?", attemptId=A).json()
     assert body["outcome"] == "NEEDS_SELECTION" and body["status"] is None
-    assert not body["evidence"] and not body["candidates"]
+    assert not body["evidence"] and [x["attemptId"] for x in body["candidates"]] == [A]
     assert post(question="Faça um pix").json()["outcome"] == "OUT_OF_SCOPE"
 
 
@@ -261,3 +261,14 @@ def test_attempts(java: FakeJavaClient) -> None:
             assert java.calls == [("GET", PATH)] * 2
 
     asyncio.run(run())
+
+
+def test_partial_search(java: FakeJavaClient) -> None:
+    java.fixtures = {"ana": (attempt(),) + tuple(attempt(i, amountCents=1) for i in range(2, 17))}
+    first = post(filters=FILTERS).json()
+    assert len(java.calls) == 3
+    assert first["outcome"] == "INSUFFICIENT_EVIDENCE" and first["candidatesHasMore"]
+    assert first["supportDraft"] is None and not first["candidates"]
+    second = post(filters=FILTERS, cursor=first["candidatesNextCursor"]).json()
+    assert second["outcome"] == "NEEDS_SELECTION"
+    assert [c["attemptId"] for c in second["candidates"]] == [A]
