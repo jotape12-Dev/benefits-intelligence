@@ -136,7 +136,7 @@ Na revisão `f36ead7`, foram verificados os seguintes fatos que constituem pré-
 - **Pré-condições no Java (M1):**
   - Persistir tentativa `DECLINED` / `INSUFFICIENT_FUNDS` no instante `T1` sem criar lançamento de débito.
   - Imutabilidade do evento histórico: o crédito em `T2` não pode sobrescrever nem reavaliar a tentativa de `T1`.
-  - **Ponto em aberto para CTO (ver §4):** definir se M1 captura `availableCentsAtDecision = 2400` ou omite o campo. Se omitido, o diagnóstico **não pode** afirmar qual era o saldo em `T1` (SPEC §4).
+  - **Decisão ratificada (`decisions-m0.md` D2):** o Java **captura `availableCentsAtDecision = 2400` somente em `INSUFFICIENT_FUNDS`**, portanto o diagnóstico do Cenário B **cita explicitamente `R$ 24,00`** como saldo disponível no momento da decisão (`T1`), preservando o fato histórico mesmo com saldo atual de `R$ 124,00`.
 - **Passos HTTP verificáveis:**
   1. Creditar `2400` em `wallet-ana-ref` via `POST /carteiras/{wallet-ana-ref}/creditos` (`rh-demo`) -> `201`.
   2. `POST /compras` (`estab-ref-01`, `Idempotency-Key: scen-b-001`, `carteiraId: wallet-ana-ref`, `valorCentavos: 8200`) -> recusa HTTP.
@@ -147,7 +147,7 @@ Na revisão `f36ead7`, foram verificados os seguintes fatos que constituem pré-
   7. Confirmar que saldo permanece `12400` e extrato tem apenas os dois créditos (`2400` e `10000`).
 - **Resultado esperado:**
   - HTTP `200`, `outcome == "EXPLAINED"`, `status == "DECLINED"`, `reasonCode == "INSUFFICIENT_FUNDS"`.
-  - `message` explica que houve saldo insuficiente **no momento da decisão** (`T1`), preservando o fato histórico mesmo com saldo atual maior (`R$ 124,00`).
+  - `message` explica que houve saldo insuficiente **no momento da decisão** (`T1`), citando `R$ 24,00` disponíveis para a tentativa de `R$ 82,00` (`availableCentsAtDecision = 2400` conforme D2), preservando o fato histórico mesmo com saldo atual maior (`R$ 124,00`).
   - `nextAction == "VIEW_WALLET"`.
   - `evidence` contém `type: "DECISION"` com `reasonCode` e `amountCents` (e `availableCentsAtDecision` somente se fornecido pelo Java).
 - **O que NÃO pode aparecer (resposta e logs):**
@@ -519,12 +519,16 @@ Na revisão `f36ead7`, foram verificados os seguintes fatos que constituem pré-
 
 ---
 
-## 4. Ambiguidades da SPEC que Impactam esta Matriz (Pendentes de Decisão do CTO)
+## 4. Status das Decisões e Pendências de Contrato (`docs/decisions-m0.md`, `main@2bffe9b`)
 
-Os itens abaixo foram identificados na leitura de `docs/SPEC.md` e na inspeção de `beneficios-api@f36ead7` e precisam ser fechados em contrato antes de congelar as asserções finais de M4:
-
-1. **Contrato exato do Java (`GET /carteiras/me/tentativas*`):** nomes de parâmetros de janela (`from`/`to`), formato do cursor, limite máximo de página no Java e envelope de erro.
-2. **Captura de `availableCentsAtDecision` no Cenário B:** definir se M1 persiste ou omite esse campo na recusa por saldo insuficiente; altera diretamente se a mensagem pode mencionar `R$ 24,00`.
-3. **Semântica de `EXPIRED` vs `BLOCKED` e cota de pendências:** definir `reasonCode` canônicos para `Expired`, `Exhausted` e se `PendingQuotaExceededException` gera tentativa `DECLINED` ou erro operacional; definir se pendência com `expira_em < now` ainda marcada `PENDENTE` no DB é projetada como `EXPIRED` na leitura.
-4. **Reenvio de recusa com mesma `Idempotency-Key`:** em `f36ead7` recusas não entram em `compra_idempotencia`; M1 precisa definir se dois envios recusados idênticos geram 1 ou 2 tentativas.
-5. **Schema fechado de `POST /v1/diagnoses`:** nomes exatos de campos em `filters`, `candidates` (e paginação), `supportDraft`, lista fechada de `nextAction`, e `outcome` esperado quando há contradição entre texto e objeto selecionado ou quando o usuário digita credencial/OTP na pergunta.
+- **Ratificados pelo CTO:**
+  - **D1 (Reenvio de recusa 422 — Opção A):** cada avaliação de recusa `422` gera um novo `attemptId` (dois `POST /compras` recusados idênticos = 2 eventos); deduplicação por replay vale apenas para `201`/`202`.
+  - **D2 (`availableCentsAtDecision`):** capturado somente em `INSUFFICIENT_FUNDS`; no Cenário B, o diagnóstico cita `R$ 24,00`.
+  - **D3 (Estados e motivos):** `EXPIRED` é projetado na leitura via `Clock`; `ESGOTADA` -> `EXHAUSTED` (`423`); cota de pendências `409` -> `DECLINED / PENDING_LIMIT_REACHED`; saldo insuficiente na confirmação registra `DECLINED / INSUFFICIENT_FUNDS` no mesmo `attemptId` mantendo a pendência `PENDENTE`; `BLOCKED` da SPEC não existe e não pode ser exigido.
+  - **D4 (IDs e ausência de nome de loja):** Java retorna `merchantId` (UUID) e categoria (sem nome de loja no cadastro atual); cursor keyset opaco e `candidatesHasMore`/`candidatesNextCursor` no diagnóstico.
+  - **D5 (Validação JWT):** toda rota de negócio do Python inicia com leitura autenticada no Java, inclusive `OUT_OF_SCOPE`.
+  - **D6 (Avaliação):** taxonomia de 4 intenções ratificada; suporte por classe obrigatório; Macro-F1 marcado como baixa potência estatística com 50 casos; teste congelado roda 1 vez por versão (`test-v1`, correções geram `test-v2`).
+  - **D7 (Seed e relógio):** `make seed` usa apenas endpoints oficiais do Java; `MutableClock` somente em testes (sem endpoint de relógio na API); rate limit `429` usa relógio injetável em testes e inclui `Retry-After` obrigatório.
+- **Pendentes de fechamento de transporte (em curso):**
+  1. **Contrato HTTP Java (`GET /carteiras/me/tentativas*`):** em definição por Trilho.
+  2. **Contrato HTTP Python (`POST /v1/diagnoses` — nomes de campos de transporte de `filters`, `candidates` e `supportDraft`):** em definição por Forja (`feat/domain`). Os casos de `evals/cases.jsonl` foram mantidos em termos **semânticos** até o fechamento dos contratos.

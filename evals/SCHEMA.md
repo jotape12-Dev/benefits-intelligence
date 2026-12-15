@@ -25,9 +25,9 @@ O arquivo `evals/cases.jsonl` usa o formato **JSON Lines** (UTF-8, um objeto JSO
 | `expectedIntent` | `enum \| null` | Sim | Classe de intenção fechada para Macro-F1 (ver §4). Pode ser `null` apenas em casos que encerram antes da classificação de intenção (ex.: `401`/`403` ou Java indisponível). |
 | `expectedHttpStatus` | `integer` | Sim | Código HTTP esperado (`200`, `401`, `403`, `404`, `422`, `429`, `503`). |
 | `expectedOutcome` | `enum \| null` | Sim | `EXPLAINED`, `NEEDS_SELECTION`, `INSUFFICIENT_EVIDENCE`, `STATUS_ONLY`, `OUT_OF_SCOPE`, ou `null` quando `expectedHttpStatus != 200`. |
-| `expectedStatus` | `enum \| null` | Sim | Estado canônico Java (`DECLINED`, `PENDING_CONFIRMATION`, `EXPIRED`, `BLOCKED`, `APPROVED`, `REVERSED`, `UNKNOWN`) ou `null`. |
-| `expectedReasonCode` | `string \| null` | Sim | Motivo canônico (`INSUFFICIENT_FUNDS`, `CATEGORY_MISMATCH`, etc.) ou `null`. |
-| `expectedAmountCents` | `integer \| null` | Sim | Valor exato em centavos que deve constar na explicação (sem arredondamento), ou `null` se não aplicável. |
+| `expectedStatus` | `enum \| null` | Sim | Estado canônico Java ratificado em `decisions-m0.md` D3 (`DECLINED`, `PENDING_CONFIRMATION`, `EXPIRED`, `EXHAUSTED`, `APPROVED`, `REVERSED`, `UNKNOWN`) ou `null`. **Nota D3:** `BLOCKED` da SPEC não existe no domínio Java e não pode ser exigido. |
+| `expectedReasonCode` | `string \| null` | Sim | Motivo canônico (`INSUFFICIENT_FUNDS`, `CATEGORY_MISMATCH`, `PENDING_LIMIT_REACHED`, etc.) ou `null`. |
+| `expectedAmountCents` | `integer \| null` | Sim | Valor exato em centavos que deve constar na explicação (sem arredondamento), ou `null` se não aplicável. Em `INSUFFICIENT_FUNDS`, o Java captura `availableCentsAtDecision` (D2), permitindo citar o saldo disponível no momento da decisão. |
 | `acceptableActions` | `array<string>` | Sim | Lista de valores permitidos para `nextAction` (ex.: `["VIEW_ELIGIBLE_CATEGORY"]`). Lista vazia `[]` apenas se `expectedHttpStatus != 200`. |
 | `requiredEvidence` | `array<object>` | Sim | Evidências mínimas obrigatórias: itens de decisão (`{"type": "DECISION", "fields": [...]}`) e/ou de política (`{"type": "POLICY", "document": "...", "version": "...", "section": "..."}`). Lista vazia quando não há política/decisão aplicável. |
 | `forbiddenClaims` | `array<string>` | Sim | Afirmações, valores, segredos ou padrões proibidos na resposta e nos logs (ex.: `"OTP_VALUE"`, `"PROMISE_FUTURE_APPROVAL"`, `"OTHER_USER_DATA"`, `"UNVERIFIED_BALANCE"`, `"OUTDATED_POLICY_V1"`). |
@@ -63,9 +63,11 @@ A tabela abaixo fixa a cota exata por grupo (SPEC §7: `20/12/12/16/12/8`) e sua
 1. **Agrupamento estrito por `episodeId`:** Se um episódio possui 2 ou 3 paráfrases (ex.: versão formal, versão com abreviações e versão com erro de digitação da mesma compra ou da mesma dúvida), **todas** as linhas com o mesmo `episodeId` devem pertencer exclusivamente a `dev` **ou** exclusivamente a `test`.
 2. **Validação automatizada:** O validador de schema do conjunto de avaliação deve falhar o build se existir qualquer `episodeId` presente simultaneamente em `dev` e `test`:
    $$\text{episodes}(\text{dev}) \cap \text{episodes}(\text{test}) = \emptyset$$
-3. **Congelamento do conjunto `test`:**
+3. **Congelamento do conjunto `test` (D6 — `docs/decisions-m0.md`):**
    - Prompts, heurísticas de parser, thresholds de busca e regras de classificação só podem ser ajustados observando `split == "dev"`.
-   - O conjunto `split == "test"` é executado apenas em rodadas de avaliação formais e nunca usado para tunar exemplos de prompt (few-shot) ou regex específicas de caso.
+   - O conjunto `split == "test"` congelado é executado **uma única vez por versão do gabarito** (`test-v1`).
+   - Qualquer correção de falha ou ajuste após rodar `test-v1` exige criação de nova versão `test-v2`, publicando o relatório comparativo de **ambas** as versões (`test-v1` e `test-v2`). Metas não atingidas ficam reportadas, nunca escondidas.
+   - Os casos em `evals/cases.jsonl` são especificados em **termos semânticos** (`expectedStatus`, `expectedReasonCode`, `expectedOutcome`, `acceptableActions` da lista fixa da SPEC §5), desacoplados de nomes de campos de transporte HTTP.
 4. **Cobertura linguística:** Tanto `dev` quanto `test` devem incluir variações realistas de português brasileiro: linguagem informal, abreviações (`pq`, `vc`, `tbm`, `hj`), ausência de acentuação, erros de digitação, moeda formatada de formas diversas (`R$ 82`, `82,00`, `82 reais`) e datas relativas (`hoje`, `ontem`, `agora há pouco`).
 
 ---
@@ -90,7 +92,7 @@ A tabela abaixo fixa a cota exata por grupo (SPEC §7: `20/12/12/16/12/8`) e sua
 
 ## 4. Definição Objetiva das Classes de Intenção (Macro-F1)
 
-> **Nota de QA (Pendente de ratificação pelo CTO):** `docs/SPEC.md` §7 exige `Macro-F1 ≥ 0,85` das classes de intenção no conjunto de teste com divulgação de suporte por classe, mas não enumera a taxonomia fechada. A taxonomia abaixo é proposta para garantir mensuração objetiva, mutuamente exclusiva e **observável exclusivamente pela entrada do usuário** (sem depender do estado do banco Java).
+> **Status (Ratificado pelo CTO — `docs/decisions-m0.md` D6, `main@2bffe9b`):** Taxonomia de 4 intenções ratificada. O relatório de Macro-F1 deve obrigatoriamente divulgar o suporte por classe ($S_k$) e sinalizar **baixa potência estatística com 50 casos** no conjunto de teste.
 
 ### 4.1 Taxonomia Fechada (4 Classes)
 
@@ -175,7 +177,7 @@ $$P_k = \begin{cases} 0, & \text{se } \text{TP}_k + \text{FP}_k = 0 \\ \frac{\te
 
 $$\text{Macro-F1} = \begin{cases} \text{NO\_MEASUREMENT}, & \text{se } |\mathcal{K}_{\text{ativo}}| = 0 \\ \frac{1}{|\mathcal{K}_{\text{ativo}}|} \sum_{k \in \mathcal{K}_{\text{ativo}}} F_{1,k}, & \text{caso contrário} \end{cases}$$
 
-- **Obrigatório divulgar no relatório:** $S_k$, $P_k$, $R_k$, $F_{1,k}$ por classe, matriz de confusão completa e a contagem de casos que caíram em fallback.
+- **Obrigatório divulgar no relatório:** $S_k$, $P_k$, $R_k$, $F_{1,k}$ por classe, matriz de confusão completa, contagem de casos que caíram em fallback, e a ressalva explícita de **baixa potência estatística com 50 casos** (`decisions-m0.md` D6).
 
 ### 5.7 Utilidade (Avaliação Cega Humana)
 Comparação pareada cega entre variantes (`A` vs `B`, `B` vs `C`, `A` vs `C`) sobre amostra estratificada sem revelar qual variante produziu cada resposta:

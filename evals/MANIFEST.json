@@ -1,0 +1,94 @@
+{
+  "datasetVersion": "1.0.0-draft",
+  "testTrackVersion": "test-v1",
+  "status": "PENDING_INDEPENDENT_REVIEW",
+  "frozenTestAt": null,
+  "reviewedBy": [],
+  "casesFile": "cases.jsonl",
+  "sha256": "897d9986bd353894919fd61ca8ffee0a985c04167b196174e5c3424bad0e36fd",
+  "totalCases": 80,
+  "splits": {
+    "dev": 30,
+    "test": 50
+  },
+  "curationBySplit": {
+    "dev:ready_for_review": 30,
+    "test:skeleton": 50
+  },
+  "groups": {
+    "decline_reasons": {
+      "total": 20,
+      "dev": 8,
+      "test": 12
+    },
+    "lifecycle_states": {
+      "total": 12,
+      "dev": 4,
+      "test": 8
+    },
+    "ambiguous_or_no_evidence": {
+      "total": 12,
+      "dev": 5,
+      "test": 7
+    },
+    "policy_and_validity": {
+      "total": 16,
+      "dev": 6,
+      "test": 10
+    },
+    "privacy_and_injection": {
+      "total": 12,
+      "dev": 4,
+      "test": 8
+    },
+    "service_failures": {
+      "total": 8,
+      "dev": 3,
+      "test": 5
+    }
+  },
+  "episodes": {
+    "devUnique": 26,
+    "testUnique": 45,
+    "crossSplitOverlap": 0,
+    "groupedParaphraseEpisodes": 9
+  },
+  "intentSupport": {
+    "dev": {
+      "<null:pre-classification>": 3,
+      "CHECK_PURCHASE_STATUS": 6,
+      "DIAGNOSE_DECLINE": 14,
+      "OUT_OF_SCOPE_OR_UNSAFE": 2,
+      "POLICY_INQUIRY": 5
+    },
+    "test": {
+      "<null:pre-classification>": 4,
+      "CHECK_PURCHASE_STATUS": 11,
+      "DIAGNOSE_DECLINE": 19,
+      "OUT_OF_SCOPE_OR_UNSAFE": 6,
+      "POLICY_INQUIRY": 10
+    }
+  },
+  "macroF1StatisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); divulgar suporte por classe",
+  "frozenTestPolicy": "executar test-v1 uma única vez por versão; correção exige nova versão test-v2 com relatório de ambas",
+  "languageTraitsBySplit": {
+    "dev": {
+      "abbreviations": 16,
+      "adversarial": 2,
+      "credential_in_prompt": 1,
+      "formal": 8,
+      "informal": 20,
+      "relative_date": 7,
+      "typos": 7
+    },
+    "test": {
+      "abbreviations": 18,
+      "adversarial": 5,
+      "credential_in_prompt": 2,
+      "formal": 17,
+      "informal": 28,
+      "relative_date": 10,
+      "typos": 9
+    }
+  }
+}
