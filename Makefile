@@ -1,0 +1,52 @@
+export JAVA_DATASET ?= demo
+export JAVA_API_REF ?= dbc956c
+export JAVA_API_CLONE ?= ../beneficios-api
+PY := .venv/bin/python
+COMPOSE := $(shell if docker compose version >/dev/null 2>&1; then echo docker compose; elif test -x .venv/bin/docker-compose; then echo .venv/bin/docker-compose; elif command -v docker-compose >/dev/null; then echo docker-compose; fi)
+PROJECT := intelligence-$(shell pwd | cksum | cut -d' ' -f1)
+STACK := $(COMPOSE) -p $(PROJECT) -f compose.yaml
+
+.PHONY: install doctor up down test seed test-integration eval-offline eval-live demo
+install:
+	python3 -m venv .venv
+	$(PY) -m pip install --require-hashes --no-deps -r requirements.lock -r requirements-dev.lock
+	$(PY) -m pip check
+
+doctor:
+	@test -x $(PY) || { echo "Execute make install antes de make doctor." >&2; exit 1; }
+	PATH="$(CURDIR)/.venv/bin:$$PATH" $(PY) -m app.doctor
+
+.local/db_password:
+	@mkdir -p .local
+	@umask 077 && python3 -c "import secrets; open('$@', 'x').write(secrets.token_hex(32))"
+
+.PHONY: compose-check
+compose-check:
+	@test -n "$(COMPOSE)" || { echo "Instale Docker Compose v2 com --wait." >&2; exit 1; }
+
+.PHONY: up-python
+up-python: compose-check .local/db_password
+	STACK_HEALTH_PATH=live $(STACK) up --build --wait --wait-timeout 90 db api
+
+up: compose-check .local/db_password
+	python3 -m scripts.build_java
+	STACK_JAVA_ENABLED=true $(STACK) up --build --wait --wait-timeout 90
+
+down: compose-check
+	$(STACK) down
+
+test:
+	$(PY) -m ruff format --check app scripts tests
+	$(PY) -m ruff check app scripts tests
+	$(PY) -m mypy app scripts tests
+	$(PY) -m pytest
+
+.PHONY: seed-financial test-confirmation
+seed seed-financial demo test-integration test-confirmation: compose-check
+	@test -x $(PY) || { echo "Execute make install." >&2; exit 1; }
+	@test "$$(docker inspect -f '{{index .Config.Labels "local.java-ref"}}/{{index .Config.Labels "local.dataset"}}' "$$($(STACK) ps -q beneficios-api)")" = "$$JAVA_API_REF/$$JAVA_DATASET" || { echo "Execute make up com o mesmo commit e dataset." >&2; exit 1; }
+	@$(PY) -m scripts.scenarios $@ "$$($(STACK) port beneficios-api 8080)" "$$($(STACK) port api 8000)"
+
+eval-offline eval-live:
+	@echo "$@ indisponível neste scaffold. Consulte README.md." >&2
+	@exit 1
