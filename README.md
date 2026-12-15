@@ -155,3 +155,10 @@ limite local. A autorização pertence ao Java.
 `http://beneficios-api:8080`. Fora da stack, o adaptador permanece desligado
 por padrão. Os testes unitários usam o fake e `httpx.MockTransport` com os
 exemplos do contrato. A execução integrada usa o Java local.
+
+### Limite da interpretação por regras
+
+O classificador usa um vocabulário calibrado em dev. Uma paráfrase desconhecida pode cair em
+`OUT_OF_SCOPE_OR_UNSAFE` mesmo quando a pergunta é pertinente. A revisão independente de Mira
+(`docs/review-wire.md`, W-4, em `feat/spec-review`) registrou 3 acertos em 10 paráfrases exploratórias.
+Essa amostra pequena fica separada da avaliação congelada e não estima o desempenho em produção.
