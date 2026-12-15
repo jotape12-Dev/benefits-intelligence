@@ -252,8 +252,10 @@ def validate_single_record(obj: dict, idx_label: str) -> list[str]:
 
     avail = obj["expectedAvailableCentsAtDecision"]
     if avail is not None:
-        if reason != "INSUFFICIENT_FUNDS":
-            errors.append(f"{case_id}: expectedAvailableCentsAtDecision só permitido em INSUFFICIENT_FUNDS (D2).")
+        if status != "DECLINED" or reason != "INSUFFICIENT_FUNDS":
+            errors.append(
+                f"{case_id}: expectedAvailableCentsAtDecision só permitido em DECLINED/INSUFFICIENT_FUNDS (evento DECIDED — D2/J1)."
+            )
         if not isinstance(avail, int) or isinstance(avail, bool) or avail < 0:
             errors.append(f"{case_id}: expectedAvailableCentsAtDecision deve ser inteiro >= 0.")
 

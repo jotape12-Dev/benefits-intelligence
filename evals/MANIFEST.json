@@ -1,14 +1,14 @@
 {
-  "datasetVersion": "1.0.0",
-  "testTrackVersion": "test-v1",
-  "status": "FROZEN",
-  "frozenTestAt": "2026-12-15T21:33:00Z",
+  "datasetVersion": "1.0.1",
+  "testTrackVersion": "test-v2",
+  "status": "FROZEN_TEST_V2_FROM_J1",
+  "frozenTestAt": "2026-12-15T21:39:00Z",
   "reviewedBy": [
-    "mira-code-reviewer"
+    "mira-code-reviewer (test-v1 @ 30782d3)",
+    "cto-decision-j1 (BI-EVAL-006/038)"
   ],
-  "reviewReference": "docs/review-cases.md (feat/spec-review @ 30782d3)",
   "casesFile": "cases.jsonl",
-  "sha256": "9297044bf44144c02ab3b3d8867bad035bbef8e2577561d9ec6e7b9376b39ddc",
+  "sha256": "c54e7a63b3ed78e82604e7e6b33cb3c875e222b320a955431dbe386561162700",
   "totalCases": 80,
   "splits": {
     "dev": 30,
@@ -82,7 +82,7 @@
     }
   },
   "macroF1StatisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); divulgar suporte por classe",
-  "frozenTestPolicy": "roda uma única vez por versão; correção => test-v2 com relatório comparativo de ambas",
+  "frozenTestPolicy": "roda uma única vez por versão; correção => test-v2 com relatório comparativo de ambas (test-v1 preservada na tag eval-test-v1)",
   "languageTraitsBySplit": {
     "dev": {
       "abbreviations": 16,
@@ -102,5 +102,15 @@
       "relative_date": 11,
       "typos": 9
     }
-  }
+  },
+  "previousFrozenVersion": {
+    "datasetVersion": "1.0.0",
+    "testTrackVersion": "test-v1",
+    "gitTag": "eval-test-v1",
+    "gitCommit": "28f0e3c",
+    "sha256": "9297044bf44144c02ab3b3d8867bad035bbef8e2577561d9ec6e7b9376b39ddc"
+  },
+  "changelog": [
+    "1.0.1 (test-v2): Decisão CTO sobre achado J1 da Mira (M1 aprovado) — contrato Java só expõe availableCentsAtDecision no evento DECIDED (não em CONFIRMATION_DECLINED). Removido expectedAvailableCentsAtDecision e adicionados UNVERIFIED_BALANCE/AVAILABLE_BALANCE_VALUE em forbiddenClaims de BI-EVAL-006 (dev) e BI-EVAL-038 (test). test-v1 preservada intacta na tag eval-test-v1; relatório de avaliação deve comparar test-v1 e test-v2."
+  ]
 }
