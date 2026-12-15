@@ -121,6 +121,7 @@ class PolicyEvidence(Contract):
 
 
 class Candidate(Contract):
+    reason_code: None = None
     attempt_id: UUID
     occurred_at: AwareDatetime
     amount_cents: Cents

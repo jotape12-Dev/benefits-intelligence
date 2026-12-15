@@ -64,6 +64,10 @@
             "format": "date-time",
             "title": "Occurredat",
             "type": "string"
+          },
+          "reasonCode": {
+            "title": "Reasoncode",
+            "type": "null"
           }
         },
         "required": [
