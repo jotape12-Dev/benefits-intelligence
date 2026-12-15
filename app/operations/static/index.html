@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operação da rede (dados sintéticos)</title>
+<link rel="stylesheet" href="/ops/panel.css">
+<script src="/ops/panel.js" defer></script>
+</head>
+<body>
+<main>
+<h1>Fila de verificação</h1>
+<p>Dados sintéticos. Um alerta é um sinal para verificar; não bloqueia loja nem altera cadastro.</p>
+<form id="login">
+  <label for="token">Token operacional</label>
+  <input id="token" type="password" autocomplete="off" required>
+  <button>Entrar</button>
+</form>
+<p id="status" role="status" aria-live="polite"></p>
+<table id="queue" hidden>
+  <caption>Alertas em ordem de prioridade</caption>
+  <thead><tr>
+    <th scope="col">Unidade</th><th scope="col">Categoria</th><th scope="col">Situação</th>
+    <th scope="col">Amostra</th><th scope="col">Tendência</th><th scope="col">Atualização</th>
+    <th scope="col">Revisão</th><th scope="col">Ação</th>
+  </tr></thead>
+  <tbody></tbody>
+</table>
+<section id="detail" hidden aria-labelledby="detail-title">
+  <h2 id="detail-title" tabindex="-1"></h2>
+  <dl id="facts"></dl>
+  <h3>Histórico de revisões</h3>
+  <ol id="history"></ol>
+  <form id="review">
+    <label for="state">Novo estado</label>
+    <select id="state" required></select>
+    <label for="justification">Justificativa (10 a 500 caracteres, sem dados pessoais)</label>
+    <textarea id="justification" minlength="10" maxlength="500" rows="3" required></textarea>
+    <button>Registrar revisão</button>
+  </form>
+</section>
+</main>
+</body>
+</html>

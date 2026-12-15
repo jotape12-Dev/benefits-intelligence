@@ -1,0 +1,170 @@
+import logging
+import secrets
+import sqlite3
+from pathlib import Path
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import Field, StringConstraints
+
+from app.domain.models import Contract
+from app.operations.contract import UNITS, Alert, read_alerts
+from app.operations.queue import TRANSITIONS, InvalidTransition, ReviewStore, VersionConflict
+
+router = APIRouter()
+STATIC = Path(__file__).resolve().parents[1] / "operations/static"
+OPERATOR = "operador-demo"
+MESSAGES = {
+    401: "Credencial operacional inválida.",
+    404: "Alerta indisponível.",
+    409: "O alerta mudou. Recarregue antes de revisar.",
+    422: "Entrada ou transição inválida.",
+    503: "Painel operacional indisponível.",
+}
+
+
+class OpsError(Contract):
+    code: Literal[401, 404, 409, 422, 503]
+    message: str
+
+
+class ReviewRequest(Contract):
+    state: Literal["OPEN", "IN_REVIEW", "CONFIRMED", "DISMISSED", "RESOLVED"]
+    version: int = Field(ge=1, strict=True)
+    justification: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=10, max_length=500)
+    ]
+
+
+ERRORS: dict[int | str, dict[str, Any]] = {
+    code: {"model": OpsError, "description": message} for code, message in MESSAGES.items()
+}
+Operator = Annotated[
+    HTTPAuthorizationCredentials | None,
+    Depends(HTTPBearer(auto_error=False, scheme_name="OperatorBearer")),
+]
+
+
+class Refused(Exception):
+    def __init__(self, code: int) -> None:
+        self.code = code
+
+
+def refusal(code: int) -> JSONResponse:
+    body = OpsError.model_validate({"code": code, "message": MESSAGES[code]})
+    return JSONResponse(body.model_dump(), status_code=code)
+
+
+def authorize(request: Request, credentials: HTTPAuthorizationCredentials | None) -> None:
+    """Conta sintética própria. JWT de colaborador ou RH não é aceito aqui."""
+    settings = request.app.state.settings
+    if not settings.enable_merchants:
+        raise Refused(503)
+    try:
+        expected = settings.ops_token_file.read_text(encoding="utf-8").strip()
+    except OSError:
+        raise Refused(503) from None
+    if len(expected) < 32:
+        raise Refused(503)
+    if not credentials or not secrets.compare_digest(
+        credentials.credentials.encode(), expected.encode()
+    ):
+        raise Refused(401)
+
+
+def queue(request: Request) -> tuple[ReviewStore, list[Alert]]:
+    settings = request.app.state.settings
+    try:
+        store = ReviewStore(settings.ops_db_file)
+        return store, store.apply(read_alerts(settings.ops_alerts_file))
+    except (OSError, ValueError, sqlite3.Error) as exc:
+        logging.getLogger(__name__).error("Fila indisponível: %s", type(exc).__name__)
+        raise Refused(503) from None
+
+
+def summary(alert: Alert) -> dict[str, Any]:
+    unit = UNITS[alert["merchantId"]]
+    return {
+        **alert,
+        "unitName": unit["name"],
+        "neighborhood": unit["neighborhood"],
+        "allowedStates": list(TRANSITIONS[alert["state"]]),
+    }
+
+
+def detail(store: ReviewStore, alerts: list[Alert], alert_id: str) -> dict[str, Any]:
+    for alert in alerts:
+        if alert["id"] == alert_id:
+            return {**summary(alert), "reviews": store.history(alert_id)}
+    raise Refused(404)
+
+
+def priority(alert: Alert) -> tuple[int, bool]:
+    order = ("OPEN", "IN_REVIEW", "CONFIRMED", "RESOLVED", "DISMISSED")
+    return order.index(alert["state"]), alert["displayStatus"] != "UNDER_VERIFICATION"
+
+
+@router.get("/v1/ops/alerts", responses=ERRORS)
+def list_alerts(request: Request, credentials: Operator) -> Response:
+    try:
+        authorize(request, credentials)
+        _, alerts = queue(request)
+    except Refused as exc:
+        return refusal(exc.code)
+    newest = sorted(alerts, key=lambda a: a["updatedAt"], reverse=True)
+    return JSONResponse({"items": [summary(a) for a in sorted(newest, key=priority)]})
+
+
+@router.get("/v1/ops/alerts/{alert_id}", responses=ERRORS)
+def get_alert(request: Request, alert_id: str, credentials: Operator) -> Response:
+    try:
+        authorize(request, credentials)
+        store, alerts = queue(request)
+        return JSONResponse(detail(store, alerts, alert_id))
+    except Refused as exc:
+        return refusal(exc.code)
+
+
+@router.post("/v1/ops/alerts/{alert_id}/reviews", responses=ERRORS)
+def review_alert(
+    request: Request, alert_id: str, body: ReviewRequest, credentials: Operator
+) -> Response:
+    try:
+        authorize(request, credentials)
+        store, alerts = queue(request)
+        current = detail(store, alerts, alert_id)
+        store.review(current, body.version, body.state, body.justification, OPERATOR)
+        store, alerts = queue(request)
+        return JSONResponse(detail(store, alerts, alert_id))
+    except Refused as exc:
+        return refusal(exc.code)
+    except VersionConflict:
+        return refusal(409)
+    except InvalidTransition:
+        return refusal(422)
+    except sqlite3.Error:
+        return refusal(503)
+
+
+# A página não contém dados; tudo chega pela API autenticada.
+HEADERS = {
+    "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+    "Cache-Control": "no-store",
+}
+
+
+@router.get("/ops", include_in_schema=False)
+def panel() -> FileResponse:
+    return FileResponse(STATIC / "index.html", headers=HEADERS)
+
+
+@router.get("/ops/panel.js", include_in_schema=False)
+def panel_script() -> FileResponse:
+    return FileResponse(STATIC / "panel.js", headers=HEADERS)
+
+
+@router.get("/ops/panel.css", include_in_schema=False)
+def panel_style() -> FileResponse:
+    return FileResponse(STATIC / "panel.css", headers=HEADERS)

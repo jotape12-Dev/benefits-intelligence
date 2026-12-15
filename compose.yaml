@@ -64,9 +64,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    secrets: [db_password]
+    secrets: [db_password, ops_token]
     ports:
       - "127.0.0.1:${API_PORT:-18000}:8000"
+    volumes:
+      - ops_data:/data
+      - ./.local/ops:/ops-input:ro
     environment:
       APP_ENV: "${APP_ENV:-local}"
       AI_MODE: "${AI_MODE:-rules}"
@@ -80,6 +83,9 @@ services:
       EXTERNAL_AI_DAILY_BUDGET_USD: "${EXTERNAL_AI_DAILY_BUDGET_USD:-0}"
       ENABLE_MERCHANTS: "${ENABLE_MERCHANTS:-false}"
       ENABLE_STREAMING: "${ENABLE_STREAMING:-false}"
+      OPS_TOKEN_FILE: /run/secrets/ops_token
+      OPS_DB_FILE: /data/ops.sqlite3
+      OPS_ALERTS_FILE: "${OPS_ALERTS_FILE:-contracts/ops-alerts.example.jsonl}"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/${STACK_HEALTH_PATH:-ready}', timeout=4)"]
       interval: 3s
@@ -90,6 +96,7 @@ networks:
     internal: true
 volumes:
   data:
+  ops_data:
   java_data:
     name: "${COMPOSE_PROJECT_NAME}_java_${JAVA_API_REF}_${JAVA_DATASET}"
 secrets:
@@ -101,3 +108,5 @@ secrets:
     file: .local/java_otp
   db_password:
     file: .local/db_password
+  ops_token:
+    file: .local/ops_token

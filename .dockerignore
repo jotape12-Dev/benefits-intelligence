@@ -2,4 +2,12 @@
 !requirements.lock
 !app/
 !app/**
+!contracts/
+contracts/*
+!contracts/ops-alerts.schema.json
+!contracts/ops-alerts.example.jsonl
+!fixtures/
+!fixtures/m5/
+fixtures/m5/*
+!fixtures/m5/units.json
 app/**/__pycache__

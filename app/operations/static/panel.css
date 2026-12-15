@@ -1,0 +1,9 @@
+body { font-family: system-ui, sans-serif; margin: 1rem; line-height: 1.4; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #767676; padding: .4rem; text-align: left; }
+caption { text-align: left; font-weight: bold; }
+label { display: block; margin-top: .5rem; }
+textarea { width: 100%; max-width: 40rem; display: block; }
+button { margin-top: .5rem; }
+:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+dt { font-weight: bold; }
