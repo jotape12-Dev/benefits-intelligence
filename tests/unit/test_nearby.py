@@ -109,3 +109,15 @@ def test_refusals(params: dict[str, Any], token: str | None, code: int) -> None:
 def test_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(app.state.settings, "enable_merchants", False)
     assert get(point()).status_code == 503
+
+
+def test_active_incident_precedes_latest_information() -> None:
+    incident = {**ALERTS[0], "updatedAt": "2026-12-04T03:00:00Z"}
+    recent = {**incident, "displayStatus": "RECENT_ACTIVITY", "updatedAt": "2026-12-10T03:00:00Z"}
+    small = {**incident, "displayStatus": "INSUFFICIENT_DATA", "updatedAt": "2026-12-14T03:00:00Z"}
+    key = incident["merchantId"]
+    assert status(key, [small, recent, incident]) == ("UNDER_VERIFICATION", date(2026, 12, 4))
+    assert status(key, [small, recent, {**incident, "state": "DISMISSED"}]) == (
+        "INSUFFICIENT_DATA",
+        date(2026, 12, 14),
+    )

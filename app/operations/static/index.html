@@ -10,25 +10,38 @@
 <body>
 <main>
 <h1>Fila de verificação</h1>
-<p>Dados sintéticos. Um alerta é um sinal para verificar; não bloqueia loja nem altera cadastro.</p>
+<p>Dados sintéticos. Um alerta é um sinal para verificar. Ele não bloqueia loja nem altera cadastro.</p>
 <form id="login">
   <label for="token">Token operacional</label>
   <input id="token" type="password" autocomplete="off" required>
   <button>Entrar</button>
 </form>
 <p id="status" role="status" aria-live="polite"></p>
+<div class="scroll">
 <table id="queue" hidden>
   <caption>Alertas em ordem de prioridade</caption>
   <thead><tr>
-    <th scope="col">Unidade</th><th scope="col">Categoria</th><th scope="col">Situação</th>
-    <th scope="col">Amostra</th><th scope="col">Tendência</th><th scope="col">Atualização</th>
+    <th scope="col">Unidade</th><th scope="col">Categoria</th><th scope="col">Sinal</th><th scope="col">Situação</th>
+    <th scope="col">Amostra</th><th scope="col">Tendência</th><th scope="col">Dia analisado (SP)</th><th scope="col">Atualização (SP)</th>
     <th scope="col">Revisão</th><th scope="col">Ação</th>
   </tr></thead>
   <tbody></tbody>
 </table>
+<table id="info" hidden>
+  <caption>Informativos por dia analisado · somente leitura</caption>
+  <thead><tr>
+    <th scope="col">Unidade</th><th scope="col">Categoria</th><th scope="col">Métrica</th>
+    <th scope="col">Situação</th><th scope="col">Amostra</th><th scope="col">Tendência</th>
+    <th scope="col">Dia analisado (SP)</th><th scope="col">Atualização (SP)</th>
+    <th scope="col">Recusas pessoais</th><th scope="col">Ação</th>
+  </tr></thead>
+  <tbody></tbody>
+</table>
+</div>
 <section id="detail" hidden aria-labelledby="detail-title">
-  <h2 id="detail-title" tabindex="-1"></h2>
+  <h2 id="detail-title" tabindex="0"></h2>
   <dl id="facts"></dl>
+  <div id="workflow">
   <h3>Histórico de revisões</h3>
   <ol id="history"></ol>
   <form id="review">
@@ -38,6 +51,8 @@
     <textarea id="justification" minlength="10" maxlength="500" rows="3" required></textarea>
     <button>Registrar revisão</button>
   </form>
+  </div>
+  <button id="back" type="button">Voltar à fila</button>
 </section>
 </main>
 </body>

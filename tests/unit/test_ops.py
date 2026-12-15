@@ -166,3 +166,14 @@ def test_immutable_audit(tmp_path: Path) -> None:
         with store.connect() as db, pytest.raises(sqlite3.IntegrityError, match="immutable review"):
             db.execute(sql)
     assert store.history(ALERT["id"]) == original
+
+
+@pytest.mark.parametrize("display", ["RECENT_ACTIVITY", "INSUFFICIENT_DATA"])
+def test_information_is_read_only(display: str) -> None:
+    row = next(a for a in call(BASE).json()["items"] if a["displayStatus"] == display)
+    assert row["allowedStates"] == []
+    path = f"{BASE}/{row['id']}"
+    before = call(path).json()
+    response = call(path + "/reviews", {**BODY, "version": row["version"]})
+    assert response.status_code == 422 and "somente para leitura" in response.json()["message"]
+    assert before["allowedStates"] == [] and call(path).json() == before

@@ -371,6 +371,7 @@
     },
     "/v1/ops/alerts": {
       "get": {
+        "description": "RECENT_ACTIVITY e INSUFFICIENT_DATA são informativos com allowedStates vazio.",
         "operationId": "list_alerts_v1_ops_alerts_get",
         "responses": {
           "200": {
@@ -524,6 +525,7 @@
     },
     "/v1/ops/alerts/{alert_id}/reviews": {
       "post": {
+        "description": "Somente UNDER_VERIFICATION admite revisão. Informativos retornam 422 (somente leitura).",
         "operationId": "review_alert_v1_ops_alerts__alert_id__reviews_post",
         "parameters": [
           {

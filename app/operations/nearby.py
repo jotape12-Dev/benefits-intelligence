@@ -21,13 +21,18 @@ def status(merchant_id: str, alerts: list[Alert]) -> tuple[str, date | None]:
         for a in alerts
         if a["merchantId"] == merchant_id and a["state"] not in {"DISMISSED", "RESOLVED"}
     ]
-    for wanted in ("UNDER_VERIFICATION", "RECENT_ACTIVITY", "INSUFFICIENT_DATA"):
-        times = [
-            datetime.fromisoformat(a["updatedAt"]) for a in live if a["displayStatus"] == wanted
-        ]
-        if times:
-            return wanted, max(times).astimezone(ZONE).date()
-    return "INSUFFICIENT_DATA", None
+    if not live:
+        return "INSUFFICIENT_DATA", None
+    latest = max(
+        live,
+        key=lambda a: (
+            a["displayStatus"] == "UNDER_VERIFICATION",
+            datetime.fromisoformat(a["updatedAt"]),
+        ),
+    )
+    return latest["displayStatus"], datetime.fromisoformat(latest["updatedAt"]).astimezone(
+        ZONE
+    ).date()
 
 
 def distance_m(lat: float, lon: float, other: dict[str, float]) -> float:

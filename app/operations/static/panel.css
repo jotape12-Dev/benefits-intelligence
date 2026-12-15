@@ -7,3 +7,13 @@ textarea { width: 100%; max-width: 40rem; display: block; }
 button { margin-top: .5rem; }
 :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
 dt { font-weight: bold; }
+.scroll { overflow-x: auto; }
+button, input, select, textarea { font: inherit; padding: .4rem; }
+button { cursor: pointer; }
+th { background: #edf4f6; }
+tbody tr:focus-within { background: #fff4cf; }
+#detail { max-width: 55rem; overflow-wrap: anywhere; }
+#facts { display: grid; grid-template-columns: minmax(12rem, 1fr) 2fr; gap: .5rem; }
+dd { margin: 0; }
+@media (max-width: 40rem) { #facts { display: block; } dt { margin-top: .6rem; } }
+caption { padding: 1rem 0 .5rem; }

@@ -55,8 +55,8 @@ class Refused(Exception):
         self.code = code
 
 
-def refusal(code: int) -> JSONResponse:
-    body = OpsError.model_validate({"code": code, "message": MESSAGES[code]})
+def refusal(code: int, message: str | None = None) -> JSONResponse:
+    body = OpsError.model_validate({"code": code, "message": message or MESSAGES[code]})
     return JSONResponse(body.model_dump(), status_code=code)
 
 
@@ -93,7 +93,9 @@ def summary(alert: Alert) -> dict[str, Any]:
         **alert,
         "unitName": unit["name"],
         "neighborhood": unit["neighborhood"],
-        "allowedStates": list(TRANSITIONS[alert["state"]]),
+        "allowedStates": list(TRANSITIONS[alert["state"]])
+        if alert["displayStatus"] == "UNDER_VERIFICATION"
+        else [],
     }
 
 
@@ -131,6 +133,7 @@ reviews = APIRouter(route_class=ReviewRoute)
 
 @router.get("/v1/ops/alerts", responses=ERRORS)
 def list_alerts(request: Request, credentials: Operator) -> Response:
+    """RECENT_ACTIVITY e INSUFFICIENT_DATA são informativos com allowedStates vazio."""
     try:
         authorize(request, credentials)
         _, alerts = queue(request)
@@ -152,9 +155,12 @@ def get_alert(request: Request, alert_id: str, credentials: Operator) -> Respons
 
 @reviews.post("/v1/ops/alerts/{alert_id}/reviews", responses=ERRORS, dependencies=[Depends(bearer)])
 def review_alert(request: Request, alert_id: str, body: ReviewRequest) -> Response:
+    """Somente UNDER_VERIFICATION admite revisão. Informativos retornam 422 (somente leitura)."""
     try:
         store, alerts = queue(request)
         current = detail(store, alerts, alert_id)
+        if not current["allowedStates"]:
+            return refusal(422, "Registro informativo somente para leitura. Não admite revisão.")
         store.review(current, body.version, body.state, body.justification, OPERATOR)
         store, alerts = queue(request)
         return JSONResponse(detail(store, alerts, alert_id))
