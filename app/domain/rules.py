@@ -65,12 +65,6 @@ def explain(decision: Decision, request_id: str) -> DiagnosisResponse:
     status = decision.status
     reason = decision.reason_code
     confirmation = decision.confirmation_reason
-    if status == Status.PENDING_CONFIRMATION and reason in (
-        Reason.INSUFFICIENT_FUNDS,
-        Reason.CONFIRMATION_CODE_INVALID,
-    ):
-        confirmation = reason
-        reason = None
     reasons = {
         Status.DECLINED: {
             Reason.CATEGORY_MISMATCH,
@@ -159,7 +153,7 @@ def explain(decision: Decision, request_id: str) -> DiagnosisResponse:
         attempt_id=decision.attempt_id,
         as_of=decision.as_of,
         status=status,
-        reason_code=reason,
+        reason_code=confirmation if status == Status.PENDING_CONFIRMATION else reason,
         outcome=outcome,
         next_action=action,
         message=message,
