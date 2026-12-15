@@ -82,3 +82,16 @@ I demonstra independência do modelo, sem exercitar fallback de provedor.
 K usa seções sintéticas injetadas com vigência e referência permitida.
 L recebe a projeção já deduplicada. Replay, débito, rollback e persistência
 no Java exigem testes M1 separados.
+
+## Adaptador HTTP Java (desligado)
+
+`HttpJavaClient(Settings())` implementa a porta sobre os dois GETs de
+`contracts/java-attempts.openapi.yaml` (cópia idêntica à aprovada em
+`9cf3e42`). A origem vem de `JAVA_API_BASE_URL`, sem caminho, credenciais ou
+query. HTTP simples fica restrito a destinos locais conhecidos em ambiente
+local. A conexão ignora proxies do ambiente e não segue redirecionamentos.
+Somente após sucesso do Java, a aplicação lê o claim `uid` para aplicar o
+limite local. A autorização pertence ao Java.
+
+Os testes usam `httpx.MockTransport` e os exemplos do contrato. O adaptador
+não está registrado em `app.state.java`. A ativação aguarda a entrega do M1.
