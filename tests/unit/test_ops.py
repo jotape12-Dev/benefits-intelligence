@@ -1,5 +1,6 @@
 import asyncio
 import json
+import sqlite3
 from pathlib import Path
 from typing import Any
 
@@ -136,3 +137,32 @@ def test_panel_and_contract() -> None:
     script = call("/ops/panel.js", token=None).text
     assert "innerHTML" not in script and "localStorage" not in script
     assert OPERATIONS.read_text(encoding="utf-8") == schema(router, merchants_router)
+
+
+@pytest.mark.parametrize("token,expected", [(None, 401), ("incorreto", 401), (TOKEN, 422)])
+@pytest.mark.parametrize("body", [b"{", b"{}", b""])
+def test_auth_before_body(token: str | None, expected: int, body: bytes) -> None:
+    async def run() -> httpx.Response:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            headers = {"Content-Type": "application/json"}
+            if token:
+                headers["Authorization"] = "Bearer " + token
+            return await client.post(REVIEWS, content=body, headers=headers)
+
+    assert asyncio.run(run()).status_code == expected
+
+
+def test_immutable_audit(tmp_path: Path) -> None:
+    assert call(REVIEWS, BODY).status_code == 200
+    store = ReviewStore(tmp_path / "ops.sqlite3")
+    original = store.history(ALERT["id"])
+    assert len(original) == 1
+    for sql in (
+        "UPDATE reviews SET state='CONFIRMED'",
+        "DELETE FROM reviews",
+        "INSERT OR REPLACE INTO reviews (alert_id,version) SELECT alert_id,version FROM reviews",
+    ):
+        with store.connect() as db, pytest.raises(sqlite3.IntegrityError, match="immutable review"):
+            db.execute(sql)
+    assert store.history(ALERT["id"]) == original

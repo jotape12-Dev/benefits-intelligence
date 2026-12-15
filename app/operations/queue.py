@@ -40,6 +40,19 @@ class ReviewStore:
                 "from_state TEXT, state TEXT, justification TEXT, operator TEXT, at TEXT, "
                 "PRIMARY KEY (alert_id, version))"
             )
+            for operation in ("UPDATE", "DELETE"):
+                db.execute(
+                    f"CREATE TRIGGER IF NOT EXISTS reviews_no_{operation} "
+                    f"BEFORE {operation} ON reviews "
+                    "BEGIN SELECT RAISE(ABORT, 'immutable review'); END"
+                )
+            # REPLACE pode remover a versão anterior sem disparar BEFORE DELETE.
+            db.execute(
+                "CREATE TRIGGER IF NOT EXISTS reviews_no_replace BEFORE INSERT ON reviews "
+                "WHEN EXISTS (SELECT 1 FROM reviews WHERE alert_id = NEW.alert_id "
+                "AND version = NEW.version) "
+                "BEGIN SELECT RAISE(ABORT, 'immutable review'); END"
+            )
             with db:
                 yield db
         finally:

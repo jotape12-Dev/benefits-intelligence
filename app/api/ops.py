@@ -1,11 +1,14 @@
 import logging
 import secrets
 import sqlite3
+from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import Field, StringConstraints
 
@@ -13,7 +16,6 @@ from app.domain.models import Contract
 from app.operations.contract import UNITS, Alert, read_alerts
 from app.operations.queue import TRANSITIONS, InvalidTransition, ReviewStore, VersionConflict
 
-router = APIRouter()
 STATIC = Path(__file__).resolve().parents[1] / "operations/static"
 OPERATOR = "operador-demo"
 MESSAGES = {
@@ -41,9 +43,10 @@ class ReviewRequest(Contract):
 ERRORS: dict[int | str, dict[str, Any]] = {
     code: {"model": OpsError, "description": message} for code, message in MESSAGES.items()
 }
+bearer = HTTPBearer(auto_error=False, scheme_name="OperatorBearer")
 Operator = Annotated[
     HTTPAuthorizationCredentials | None,
-    Depends(HTTPBearer(auto_error=False, scheme_name="OperatorBearer")),
+    Depends(bearer),
 ]
 
 
@@ -106,6 +109,26 @@ def priority(alert: Alert) -> tuple[int, bool]:
     return order.index(alert["state"]), alert["displayStatus"] != "UNDER_VERIFICATION"
 
 
+class ReviewRoute(APIRoute):
+    """Autentica antes de o FastAPI decodificar até mesmo JSON malformado."""
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        handler = super().get_route_handler()
+
+        async def authenticated(request: Request) -> Response:
+            try:
+                await run_in_threadpool(authorize, request, await bearer(request))
+            except Refused as exc:
+                return refusal(exc.code)
+            return await handler(request)
+
+        return authenticated
+
+
+router = APIRouter()
+reviews = APIRouter(route_class=ReviewRoute)
+
+
 @router.get("/v1/ops/alerts", responses=ERRORS)
 def list_alerts(request: Request, credentials: Operator) -> Response:
     try:
@@ -127,12 +150,9 @@ def get_alert(request: Request, alert_id: str, credentials: Operator) -> Respons
         return refusal(exc.code)
 
 
-@router.post("/v1/ops/alerts/{alert_id}/reviews", responses=ERRORS)
-def review_alert(
-    request: Request, alert_id: str, body: ReviewRequest, credentials: Operator
-) -> Response:
+@reviews.post("/v1/ops/alerts/{alert_id}/reviews", responses=ERRORS, dependencies=[Depends(bearer)])
+def review_alert(request: Request, alert_id: str, body: ReviewRequest) -> Response:
     try:
-        authorize(request, credentials)
         store, alerts = queue(request)
         current = detail(store, alerts, alert_id)
         store.review(current, body.version, body.state, body.justification, OPERATOR)
@@ -147,6 +167,8 @@ def review_alert(
     except sqlite3.Error:
         return refusal(503)
 
+
+router.include_router(reviews)
 
 # A página não contém dados; tudo chega pela API autenticada.
 HEADERS = {
