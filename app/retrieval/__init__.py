@@ -1,4 +1,8 @@
-from app.retrieval.fts import build_portuguese_tsquery, extract_search_terms
+from app.retrieval.fts import (
+    adaptive_min_term_coverage,
+    build_portuguese_tsquery,
+    extract_search_terms,
+)
 from app.retrieval.models import (
     DEFAULT_FTS_CONFIG,
     DEFAULT_INDEX_VERSION,
@@ -40,6 +44,7 @@ __all__ = [
     "PolicyRepository",
     "PolicySearchResult",
     "SearchMode",
+    "adaptive_min_term_coverage",
     "apply_migrations",
     "build_portuguese_tsquery",
     "build_safe_excerpt",

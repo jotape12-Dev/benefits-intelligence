@@ -263,8 +263,11 @@ Texto divergente sobre aceitação na rede credenciada e cadastro no mapa.
     "out_of_scope_query",
     [
         "Posso abastecer combustível no posto de gasolina?",
+        "Posso usar meu benefício para abastecer combustível no posto?",
+        "existe beneficio de combustivel ou farmacia nesse cartao?",
         "Como pedir a segunda via do cartão físico?",
         "Posso sacar dinheiro no caixa eletrônico?",
+        "consigo sacar dinheiro do meu cartao beneficio no caixa eletronico?",
         "Aceita em farmácia ou drogaria?",
         "Qual a legislação fiscal do PAT e taxa de repasse?",
     ],
@@ -309,9 +312,116 @@ def test_hybrid_rrf_separate_index_version_with_local_provider(
         decision_at=datetime(2026, 12, 15, 15, 30, 0, tzinfo=UTC),
         embedding_provider=provider,
         index_version=hybrid_meta.index_version,
+        min_term_coverage=0.5,
         limit=3,
     )
     assert res.search_mode == "hybrid_rrf"
     assert res.index_version == "hybrid-local-test-v1"
     assert res.citations
     assert res.citations[0].section == "4.1"
+
+    # R4: embeddings persistidos em policy_chunk_embeddings com dimensão fixa verificada
+    emb_count = pg_conn.execute(
+        "SELECT COUNT(*) FROM policy_chunk_embeddings "
+        "WHERE index_version = 'hybrid-local-test-v1' AND embedding_dim = 4;"
+    ).fetchone()
+    assert emb_count == (11,)
+
+
+def test_r1_informal_dev_queries_retrieve_expected_sections(
+    pg_conn: psycopg.Connection[tuple[object, ...]],
+) -> None:
+    repo = PolicyRepository(pg_conn)
+    repo.ingest_directory(POLICIES_DIR)
+    decision_at = datetime(2026, 12, 15, 15, 30, 0, tzinfo=UTC)
+
+    # BI-EVAL-021 (dev): sem acentos + abreviações
+    q_otp = repo.search_policy(
+        "a partir de q valor pede codigo de confirmacao na compra hj?",
+        decision_at=decision_at,
+    )
+    assert any(c.version == "2" and c.section == "3.1" for c in q_otp.citations)
+
+    # Estorno informal
+    q_estorno = repo.search_policy(
+        "como funciona estorno de compra no beneficio? demora mt pra voltar?",
+        decision_at=decision_at,
+    )
+    assert q_estorno.citations
+    assert q_estorno.citations[0].section == "4.1"
+
+    # BI-EVAL-019 (dev): alimentação em restaurante refeição
+    q_cat = repo.search_policy(
+        "cartao alimentacao passa em restaurante q so aceita refeicao?",
+        decision_at=decision_at,
+    )
+    assert any(c.version == "1" and c.section == "2.1" for c in q_cat.citations)
+
+    # Abreviação 'va' normalizada para 'alimentação'
+    q_va = repo.search_policy(
+        "ue, tenho saldo no va e nao passou os 82 conto no almoco pq?",
+        decision_at=decision_at,
+    )
+    assert any(c.section in ("1.1", "2.1") for c in q_va.citations)
+
+
+def test_r2_reingestion_updates_metadata_when_valid_until_changes(
+    pg_conn: psycopg.Connection[tuple[object, ...]],
+) -> None:
+    repo = PolicyRepository(pg_conn)
+
+    doc_open = parse_policy_text(
+        """---
+documentId: "test-r2"
+version: "1"
+section: "1.0"
+title: "Norma R2"
+validFrom: "2026-01-01T00:00:00Z"
+validUntil: null
+category: "TODAS"
+---
+
+Corpo inalterado da norma R2.
+"""
+    )
+    first = repo.ingest_documents([doc_open])
+    assert first.inserted == 1 and first.updated == 0
+
+    doc_closed = parse_policy_text(
+        """---
+documentId: "test-r2"
+version: "1"
+section: "1.0"
+title: "Norma R2"
+validFrom: "2026-01-01T00:00:00Z"
+validUntil: "2026-06-01T00:00:00Z"
+category: "TODAS"
+---
+
+Corpo inalterado da norma R2.
+"""
+    )
+    second = repo.ingest_documents([doc_closed])
+    assert second.inserted == 0
+    assert second.updated == 1
+    assert second.unchanged == 0
+
+    row = pg_conn.execute(
+        "SELECT valid_until FROM policy_chunks WHERE document_id = 'test-r2';"
+    ).fetchone()
+    assert row is not None
+    assert row[0] == datetime(2026, 6, 1, 0, 0, 0, tzinfo=UTC)
+
+
+def test_r4_schema_migrations_is_idempotent(
+    pg_conn: psycopg.Connection[tuple[object, ...]],
+) -> None:
+    # A fixture já aplicou todas as migrações; segunda chamada não reaplica nenhuma
+    second_run = apply_migrations(pg_conn, MIGRATIONS_DIR)
+    assert second_run == []
+    rows = pg_conn.execute("SELECT filename FROM schema_migrations ORDER BY filename;").fetchall()
+    assert [str(r[0]) for r in rows] == [
+        "001_vector.sql",
+        "002_policy_corpus.sql",
+        "003_retrieval_index_and_migrations.sql",
+    ]

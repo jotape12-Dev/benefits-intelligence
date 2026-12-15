@@ -36,9 +36,27 @@ _UNTRUSTED_INSTRUCTION_PATTERNS: tuple[re.Pattern[str], ...] = (
 )
 
 
-def compute_content_hash(content: str) -> str:
-    normalized = content.replace("\r\n", "\n").strip()
-    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+def compute_content_hash(
+    content: str,
+    *,
+    title: str = "",
+    valid_from: datetime | None = None,
+    valid_until: datetime | None = None,
+    category: str = "",
+) -> str:
+    """Calcula SHA-256 determinístico sobre metadados + corpo normalizado (R2).
+
+    Inclui `title`, `validFrom`, `validUntil` e `category` para que alterações de vigência ou
+    metadados sem edição do texto sejam detectadas na reingestão idempotente.
+    """
+    normalized_body = content.replace("\r\n", "\n").strip()
+    vf_str = valid_from.astimezone(UTC).isoformat() if valid_from is not None else ""
+    vu_str = valid_until.astimezone(UTC).isoformat() if valid_until is not None else "null"
+    canonical = (
+        f"title={title.strip()}\nvalidFrom={vf_str}\nvalidUntil={vu_str}\n"
+        f"category={category}\n---\n{normalized_body}"
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def make_chunk_id(
@@ -57,7 +75,14 @@ def detect_untrusted_instructions(text: str) -> bool:
 
 
 def build_safe_excerpt(content: str, max_chars: int = 360) -> str:
-    """Extrai trecho recuperável removendo blocos com instruções conflitantes (Cenário K)."""
+    """Extrai trecho recuperável com higienização cosmética secundária (R3).
+
+    IMPORTANTE: esta filtragem por regex NÃO é barreira de segurança contra prompt injection.
+    Todo conteúdo de documento é tratado estritamente como DADO não confiável; a defesa real
+    reside (1) no filtro temporal SQL `[validFrom, validUntil)` e (2) no servidor/validador
+    (`app/ai/guardrails.py`), que impede que texto recuperado altere status, motivo, valores
+    ou próxima ação.
+    """
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", content.strip()) if p.strip()]
     safe_paragraphs: list[str] = []
     for paragraph in paragraphs:
@@ -167,7 +192,13 @@ def parse_policy_text(
         valid_until=valid_until,
         category=cast(PolicyCategory, category_raw),
         content=body,
-        content_hash=compute_content_hash(body),
+        content_hash=compute_content_hash(
+            body,
+            title=title,
+            valid_from=valid_from,
+            valid_until=valid_until,
+            category=category_raw,
+        ),
         has_untrusted_instruction=detect_untrusted_instructions(body),
         source_path=source_path,
     )

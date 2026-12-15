@@ -5,7 +5,11 @@ from typing import cast
 
 import psycopg
 
-from app.retrieval.fts import build_portuguese_tsquery, extract_search_terms
+from app.retrieval.fts import (
+    adaptive_min_term_coverage,
+    build_portuguese_tsquery,
+    extract_search_terms,
+)
 from app.retrieval.models import (
     DEFAULT_INDEX_VERSION,
     IndexMetadata,
@@ -41,7 +45,7 @@ WITH eligible AS (
         content,
         content_hash,
         has_untrusted_instruction,
-        search_vector
+        search_vector_pt
     FROM policy_chunks
     WHERE index_version = %(index_version)s
       AND valid_from <= %(decision_at)s
@@ -49,11 +53,11 @@ WITH eligible AS (
       AND (%(category)s::text IS NULL OR category = 'TODAS' OR category = %(category)s)
 ),
 query_cte AS (
-    SELECT to_tsquery('portuguese', %(tsquery)s) AS q
+    SELECT to_tsquery('pt_unaccent', %(tsquery)s) AS q
 ),
 query_lexemes AS (
     SELECT DISTINCT lexeme
-    FROM unnest(tsvector_to_array(to_tsvector('portuguese', %(terms_text)s))) AS lexeme
+    FROM unnest(tsvector_to_array(to_tsvector('pt_unaccent', %(terms_text)s))) AS lexeme
 ),
 lexeme_total AS (
     SELECT GREATEST(COUNT(*), 1)::double precision AS total FROM query_lexemes
@@ -71,14 +75,14 @@ scored AS (
         e.content,
         e.content_hash,
         e.has_untrusted_instruction,
-        ts_rank_cd(e.search_vector, query_cte.q, 32)::double precision AS rank_score,
+        ts_rank_cd(e.search_vector_pt, query_cte.q, 32)::double precision AS rank_score,
         (
             SELECT COUNT(*)::double precision
             FROM query_lexemes ql
-            WHERE e.search_vector @@ to_tsquery('simple', ql.lexeme)
+            WHERE e.search_vector_pt @@ to_tsquery('simple', ql.lexeme)
         ) / lt.total AS term_coverage
     FROM eligible e, query_cte, lexeme_total lt
-    WHERE e.search_vector @@ query_cte.q
+    WHERE e.search_vector_pt @@ query_cte.q
 )
 SELECT
     chunk_id,
@@ -108,24 +112,27 @@ LIMIT %(candidate_limit)s;
 _SEMANTIC_SEARCH_SQL = """
 WITH eligible AS (
     SELECT
-        chunk_id,
-        document_id,
-        version,
-        section,
-        title,
-        valid_from,
-        valid_until,
-        category,
-        content,
-        content_hash,
-        has_untrusted_instruction,
-        embedding
-    FROM policy_chunks
-    WHERE index_version = %(index_version)s
-      AND embedding IS NOT NULL
-      AND valid_from <= %(decision_at)s
-      AND (valid_until IS NULL OR %(decision_at)s < valid_until)
-      AND (%(category)s::text IS NULL OR category = 'TODAS' OR category = %(category)s)
+        c.chunk_id,
+        c.document_id,
+        c.version,
+        c.section,
+        c.title,
+        c.valid_from,
+        c.valid_until,
+        c.category,
+        c.content,
+        c.content_hash,
+        c.has_untrusted_instruction,
+        e.embedding
+    FROM policy_chunks c
+    JOIN policy_chunk_embeddings e
+      ON e.chunk_id = c.chunk_id
+     AND e.index_version = c.index_version
+    WHERE c.index_version = %(index_version)s
+      AND e.embedding_dim = %(embedding_dim)s
+      AND c.valid_from <= %(decision_at)s
+      AND (c.valid_until IS NULL OR %(decision_at)s < c.valid_until)
+      AND (%(category)s::text IS NULL OR c.category = 'TODAS' OR c.category = %(category)s)
 )
 SELECT
     chunk_id,
@@ -160,11 +167,29 @@ def _format_vector(values: Sequence[float]) -> str:
 def apply_migrations(
     conn: psycopg.Connection[tuple[object, ...]], migrations_dir: Path
 ) -> list[str]:
-    """Aplica os arquivos SQL em `migrations/` em ordem lexicográfica (idempotente)."""
+    """Aplica migrações SQL em ordem lexicográfica com controle de versão (R4)."""
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS schema_migrations (
+            filename TEXT PRIMARY KEY,
+            applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        """
+    )
+    already_applied = {
+        str(row[0]) for row in conn.execute("SELECT filename FROM schema_migrations;").fetchall()
+    }
     applied: list[str] = []
     for sql_file in sorted(migrations_dir.glob("*.sql")):
+        if sql_file.name in already_applied:
+            continue
         sql = sql_file.read_text(encoding="utf-8")
         conn.execute(sql)
+        conn.execute(
+            "INSERT INTO schema_migrations (filename) VALUES (%(filename)s) "
+            "ON CONFLICT (filename) DO NOTHING;",
+            {"filename": sql_file.name},
+        )
         applied.append(sql_file.name)
     conn.commit()
     return applied
@@ -346,6 +371,29 @@ class PolicyRepository:
                 )
                 updated += 1
 
+            if use_embeddings and vector_str is not None:
+                chunk_id_db = str(existing[0]) if existing is not None else doc.chunk_id
+                self._conn.execute(
+                    """
+                    INSERT INTO policy_chunk_embeddings (
+                        chunk_id, index_version, embedding_dim, embedding
+                    )
+                    VALUES (
+                        %(chunk_id)s, %(index_version)s, %(embedding_dim)s, %(embedding)s::vector
+                    )
+                    ON CONFLICT (chunk_id, index_version) DO UPDATE SET
+                        embedding_dim = EXCLUDED.embedding_dim,
+                        embedding = EXCLUDED.embedding,
+                        updated_at = NOW();
+                    """,
+                    {
+                        "chunk_id": chunk_id_db,
+                        "index_version": meta.index_version,
+                        "embedding_dim": meta.embedding_dim,
+                        "embedding": vector_str,
+                    },
+                )
+
         self._conn.commit()
         return IngestionReport(
             index_version=meta.index_version,
@@ -374,7 +422,7 @@ class PolicyRepository:
         limit: int = 3,
         index_version: str = DEFAULT_INDEX_VERSION,
         min_rank: float = 0.01,
-        min_term_coverage: float = 0.5,
+        min_term_coverage: float | None = None,
     ) -> PolicySearchResult:
         """Baseline B: busca textual em português com filtros ANTES do ranqueamento."""
         if limit <= 0:
@@ -390,6 +438,12 @@ class PolicyRepository:
                 search_mode="fts",
             )
 
+        effective_coverage = (
+            min_term_coverage
+            if min_term_coverage is not None
+            else adaptive_min_term_coverage(len(terms))
+        )
+
         # Buscamos até max(limit * 3, 10) elegíveis para detectar eventuais versões conflitantes
         # antes de truncar no top-N final.
         candidate_limit = max(limit * 3, 10)
@@ -402,7 +456,7 @@ class PolicyRepository:
                 "tsquery": tsquery,
                 "terms_text": " ".join(terms),
                 "min_rank": min_rank,
-                "min_term_coverage": min_term_coverage,
+                "min_term_coverage": effective_coverage,
                 "candidate_limit": candidate_limit,
             },
         ).fetchall()
@@ -434,6 +488,7 @@ class PolicyRepository:
         limit: int = 3,
         index_version: str = DEFAULT_INDEX_VERSION,
         min_rank: float = 0.01,
+        min_term_coverage: float | None = None,
         min_similarity: float = 0.35,
         rrf_k: int = 60,
     ) -> PolicySearchResult:
@@ -448,6 +503,7 @@ class PolicyRepository:
                 limit=limit,
                 index_version=index_version,
                 min_rank=min_rank,
+                min_term_coverage=min_term_coverage,
             )
 
         decision_utc = _ensure_utc(decision_at)
@@ -458,6 +514,11 @@ class PolicyRepository:
         terms = extract_search_terms(query)
         tsquery = build_portuguese_tsquery(query)
         if tsquery is not None and terms:
+            effective_coverage = (
+                min_term_coverage
+                if min_term_coverage is not None
+                else adaptive_min_term_coverage(len(terms))
+            )
             fts_rows = self._conn.execute(
                 _FTS_SEARCH_SQL,
                 {
@@ -467,7 +528,7 @@ class PolicyRepository:
                     "tsquery": tsquery,
                     "terms_text": " ".join(terms),
                     "min_rank": min_rank,
-                    "min_term_coverage": 0.5,
+                    "min_term_coverage": effective_coverage,
                     "candidate_limit": candidate_limit,
                 },
             ).fetchall()
@@ -481,6 +542,7 @@ class PolicyRepository:
             _SEMANTIC_SEARCH_SQL,
             {
                 "index_version": index_version,
+                "embedding_dim": embedding_provider.dimension,
                 "decision_at": decision_utc,
                 "category": category,
                 "query_embedding": _format_vector(query_vec),

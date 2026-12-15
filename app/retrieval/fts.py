@@ -3,12 +3,48 @@ import re
 # Tokens apenas alfanuméricos com acentuação latina (previne qualquer sintaxe especial de tsquery)
 _TOKEN_RE = re.compile(r"[a-zà-öø-ÿ0-9]+", re.IGNORECASE)
 
-# Stopwords e termos genéricos demais para consulta FTS com operador OR.
-# Termos fora de escopo (ex.: "combustível", "farmácia", "saque", "cartão") não devem
-# casar por palavras genéricas como "posso", "usar", "cartão", "compra", "benefício".
+# Normalização de abreviações e formas sem acento frequentes em pt-BR informal (calibrado em dev).
+# No PostgreSQL, `to_tsvector('portuguese', ...)` não remove acentos sozinho (`confirmacao` !=
+# `confirmação`), portanto normalizar termos canônicos do domínio melhora recall sem abrir FPs.
+_PT_NORMALIZATIONS: dict[str, str] = {
+    "va": "alimentação",
+    "vr": "refeição",
+    "alimentacao": "alimentação",
+    "refeicao": "refeição",
+    "confirmacao": "confirmação",
+    "codigo": "código",
+    "credito": "crédito",
+    "debito": "débito",
+    "aceitacao": "aceitação",
+    "incompativel": "incompatível",
+    "excecao": "exceção",
+    "beneficio": "benefício",
+    "beneficios": "benefícios",
+    "estornam": "estorno",
+    "estornar": "estorno",
+    "estornada": "estorno",
+    "estornado": "estorno",
+    "padaria": "padarias",
+    "acougue": "açougue",
+    "acougues": "açougues",
+    "refeitorio": "refeitório",
+    "refeitorios": "refeitórios",
+    "cafe": "café",
+    "cafes": "cafés",
+}
+
+# Stopwords e termos coloquiais genéricos calibrados apenas nos casos `split=dev`.
+# Trade-off documentado (R1): ampliar verbos/gírias melhora Hit@3 em perguntas informais
+# mantendo abstenção (`[]`) em perguntas fora de escopo; casos que dependam de semântica
+# profunda (sinônimos fora do léxico) permanecem como justificativa para avaliar M3-C (híbrido).
 _PT_STOPWORDS: frozenset[str] = frozenset(
     {
         "a",
+        "agora",
+        "ai",
+        "aí",
+        "almoco",
+        "almoço",
         "ao",
         "aos",
         "app",
@@ -21,19 +57,29 @@ _PT_STOPWORDS: frozenset[str] = frozenset(
         "benefício",
         "beneficios",
         "benefícios",
+        "caiu",
+        "cancelada",
+        "cancelado",
         "cartao",
         "cartão",
+        "cedo",
         "com",
         "como",
+        "completa",
         "compra",
         "compras",
+        "concluiu",
+        "consigo",
         "conta",
+        "conto",
         "da",
         "das",
         "de",
+        "deixou",
         "dela",
         "dele",
         "deles",
+        "demora",
         "depois",
         "dinheiro",
         "do",
@@ -43,6 +89,7 @@ _PT_STOPWORDS: frozenset[str] = frozenset(
         "ele",
         "eles",
         "em",
+        "entendi",
         "entre",
         "era",
         "essa",
@@ -54,10 +101,17 @@ _PT_STOPWORDS: frozenset[str] = frozenset(
         "este",
         "estou",
         "eu",
+        "existe",
+        "faltar",
         "fazer",
         "foi",
         "funciona",
+        "gerar",
+        "grana",
+        "hj",
         "hoje",
+        "hora",
+        "houve",
         "isso",
         "isto",
         "ja",
@@ -73,10 +127,13 @@ _PT_STOPWORDS: frozenset[str] = frozenset(
         "meus",
         "minha",
         "minhas",
+        "mt",
+        "mto",
         "na",
         "nao",
         "não",
         "nas",
+        "negou",
         "nem",
         "no",
         "nos",
@@ -85,23 +142,32 @@ _PT_STOPWORDS: frozenset[str] = frozenset(
         "numa",
         "o",
         "ontem",
+        "oq",
         "os",
         "ou",
         "para",
+        "partir",
         "passa",
         "passar",
         "passaram",
+        "passei",
         "passou",
+        "pede",
+        "pedir",
         "pela",
         "pelo",
+        "pk",
         "pode",
         "poderia",
         "por",
         "porque",
         "porquê",
         "posso",
+        "pq",
         "pra",
         "preciso",
+        "pro",
+        "q",
         "quais",
         "qual",
         "quando",
@@ -115,6 +181,7 @@ _PT_STOPWORDS: frozenset[str] = frozenset(
         "saber",
         "se",
         "sem",
+        "sendo",
         "ser",
         "seu",
         "seus",
@@ -123,21 +190,30 @@ _PT_STOPWORDS: frozenset[str] = frozenset(
         "so",
         "só",
         "sobre",
+        "sozinho",
         "sua",
         "suas",
         "ta",
         "tá",
         "tambem",
         "também",
+        "tava",
+        "tb",
+        "tbm",
         "tem",
         "tenho",
+        "tentei",
         "ter",
         "tinha",
         "tipo",
+        "tiver",
+        "to",
         "toda",
         "todas",
         "todo",
         "todos",
+        "ue",
+        "ué",
         "um",
         "uma",
         "umas",
@@ -147,27 +223,49 @@ _PT_STOPWORDS: frozenset[str] = frozenset(
         "vai",
         "valor",
         "valores",
+        "vc",
+        "vcs",
+        "vez",
         "voce",
         "você",
+        "voltar",
     }
 )
 
 
 def extract_search_terms(query: str) -> list[str]:
-    """Extrai termos significativos e seguros para `to_tsquery('portuguese', ...)`."""
+    """Extrai e normaliza termos significativos e seguros para `to_tsquery('portuguese', ...)`."""
     seen: set[str] = set()
     terms: list[str] = []
     for raw_token in _TOKEN_RE.findall(query.lower()):
         if raw_token.isdigit():
             continue
-        if len(raw_token) < 3:
-            continue
         if raw_token in _PT_STOPWORDS:
             continue
-        if raw_token not in seen:
-            seen.add(raw_token)
-            terms.append(raw_token)
+        normalized = _PT_NORMALIZATIONS.get(raw_token, raw_token)
+        if len(normalized) < 3:
+            continue
+        if normalized in _PT_STOPWORDS:
+            continue
+        if normalized not in seen:
+            seen.add(normalized)
+            terms.append(normalized)
     return terms
+
+
+def adaptive_min_term_coverage(num_terms: int) -> float:
+    """Cobertura mínima adaptativa calibrada em `split=dev` (R1).
+
+    - 1 termo significativo: exige 100% (o único termo precisa estar no documento).
+    - 2 a 3 termos: exige >= 0.50 (evita falsos positivos por 1 termo periférico em OOS
+      como 'caixa eletrônico' ou 'aceita farmácia').
+    - >= 4 termos: exige >= 0.34 (pelo menos ~2 termos em perguntas mais longas/parafraseadas).
+    """
+    if num_terms <= 1:
+        return 1.0
+    if num_terms <= 3:
+        return 0.5
+    return 0.34
 
 
 def build_portuguese_tsquery(query: str) -> str | None:
