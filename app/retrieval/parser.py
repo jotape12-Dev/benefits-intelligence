@@ -20,7 +20,7 @@ _REQUIRED_FIELDS: tuple[str, ...] = (
     "title",
     "validFrom",
     "validUntil",
-    "categoria",
+    "category",
 )
 
 # Padrões de instrução imperativa / prompt injection embutida em documento (Cenário K).
@@ -135,12 +135,12 @@ def parse_policy_text(
     title = fm["title"]
     valid_from_raw = fm["validFrom"]
     valid_until_raw = fm["validUntil"]
-    categoria_raw = fm["categoria"]
+    category_raw = fm["category"]
 
     if not document_id or not version or not section or not title or not valid_from_raw:
         raise ValueError(f"Campos obrigatórios não podem ser vazios/nulos em {source}")
-    if categoria_raw not in VALID_CATEGORIES:
-        raise ValueError(f"Categoria inválida em {source}: {categoria_raw!r}")
+    if category_raw not in VALID_CATEGORIES:
+        raise ValueError(f"Categoria inválida em {source}: {category_raw!r}")
 
     valid_from = _parse_iso_utc(valid_from_raw, "validFrom", source)
     valid_until = (
@@ -165,12 +165,18 @@ def parse_policy_text(
         title=title,
         valid_from=valid_from,
         valid_until=valid_until,
-        category=cast(PolicyCategory, categoria_raw),
+        category=cast(PolicyCategory, category_raw),
         content=body,
         content_hash=compute_content_hash(body),
         has_untrusted_instruction=detect_untrusted_instructions(body),
         source_path=source_path,
     )
+
+
+def has_yaml_front_matter(path: Path) -> bool:
+    """Retorna True somente se o arquivo começa com delimitador de front-matter YAML `---`."""
+    content = path.read_text(encoding="utf-8").replace("\r\n", "\n")
+    return content.startswith("---\n")
 
 
 def load_policy_corpus(
@@ -183,7 +189,7 @@ def load_policy_corpus(
 
     documents: list[PolicyDocument] = []
     for path in sorted(directory.glob("*.md")):
-        if path.name.upper() == "README.MD":
+        if not has_yaml_front_matter(path):
             continue
         documents.append(parse_policy_markdown(path, index_version=index_version))
     return documents

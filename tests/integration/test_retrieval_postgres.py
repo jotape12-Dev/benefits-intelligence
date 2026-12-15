@@ -240,7 +240,7 @@ section: "5.1"
 title: "Aceitação na rede credenciada — regra conflitante de teste"
 validFrom: "2026-01-01T00:00:00Z"
 validUntil: null
-categoria: "TODAS"
+category: "TODAS"
 ---
 
 Texto divergente sobre aceitação na rede credenciada e cadastro no mapa.

@@ -89,7 +89,7 @@ section: "1.0"
 title: "Inválido"
 validFrom: "2026-07-01T00:00:00Z"
 validUntil: "2026-07-01T00:00:00Z"
-categoria: "TODAS"
+category: "TODAS"
 ---
 
 Corpo.
@@ -180,7 +180,7 @@ section: "5.1"
 title: "Versão 1"
 validFrom: "2026-01-01T00:00:00Z"
 validUntil: null
-categoria: "TODAS"
+category: "TODAS"
 ---
 
 Regra A.
@@ -194,7 +194,7 @@ section: "5.1"
 title: "Versão 2"
 validFrom: "2026-01-01T00:00:00Z"
 validUntil: null
-categoria: "TODAS"
+category: "TODAS"
 ---
 
 Regra B divergente.
@@ -210,3 +210,35 @@ Regra B divergente.
     assert no_conflict is False
     assert no_reason is None
     assert no_sources == []
+
+
+def test_load_policy_corpus_ignores_files_without_front_matter(tmp_path: Path) -> None:
+    (tmp_path / "README.md").write_text("# Documentação sem front-matter\n", encoding="utf-8")
+    (tmp_path / "notas.md").write_text("Arquivo auxiliar sem front-matter.\n", encoding="utf-8")
+    (tmp_path / "valid.md").write_text(
+        """---
+documentId: "beneficios-demo"
+version: "1"
+section: "9.1"
+title: "Seção de teste"
+validFrom: "2026-01-01T00:00:00Z"
+validUntil: null
+category: "TODAS"
+---
+
+Regra válida.
+""",
+        encoding="utf-8",
+    )
+
+    docs = load_policy_corpus(tmp_path)
+    assert len(docs) == 1
+    assert docs[0].section == "9.1"
+
+    # Arquivo com front-matter incompleto ainda deve falhar explicitamente
+    (tmp_path / "broken.md").write_text(
+        '---\ndocumentId: "demo"\n---\nCorpo sem campos obrigatórios.\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Campo obrigatório"):
+        load_policy_corpus(tmp_path)
