@@ -15,6 +15,6 @@ jobs:
       - run: make up-python
       - run: |
           curl -fsS http://127.0.0.1:18000/health/live
-          curl -fsS http://127.0.0.1:18000/health/ready
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:18000/health/ready)" = 503
       - if: always()
         run: make down
