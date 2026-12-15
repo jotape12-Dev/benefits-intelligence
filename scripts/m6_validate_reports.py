@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validador de integridade, anti-vazamento e cobertura dos rótulos de relatos M6."""
+"""Validador endurecido (M6-1 e M6-2) dos rótulos e pares de relatos M6."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import argparse
 import json
 import re
 import sys
+import unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -43,6 +44,28 @@ def mentions_real_brand(text: str) -> bool:
     return False
 
 
+TOKEN_RE = re.compile(r"[a-z0-9]{3,}")
+MAX_CROSS_SPLIT_JACCARD = 0.70
+MAX_COPIED_DUPLICATE_RATIO = 0.30
+MIN_UNIQUE_TEXTS_PER_CLASS = 8
+MIN_SAME_EPISODE_PARAPHRASE_PER_SPLIT = 15
+MIN_AMBIGUOUS_PER_SPLIT = 4
+
+
+def normalize_text(text: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", text.lower())
+    ascii_only = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return " ".join(re.findall(r"[a-z0-9]+", ascii_only))
+
+
+def normalize_tokens(text: str) -> set[str]:
+    return set(TOKEN_RE.findall(normalize_text(text)))
+
+
+def jaccard(a: set[str], b: set[str]) -> float:
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
 
 
 def validate_m6(m5_dir: Path, m6_dir: Path) -> tuple[list[str], dict]:
@@ -63,12 +86,12 @@ def validate_m6(m5_dir: Path, m6_dir: Path) -> tuple[list[str], dict]:
     labels = [json.loads(l) for l in (m6_dir / "reports_labels.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
     pairs = [json.loads(l) for l in (m6_dir / "report_pairs_labels.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
 
-    rep_ids = {r["reportId"] for r in reports}
+    rep_by_id = {r["reportId"]: r for r in reports}
     lbl_by_id = {l["reportId"]: l for l in labels}
 
-    if len(reports) != len(rep_ids):
+    if len(reports) != len(rep_by_id):
         errors.append("reportIds duplicados em reports.jsonl.")
-    if rep_ids != set(lbl_by_id.keys()):
+    if set(rep_by_id.keys()) != set(lbl_by_id.keys()):
         errors.append("reports.jsonl e reports_labels.jsonl não têm correspondência 1-para-1.")
 
     for idx, r in enumerate(reports, start=1):
@@ -78,39 +101,79 @@ def validate_m6(m5_dir: Path, m6_dir: Path) -> tuple[list[str], dict]:
 
     episodes_by_split: dict[str, set[str]] = defaultdict(set)
     classes_by_split: dict[str, Counter[str]] = defaultdict(Counter)
+    unique_texts_by_split_class: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
+    amb_by_split: dict[str, Counter[str]] = defaultdict(Counter)
+    norm_texts_by_split: dict[str, set[str]] = defaultdict(set)
+    tokens_by_split: dict[str, list[tuple[str, set[str]]]] = defaultdict(list)
+
     for l in labels:
+        rid = l["reportId"]
         sp = l.get("split")
         cls = l.get("expectedClass")
         amb = l.get("ambiguityType")
         if sp not in ("dev", "test"):
-            errors.append(f"{l['reportId']}: split inválido {sp!r}")
+            errors.append(f"{rid}: split inválido {sp!r}")
+            continue
         if cls not in ALLOWED_CLASSES:
-            errors.append(f"{l['reportId']}: expectedClass inválida {cls!r}")
+            errors.append(f"{rid}: expectedClass inválida {cls!r}")
         if amb not in ALLOWED_AMBIGUITY:
-            errors.append(f"{l['reportId']}: ambiguityType inválido {amb!r}")
+            errors.append(f"{rid}: ambiguityType inválido {amb!r}")
         mid = l.get("expectedMerchantId")
         if amb == "UNAMBIGUOUS" and mid not in known_merchants:
-            errors.append(f"{l['reportId']}: UNAMBIGUOUS exige expectedMerchantId válido.")
+            errors.append(f"{rid}: UNAMBIGUOUS exige expectedMerchantId válido.")
         if amb in ("AMBIGUOUS_NAME", "NO_UNIT") and mid is not None:
-            errors.append(f"{l['reportId']}: {amb} exige expectedMerchantId=null.")
-        if sp in ("dev", "test"):
-            episodes_by_split[sp].add(l["episodeId"])
-            classes_by_split[sp][cls] += 1
+            errors.append(f"{rid}: {amb} exige expectedMerchantId=null.")
 
+        episodes_by_split[sp].add(l["episodeId"])
+        classes_by_split[sp][cls] += 1
+        amb_by_split[sp][amb] += 1
+        txt = rep_by_id[rid]["text"]
+        norm = normalize_text(txt)
+        unique_texts_by_split_class[sp][cls].add(norm)
+        norm_texts_by_split[sp].add(norm)
+        tokens_by_split[sp].append((rid, normalize_tokens(txt)))
+
+    # M6-1: anti-vazamento de episódio, texto exato e similaridade lexical entre dev e test
     leaked_eps = sorted(episodes_by_split["dev"] & episodes_by_split["test"])
     if leaked_eps:
         errors.append(f"VAZAMENTO ENTRE SPLITS (episodeId): {leaked_eps}")
 
+    exact_text_overlap = sorted(norm_texts_by_split["dev"] & norm_texts_by_split["test"])
+    if exact_text_overlap:
+        errors.append(f"M6-1 VAZAMENTO DE TEXTO EXATO ENTRE SPLITS ({len(exact_text_overlap)}): {exact_text_overlap[:5]}")
+
+    max_jaccard = 0.0
+    max_jaccard_pair: tuple[str, str] | None = None
+    for d_id, d_toks in tokens_by_split["dev"]:
+        for t_id, t_toks in tokens_by_split["test"]:
+            sim = jaccard(d_toks, t_toks)
+            if sim > max_jaccard:
+                max_jaccard = sim
+                max_jaccard_pair = (d_id, t_id)
+            if sim >= MAX_CROSS_SPLIT_JACCARD:
+                errors.append(f"M6-1 VAZAMENTO LEXICAL: {d_id} vs {t_id} (Jaccard={sim:.2f} >= {MAX_CROSS_SPLIT_JACCARD})")
+
+    # M6-2: cobertura e diversidade de textos únicos e ambiguidade por split
     for sp in ("dev", "test"):
-        missing_cls = sorted(ALLOWED_CLASSES - set(classes_by_split[sp].keys()))
-        if missing_cls:
-            errors.append(f"Split {sp} sem cobertura das classes: {missing_cls}")
+        for cls in sorted(ALLOWED_CLASSES):
+            n_uniq = len(unique_texts_by_split_class[sp][cls])
+            if n_uniq < MIN_UNIQUE_TEXTS_PER_CLASS:
+                errors.append(
+                    f"M6-2 Split {sp} classe {cls}: apenas {n_uniq} textos únicos (mínimo {MIN_UNIQUE_TEXTS_PER_CLASS})."
+                )
+        if amb_by_split[sp]["AMBIGUOUS_NAME"] < MIN_AMBIGUOUS_PER_SPLIT:
+            errors.append(
+                f"M6-2 Split {sp}: apenas {amb_by_split[sp]['AMBIGUOUS_NAME']} AMBIGUOUS_NAME (mínimo {MIN_AMBIGUOUS_PER_SPLIT})."
+            )
 
     if len(pairs) < 60:
         errors.append(f"Esperados >= 60 pares em report_pairs_labels.jsonl, encontrados {len(pairs)}.")
 
     rel_counts: Counter[str] = Counter()
     cat_counts: Counter[str] = Counter()
+    cat_by_split: dict[str, Counter[str]] = defaultdict(Counter)
+    pairs_by_split: Counter[str] = Counter()
+
     for p in pairs:
         a, b = p["reportIdA"], p["reportIdB"]
         if a not in lbl_by_id or b not in lbl_by_id:
@@ -122,29 +185,57 @@ def validate_m6(m5_dir: Path, m6_dir: Path) -> tuple[list[str], dict]:
             errors.append(f"{p['pairId']}: relation inválida {p['relation']!r}")
         rel_counts[p["relation"]] += 1
         cat_counts[p["pairCategory"]] += 1
+        cat_by_split[p["split"]][p["pairCategory"]] += 1
+        pairs_by_split[p["split"]] += 1
 
     for req_rel in ALLOWED_RELATIONS:
         if rel_counts[req_rel] == 0:
             errors.append(f"Nenhuma ocorrência da relação {req_rel} nos pares.")
-    for req_cat in ("copied_duplicate", "similar_name_different_unit", "no_unit_different"):
+    for req_cat in ("copied_duplicate", "same_episode_paraphrase", "similar_name_different_unit", "no_unit_different"):
         if cat_counts[req_cat] == 0:
             errors.append(f"Nenhuma ocorrência da categoria de par {req_cat}.")
+
+    # M6-2: >= 15 same_episode_paraphrase por split e copied_duplicate <= 30%
+    for sp in ("dev", "test"):
+        n_para = cat_by_split[sp]["same_episode_paraphrase"]
+        if n_para < MIN_SAME_EPISODE_PARAPHRASE_PER_SPLIT:
+            errors.append(
+                f"M6-2 Split {sp}: apenas {n_para} pares same_episode_paraphrase (mínimo {MIN_SAME_EPISODE_PARAPHRASE_PER_SPLIT})."
+            )
+        if pairs_by_split[sp] > 0:
+            dup_ratio_sp = cat_by_split[sp]["copied_duplicate"] / pairs_by_split[sp]
+            if dup_ratio_sp > MAX_COPIED_DUPLICATE_RATIO:
+                errors.append(
+                    f"M6-2 Split {sp}: copied_duplicate={dup_ratio_sp:.2%} excede teto de {MAX_COPIED_DUPLICATE_RATIO:.0%}."
+                )
+
+    dup_ratio_total = cat_counts["copied_duplicate"] / len(pairs) if pairs else 0.0
+    if dup_ratio_total > MAX_COPIED_DUPLICATE_RATIO:
+        errors.append(f"M6-2 Total: copied_duplicate={dup_ratio_total:.2%} excede teto de {MAX_COPIED_DUPLICATE_RATIO:.0%}.")
 
     summary = {
         "status": "PASSED" if not errors else "FAILED",
         "m5AggregatesSha256": agg_sha,
         "reports": len(reports),
+        "splits": {s: sum(classes_by_split[s].values()) for s in ("dev", "test")},
         "episodesOverlap": len(leaked_eps),
-        "classesBySplit": {s: dict(sorted(classes_by_split[s].items())) for s in ("dev", "test")},
+        "exactTextOverlap": len(exact_text_overlap),
+        "maxCrossSplitJaccard": round(max_jaccard, 4),
+        "maxCrossSplitPair": list(max_jaccard_pair) if max_jaccard_pair else None,
+        "uniqueTextsPerClassBySplit": {
+            s: {c: len(unique_texts_by_split_class[s][c]) for c in sorted(ALLOWED_CLASSES)} for s in ("dev", "test")
+        },
+        "ambiguityBySplit": {s: dict(sorted(amb_by_split[s].items())) for s in ("dev", "test")},
         "pairsTotal": len(pairs),
+        "copiedDuplicateRatio": round(dup_ratio_total, 4),
         "pairRelations": dict(sorted(rel_counts.items())),
-        "pairCategories": dict(sorted(cat_counts.items())),
+        "pairCategoriesBySplit": {s: dict(sorted(cat_by_split[s].items())) for s in ("dev", "test")},
     }
     return errors, summary
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Valida rótulos e pares de relatos M6.")
+    parser = argparse.ArgumentParser(description="Valida rótulos e pares de relatos M6 (M6-1/M6-2).")
     parser.add_argument("--m5-dir", type=Path, default=Path(__file__).resolve().parent.parent / "fixtures" / "m5")
     parser.add_argument("--m6-dir", type=Path, default=Path(__file__).resolve().parent.parent / "fixtures" / "m6")
     args = parser.parse_args()

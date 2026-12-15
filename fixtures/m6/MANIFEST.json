@@ -1,62 +1,98 @@
 {
-  "datasetVersion": "1.0.0",
+  "datasetVersion": "1.1.0",
   "seed": 20261215,
+  "priorClassifierExecutions": "NONE — nenhuma execução do classificador/agrupador foi realizada com a versão 1.0.0 (@61d26e0) reprovada pela Mira.",
+  "changelog": [
+    "1.1.0: Corrige M6-1 (episodeId por incidente multi-dia inteiro, 0 sobreposição de texto exato e Jaccard < 0.70 entre dev/test) e M6-2 (dev=66 relatos com >=9 textos únicos/classe, >=15 pares same_episode_paraphrase por split, copied_duplicate <=30%, >=6 AMBIGUOUS_NAME por split)."
+  ],
   "m5AggregatesSha256Preserved": "66e4ee60c66ab57c9a9fc1242928c0fd16fa5bf3b81754cb3691f6508a472695",
   "counts": {
-    "reportsTotal": 140,
-    "reportsFromM5": 98,
-    "reportsAddedForM6": 42,
+    "reportsTotal": 144,
     "splits": {
-      "dev": 50,
-      "test": 90
+      "dev": 66,
+      "test": 78
     },
     "classesBySplit": {
       "dev": {
-        "aceitacao": 7,
-        "acesso": 5,
-        "cadastro": 5,
-        "categoria": 12,
-        "outros": 9,
-        "terminal": 12
+        "aceitacao": 11,
+        "acesso": 11,
+        "cadastro": 11,
+        "categoria": 11,
+        "outros": 11,
+        "terminal": 11
       },
       "test": {
-        "aceitacao": 10,
-        "acesso": 9,
-        "cadastro": 8,
-        "categoria": 24,
-        "outros": 12,
-        "terminal": 27
+        "aceitacao": 13,
+        "acesso": 13,
+        "cadastro": 13,
+        "categoria": 13,
+        "outros": 13,
+        "terminal": 13
       }
     },
-    "ambiguityTypes": {
-      "AMBIGUOUS_NAME": 6,
-      "NO_UNIT": 8,
-      "UNAMBIGUOUS": 126
+    "uniqueTextsPerClassBySplit": {
+      "dev": {
+        "aceitacao": 10,
+        "terminal": 10,
+        "categoria": 10,
+        "cadastro": 10,
+        "acesso": 10,
+        "outros": 10
+      },
+      "test": {
+        "aceitacao": 12,
+        "terminal": 12,
+        "categoria": 12,
+        "cadastro": 12,
+        "acesso": 12,
+        "outros": 12
+      }
     },
-    "pairsTotal": 165,
+    "ambiguityBySplit": {
+      "dev": {
+        "AMBIGUOUS_NAME": 6,
+        "NO_UNIT": 6,
+        "UNAMBIGUOUS": 54
+      },
+      "test": {
+        "AMBIGUOUS_NAME": 6,
+        "NO_UNIT": 6,
+        "UNAMBIGUOUS": 66
+      }
+    },
+    "pairsTotal": 218,
     "pairsBySplitAndRelation": {
       "dev": {
-        "DIFFERENT": 25,
-        "DUPLICATE": 24,
-        "SAME_EPISODE": 8
+        "DIFFERENT": 44,
+        "DUPLICATE": 6,
+        "SAME_EPISODE": 56
       },
       "test": {
-        "DIFFERENT": 27,
-        "DUPLICATE": 72,
-        "SAME_EPISODE": 9
+        "DIFFERENT": 44,
+        "DUPLICATE": 6,
+        "SAME_EPISODE": 62
       }
     },
-    "pairsByCategory": {
-      "copied_duplicate": 96,
-      "different_unit_or_period": 36,
-      "no_unit_different": 8,
-      "same_episode_paraphrase": 17,
-      "similar_name_different_unit": 8
+    "pairsBySplitAndCategory": {
+      "dev": {
+        "copied_duplicate": 6,
+        "different_unit_or_period": 16,
+        "no_unit_different": 6,
+        "same_episode_paraphrase": 56,
+        "similar_name_different_unit": 22
+      },
+      "test": {
+        "copied_duplicate": 6,
+        "different_unit_or_period": 16,
+        "no_unit_different": 6,
+        "same_episode_paraphrase": 62,
+        "similar_name_different_unit": 22
+      }
     }
   },
   "sha256": {
-    "reports.jsonl": "edb809e2882f72df9da35677d51e1fa790555231c566f5ec992e7b0516ba13a6",
-    "reports_labels.jsonl": "69295d26477a6770cf29349ac95cd81083d90aa85fe42d50902cb9b5447deea7",
-    "report_pairs_labels.jsonl": "5e726898d7bb680d39b02c260558e32e924f75eb971232312e6bc8307d9bc117"
+    "reports.jsonl": "4db6f3c19afdf19521c3efc4c9f67aa1f7626b94757776b316ad69cb939b025f",
+    "reports_labels.jsonl": "c46e0c6fb5dd3fb4317220c8fca17ffc025b663d28238ee6706ea2239cf9dcfd",
+    "report_pairs_labels.jsonl": "aaef58f894a6c263b4ec91295e20265692890139c299beafb949edf405a1fb99"
   }
 }
