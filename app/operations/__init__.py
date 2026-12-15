@@ -5,6 +5,15 @@ from app.operations.detector import (
     RuleDetectorConfig,
     aggregate_daily_24h,
 )
+from app.operations.exporter import (
+    DEFAULT_DETECTOR_VERSION,
+    OPS_ALERT_NAMESPACE,
+    alert_to_ops_record,
+    cluster_to_ops_record,
+    insufficient_data_ops_record,
+    make_ops_alert_id,
+    write_ops_alerts_jsonl,
+)
 from app.operations.models import (
     AlertClass,
     DailyUnitSummary,
@@ -19,15 +28,28 @@ from app.operations.models import (
     load_reports,
     load_units,
 )
+from app.operations.reports import (
+    ClassifiedReport,
+    ReportClass,
+    ReportCluster,
+    classify_report,
+    cluster_reports,
+    text_jaccard_similarity,
+)
 
 __all__ = [
+    "DEFAULT_DETECTOR_VERSION",
+    "OPS_ALERT_NAMESPACE",
     "AlertClass",
+    "ClassifiedReport",
     "DailyUnitSummary",
     "DetectorKind",
     "MerchantAlert",
     "MerchantReport",
     "OpeningWindow",
     "OperationalRate",
+    "ReportClass",
+    "ReportCluster",
     "RobustMadAnomalyDetector",
     "RobustProfile",
     "RuleAnomalyDetector",
@@ -35,7 +57,15 @@ __all__ = [
     "UnitProfile",
     "WindowAggregate",
     "aggregate_daily_24h",
+    "alert_to_ops_record",
+    "classify_report",
+    "cluster_reports",
+    "cluster_to_ops_record",
+    "insufficient_data_ops_record",
     "load_aggregates",
     "load_reports",
     "load_units",
+    "make_ops_alert_id",
+    "text_jaccard_similarity",
+    "write_ops_alerts_jsonl",
 ]
