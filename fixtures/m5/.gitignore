@@ -1,0 +1,4 @@
+# Gerado determinística e rapidamente (~0,7s) via:
+#   python3 scripts/m5_generate.py --seed 20261215 --out-dir fixtures/m5
+# SHA-256 verificado em fixtures/m5/MANIFEST.json
+aggregates.jsonl
