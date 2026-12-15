@@ -1,8 +1,10 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import cast
+from uuid import UUID
 
+from app.domain.limits import JavaFailure
 from app.integrations.java import JavaClient
 from app.retrieval.models import VALID_CATEGORIES, PolicyCategory, PolicySearchResult
 
@@ -97,7 +99,7 @@ class ToolDispatcher:
         arguments: Mapping[str, object],
         context: ServerToolContext,
     ) -> dict[str, object]:
-        unknown = set(arguments.keys()) - {"limit"}
+        unknown = set(arguments.keys()) - {"limit", "days", "cursor"}
         if unknown:
             raise ToolViolationError(f"Argumentos desconhecidos em list_my_attempts: {unknown}")
 
@@ -105,9 +107,33 @@ class ToolDispatcher:
         if type(limit) is not int or not (1 <= limit <= 50):
             raise ToolViolationError("limit deve ser inteiro entre 1 e 50")
 
+        days = arguments.get("days", 30)
+        if type(days) is not int or not (1 <= days <= 30):
+            raise ToolViolationError("days deve ser inteiro entre 1 e 30")
+
+        cursor_raw = arguments.get("cursor")
+        cursor: str | None = None
+        if cursor_raw is not None:
+            if not isinstance(cursor_raw, str) or not (1 <= len(cursor_raw) <= 200):
+                raise ToolViolationError("cursor inválido")
+            cursor = cursor_raw
+
         self._consume_java_read()
-        attempts = await self._java_client.list_my_attempts(token=context.token)
-        return {"attempts": attempts[:limit]}
+        end = context.decision_at + timedelta(seconds=1)
+        start = context.decision_at - timedelta(days=days)
+        authorized = await self._java_client.list_my_attempts(
+            token=context.token,
+            start=start,
+            end=end,
+            cursor=cursor,
+            limit=limit,
+        )
+        return {
+            "attempts": [
+                item.model_dump(by_alias=True, mode="json") for item in authorized.value.items
+            ],
+            "nextCursor": authorized.value.cursor,
+        }
 
     async def _exec_get_my_attempt(
         self,
@@ -118,16 +144,25 @@ class ToolDispatcher:
         if unknown:
             raise ToolViolationError(f"Argumentos desconhecidos em get_my_attempt: {unknown}")
 
-        attempt_id = arguments.get("attempt_id")
-        if not isinstance(attempt_id, str) or not attempt_id.strip() or " " in attempt_id:
-            raise ToolViolationError("attempt_id deve ser string opaca não vazia sem espaços")
+        attempt_id_raw = arguments.get("attempt_id")
+        if not isinstance(attempt_id_raw, str):
+            raise ToolViolationError("attempt_id deve ser UUID em string")
+        try:
+            attempt_uuid = UUID(attempt_id_raw)
+        except ValueError as exc:
+            raise ToolViolationError("attempt_id deve ser UUID válido") from exc
 
         self._consume_java_read()
-        attempt = await self._java_client.get_my_attempt(
-            token=context.token,
-            attempt_id=attempt_id,
-        )
-        return {"attempt": attempt}
+        try:
+            authorized = await self._java_client.get_my_attempt(
+                token=context.token,
+                attempt_id=attempt_uuid,
+            )
+            return {"attempt": authorized.value.model_dump(by_alias=True, mode="json")}
+        except JavaFailure as exc:
+            if exc.status == 404:
+                return {"attempt": None}
+            raise
 
     def _exec_search_policy(
         self,

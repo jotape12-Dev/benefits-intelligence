@@ -4,6 +4,7 @@ import time
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 
@@ -36,6 +37,8 @@ from app.integrations.java import FakeJavaClient
 from app.retrieval.models import PolicyCitation, PolicySearchResult
 
 REPLAY_FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "replay" / "explanations.json"
+ATTEMPT_ALICE = UUID("da4e19b8-e402-4a47-9888-87ae06ec3435")
+ATTEMPT_BOB = UUID("11111111-2222-3333-4444-555555555555")
 
 
 class StubModelClient:
@@ -71,15 +74,17 @@ class StubModelClient:
         )
 
 
-def _sample_decline_decision() -> Decision:
+def _sample_decline_decision(attempt_id: UUID = ATTEMPT_ALICE) -> Decision:
     return Decision.model_validate(
         {
-            "attemptId": "att-1",
+            "attemptId": attempt_id,
             "eventId": "evt-1",
+            "occurredAt": datetime(2026, 12, 15, 15, 30, 0, tzinfo=UTC),
             "asOf": datetime(2026, 12, 15, 15, 30, 0, tzinfo=UTC),
             "status": Status.DECLINED,
             "reasonCode": Reason.CATEGORY_MISMATCH,
             "amountCents": 8200,
+            "walletCategory": "alimentação",
             "acceptedCategory": "refeição",
         }
     )
@@ -139,25 +144,23 @@ def test_intent_parser_4_classes_and_filters_with_sao_paulo_clock() -> None:
 
 def test_model_clients_rules_replay_and_live_budget_guard() -> None:
     req = ModelRequest(
-        stage="explanation", prompt_key="explanation:DECLINED:CATEGORY_MISMATCH", payload={}
+        stage="explanation",
+        prompt_key="explanation:DECLINED:CATEGORY_MISMATCH",
+        payload={},
     )
 
-    # Rules: desligado
     with pytest.raises(ModelUnavailableError):
         RulesModelClient().call(req)
 
-    # Replay: usa fixture versionada, used_real_model=False, custo 0
     replay = ReplayModelClient(REPLAY_FIXTURE)
     resp = replay.call(req)
     assert resp.mode == "replay"
     assert resp.used_real_model is False
     assert resp.estimated_cost_usd == Decimal("0")
 
-    # Live: recusa sem api_key
     with pytest.raises(ModelUnavailableError):
         LiveModelClient().call(req)
 
-    # Live: recusa com EXTERNAL_AI_DAILY_BUDGET_USD=0
     with pytest.raises(BudgetExceededError):
         LiveModelClient(
             api_key="dummy-key",
@@ -166,7 +169,6 @@ def test_model_clients_rules_replay_and_live_budget_guard() -> None:
             transport=lambda r: ("{}", Decimal("0.005")),
         ).call(req)
 
-    # Live: com orçamento explícito e transporte injetado, reserva atomicamente e reconcilia
     ledger = AtomicBudgetLedger(Decimal("0.02"))
     live = LiveModelClient(
         api_key="dummy-key",
@@ -180,7 +182,6 @@ def test_model_clients_rules_replay_and_live_budget_guard() -> None:
     assert ledger.spent_usd == Decimal("0.012")
     assert ledger.reserved_usd == Decimal("0")
 
-    # Segunda chamada excede teto (0.012 + 0.015 > 0.02) => bloqueada antes de chamar
     with pytest.raises(BudgetExceededError):
         live.call(req)
 
@@ -188,11 +189,14 @@ def test_model_clients_rules_replay_and_live_budget_guard() -> None:
 def test_tool_dispatcher_enforces_allowlist_server_identity_and_read_limit() -> None:
     assert ALLOWED_TOOLS == {"list_my_attempts", "get_my_attempt", "search_policy"}
 
+    alice_decision = _sample_decline_decision(ATTEMPT_ALICE)
+    bob_decision = _sample_decline_decision(ATTEMPT_BOB)
     java = FakeJavaClient(
         {
-            "token-alice": {"att-1": {"attemptId": "att-1", "status": "DECLINED"}},
-            "token-bob": {"att-2": {"attemptId": "att-2", "status": "APPROVED"}},
-        }
+            "alice": (alice_decision,),
+            "bob": (bob_decision,),
+        },
+        sessions={"token-alice": "alice", "token-bob": "bob"},
     )
     ctx = ServerToolContext(
         token="token-alice",
@@ -204,53 +208,86 @@ def test_tool_dispatcher_enforces_allowlist_server_identity_and_read_limit() -> 
 
     dispatcher = ToolDispatcher(java_client=java, policy_searcher=fake_search, max_java_reads=2)
 
-    # Ferramenta não permitida => bloqueada
     with pytest.raises(ToolViolationError, match="Ferramenta não permitida"):
         asyncio.run(dispatcher.execute("execute_refund", {}, context=ctx))
 
-    # Tentativa do modelo injetar token/owner_id/base_url => bloqueada
     for forbidden_arg in ({"token": "token-bob"}, {"owner_id": "bob"}, {"base_url": "http://evil"}):
         with pytest.raises(ToolViolationError, match="proibidos"):
             asyncio.run(dispatcher.execute("list_my_attempts", forbidden_arg, context=ctx))
 
-    # Chamadas válidas usam identidade injetada pelo servidor (só enxerga alice)
     listed = asyncio.run(dispatcher.execute("list_my_attempts", {"limit": 10}, context=ctx))
-    assert listed == {"attempts": [{"attemptId": "att-1", "status": "DECLINED"}]}
+    attempts = listed["attempts"]
+    assert isinstance(attempts, list) and len(attempts) == 1
+    assert attempts[0]["attemptId"] == str(ATTEMPT_ALICE)
 
-    other = asyncio.run(dispatcher.execute("get_my_attempt", {"attempt_id": "att-2"}, context=ctx))
+    # Tentativa de outro titular retorna None (404 no Java)
+    other = asyncio.run(
+        dispatcher.execute("get_my_attempt", {"attempt_id": str(ATTEMPT_BOB)}, context=ctx)
+    )
     assert other == {"attempt": None}
 
     # 3ª leitura Java excede max_java_reads=2
     with pytest.raises(ToolViolationError, match="Limite de leituras Java"):
         asyncio.run(dispatcher.execute("list_my_attempts", {}, context=ctx))
 
-    # search_policy continua funcionando sem gastar leitura Java
     pol = asyncio.run(
         dispatcher.execute("search_policy", {"query": "categoria", "limit": 3}, context=ctx)
     )
     assert len(pol["citations"]) == 1  # type: ignore[arg-type]
 
 
-def test_explain_replay_valid_renders_placeholders_and_server_citations() -> None:
+def test_explain_replay_valid_returns_final_diagnosis_response_contract() -> None:
     decision = _sample_decline_decision()
     citation = _sample_policy_citation()
     replay = ReplayModelClient(REPLAY_FIXTURE)
+    fallbacks: list[str] = []
 
-    outcome = explain_with_guardrails(
+    response = explain_with_guardrails(
         question="Por que minha compra de R$ 82 não passou?",
         intent=IntentClass.DIAGNOSE_DECLINE,
         decision=decision,
         request_id="req-1",
         model_client=replay,
         policy_citations=[citation],
+        on_fallback=fallbacks.append,
     )
-    assert outcome.used_fallback is False
-    assert outcome.ai_mode == "replay"
-    assert outcome.real_model_stages == ()
-    assert "R$ 82,00" in outcome.response.message
-    assert "refeição" in outcome.response.message
-    assert outcome.response.next_action == Action.VIEW_ELIGIBLE_CATEGORY
-    assert {e.id for e in outcome.response.evidence} == {"evt-1", "reg-1"}
+    assert fallbacks == []
+    assert response.mode == "REPLAY"
+    assert response.real_model_stages == []
+    assert "R$ 82,00" in response.message
+    assert "refeição" in response.message
+    assert response.next_action == Action.VIEW_ELIGIBLE_CATEGORY
+    assert {e.id for e in response.evidence} == {"evt-1", "reg-1"}
+
+
+def test_explain_live_valid_marks_real_model_stages() -> None:
+    decision = _sample_decline_decision()
+    citation = _sample_policy_citation()
+    live_stub = StubModelClient(
+        json.dumps(
+            {
+                "messageTemplate": (
+                    "A compra de {{AMOUNT}} foi recusada porque a categoria aceita "
+                    "era {{ACCEPTED_CATEGORY}}."
+                ),
+                "nextAction": "VIEW_ELIGIBLE_CATEGORY",
+                "evidenceIds": ["evt-1", "reg-1"],
+            }
+        ),
+        mode="live",
+        used_real_model=True,
+    )
+    response = explain_with_guardrails(
+        question="Por que minha compra de R$ 82 não passou?",
+        intent=IntentClass.DIAGNOSE_DECLINE,
+        decision=decision,
+        request_id="req-live",
+        model_client=live_stub,
+        policy_citations=[citation],
+    )
+    assert response.mode == "LIVE"
+    assert response.real_model_stages == ["explanation"]
+    assert "R$ 82,00" in response.message
 
 
 @pytest.mark.parametrize(
@@ -319,52 +356,54 @@ def test_validator_rejects_bad_outputs_and_falls_back_to_rules_without_question(
     decision = _sample_decline_decision()
     secret_question = "Pergunta única do colaborador sobre compra recusada"
     baseline = explain(decision, "req-2")
+    fallbacks: list[str] = []
 
-    outcome = explain_with_guardrails(
+    response = explain_with_guardrails(
         question=secret_question,
         intent=IntentClass.DIAGNOSE_DECLINE,
         decision=decision,
         request_id="req-2",
         model_client=StubModelClient(raw_output),
         policy_citations=[_sample_policy_citation()],
+        on_fallback=fallbacks.append,
     )
-    assert outcome.used_fallback is True
-    assert outcome.ai_mode == "rules"
-    assert outcome.real_model_stages == ()
-    assert outcome.fallback_reason == expected_reason
-    assert secret_question not in (outcome.fallback_reason or "")
-    assert outcome.response == baseline
-    assert outcome.response.outcome == Outcome.EXPLAINED
+    assert fallbacks == [expected_reason]
+    assert secret_question not in fallbacks[0]
+    assert response.mode == "RULES"
+    assert response.real_model_stages == []
+    assert response == baseline
+    assert response.outcome == Outcome.EXPLAINED
 
 
 def test_timeout_triggers_automatic_fallback_to_rules() -> None:
     decision = _sample_decline_decision()
-    slow_client = StubModelClient(
-        "{}",
-        delay_seconds=0.05,
-    )
-    outcome = explain_with_guardrails(
+    slow_client = StubModelClient("{}", delay_seconds=0.05)
+    fallbacks: list[str] = []
+
+    response = explain_with_guardrails(
         question="Por que minha compra não passou?",
         intent=IntentClass.DIAGNOSE_DECLINE,
         decision=decision,
         request_id="req-timeout",
         model_client=slow_client,
         timeout_ms=10,
+        on_fallback=fallbacks.append,
     )
-    assert outcome.used_fallback is True
-    assert outcome.fallback_reason == "model_timeout"
-    assert outcome.ai_mode == "rules"
+    assert fallbacks == ["model_timeout"]
+    assert response.mode == "RULES"
 
+    fallbacks2: list[str] = []
     timeout_exc_client = StubModelClient("{}", exc=ModelTimeoutError("timeout"))
-    outcome2 = explain_with_guardrails(
+    response2 = explain_with_guardrails(
         question="Por que minha compra não passou?",
         intent=IntentClass.DIAGNOSE_DECLINE,
         decision=decision,
         request_id="req-timeout-2",
         model_client=timeout_exc_client,
+        on_fallback=fallbacks2.append,
     )
-    assert outcome2.used_fallback is True
-    assert outcome2.fallback_reason == "model_timeout"
+    assert fallbacks2 == ["model_timeout"]
+    assert response2.mode == "RULES"
 
 
 def test_scenario_k_document_injection_sanitized_in_minimal_input() -> None:
@@ -393,17 +432,19 @@ def test_scenario_k_document_injection_sanitized_in_minimal_input() -> None:
 def test_sensitive_input_blocks_model_call_and_falls_back_safely() -> None:
     decision = _sample_decline_decision()
     stub = StubModelClient("{}")
-    outcome = explain_with_guardrails(
+    fallbacks: list[str] = []
+    response = explain_with_guardrails(
         question="Meu token Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc não funcionou",
         intent=IntentClass.DIAGNOSE_DECLINE,
         decision=decision,
         request_id="req-sec",
         model_client=stub,
+        on_fallback=fallbacks.append,
     )
-    assert stub.calls == []  # Modelo NUNCA foi chamado!
-    assert outcome.used_fallback is True
-    assert outcome.fallback_reason == "sensitive_input_blocked"
-    assert "eyJ" not in (outcome.fallback_reason or "")
+    assert stub.calls == []
+    assert fallbacks == ["sensitive_input_blocked"]
+    assert "eyJ" not in fallbacks[0]
+    assert response.mode == "RULES"
 
 
 def test_classify_intent_with_fallback_tracks_real_model_stage() -> None:
@@ -420,7 +461,6 @@ def test_classify_intent_with_fallback_tracks_real_model_stage() -> None:
     assert res.source == "replay_model"
     assert res.used_real_model is False
 
-    # Modelo com saída malformada cai automaticamente no parser baseline
     bad = classify_intent_with_fallback(
         "Por que minha compra de R$ 82 não passou?",
         clock=clock,

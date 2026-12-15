@@ -2,8 +2,9 @@ import json
 import re
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -67,19 +68,14 @@ class MinimalModelInput:
     allowed_actions: frozenset[Action]
 
 
-@dataclass(frozen=True, slots=True)
-class AIExplanationOutcome:
-    """Resultado validado da camada M3-IA preservando o DiagnosisResponse do domínio."""
+ResponseMode = Literal["RULES", "REPLAY", "LIVE"]
+RealModelStage = Literal["intent", "explanation", "embedding", "retrieval"]
 
-    response: DiagnosisResponse
-    ai_mode: AIMode
-    real_model_stages: tuple[str, ...] = ()
-    fallback_reason: str | None = None
-    server_citations: list[PolicyCitation] = field(default_factory=list)
-
-    @property
-    def used_fallback(self) -> bool:
-        return self.fallback_reason is not None
+_AI_TO_CONTRACT_MODE: dict[AIMode, ResponseMode] = {
+    "rules": "RULES",
+    "replay": "REPLAY",
+    "live": "LIVE",
+}
 
 
 def allowed_actions_for_decision(decision: Decision) -> frozenset[Action]:
@@ -91,8 +87,10 @@ def allowed_actions_for_decision(decision: Decision) -> frozenset[Action]:
             if decision.accepted_category:
                 return frozenset({Action.VIEW_ELIGIBLE_CATEGORY})
             return frozenset({Action.NONE, Action.VIEW_ELIGIBLE_CATEGORY})
+        if decision.reason_code == Reason.PENDING_LIMIT_REACHED:
+            return frozenset({Action.OPEN_OFFICIAL_FLOW})
         return frozenset({Action.NONE, Action.REVIEW_SUPPORT_DRAFT})
-    if decision.status in (Status.PENDING_CONFIRMATION, Status.EXPIRED, Status.BLOCKED):
+    if decision.status in (Status.PENDING_CONFIRMATION, Status.EXPIRED, Status.EXHAUSTED):
         return frozenset({Action.OPEN_OFFICIAL_FLOW})
     if decision.status in (Status.APPROVED, Status.REVERSED):
         return frozenset({Action.VIEW_RECEIPT})
@@ -214,6 +212,8 @@ def validate_and_render_output(
     decision: Decision,
     baseline: DiagnosisResponse,
     policy_citations: Sequence[PolicyCitation],
+    response_mode: ResponseMode = "REPLAY",
+    real_model_stages: Sequence[RealModelStage] = (),
 ) -> DiagnosisResponse:
     """Valida JSON, schema, referências, valores, ação e vínculo motivo↔frase; renderiza fatos."""
     try:
@@ -307,9 +307,11 @@ def validate_and_render_output(
         message=rendered,
         next_action=schema.nextAction,
         evidence=evidence,
-        mode="RULES",
+        mode=response_mode,
+        real_model_stages=list(real_model_stages),
         candidates=baseline.candidates,
-        next_cursor=baseline.next_cursor,
+        candidates_has_more=baseline.candidates_has_more,
+        candidates_next_cursor=baseline.candidates_next_cursor,
         support_draft=baseline.support_draft,
     )
 
@@ -393,23 +395,22 @@ def explain_with_guardrails(
     model_client: ModelClient | None = None,
     policy_citations: Sequence[PolicyCitation] = (),
     timeout_ms: int = 8000,
-) -> AIExplanationOutcome:
-    """Executa explicação com entrada mínima + validação estrita + fallback automático para rules.
+    on_fallback: Callable[[str], None] | None = None,
+) -> DiagnosisResponse:
+    """Executa explicação retornando o contrato final `DiagnosisResponse` com fallback para RULES.
 
-    Motivos de fallback (`fallback_reason`) são exclusivamente códigos técnicos — nunca contêm
-    a pergunta do usuário.
+    Motivos de fallback repassados a `on_fallback` são códigos técnicos — nunca contêm a pergunta.
     """
     baseline = explain(decision, request_id)
     client: ModelClient = model_client or RulesModelClient()
 
     if client.mode == "rules":
-        return AIExplanationOutcome(
-            response=baseline,
-            ai_mode="rules",
-            real_model_stages=(),
-            fallback_reason=None,
-            server_citations=list(policy_citations),
-        )
+        return baseline
+
+    def _fallback(reason_code: str) -> DiagnosisResponse:
+        if on_fallback is not None:
+            on_fallback(reason_code)
+        return baseline
 
     started = time.monotonic()
     try:
@@ -430,50 +431,23 @@ def explain_with_guardrails(
         )
         elapsed_ms = (time.monotonic() - started) * 1000.0
         if elapsed_ms > timeout_ms:
-            return AIExplanationOutcome(
-                response=baseline,
-                ai_mode="rules",
-                real_model_stages=(),
-                fallback_reason="model_timeout",
-                server_citations=list(policy_citations),
-            )
+            return _fallback("model_timeout")
 
-        validated = validate_and_render_output(
+        real_stages: list[RealModelStage] = (
+            ["explanation"] if model_response.used_real_model else []
+        )
+        return validate_and_render_output(
             model_response.raw_text,
             minimal_input=minimal,
             decision=decision,
             baseline=baseline,
             policy_citations=policy_citations,
-        )
-        real_stages = ("explanation",) if model_response.used_real_model else ()
-        return AIExplanationOutcome(
-            response=validated,
-            ai_mode=model_response.mode,
+            response_mode=_AI_TO_CONTRACT_MODE[model_response.mode],
             real_model_stages=real_stages,
-            fallback_reason=None,
-            server_citations=list(policy_citations),
         )
     except SensitiveInput:
-        return AIExplanationOutcome(
-            response=baseline,
-            ai_mode="rules",
-            real_model_stages=(),
-            fallback_reason="sensitive_input_blocked",
-            server_citations=list(policy_citations),
-        )
+        return _fallback("sensitive_input_blocked")
     except ModelClientError as exc:
-        return AIExplanationOutcome(
-            response=baseline,
-            ai_mode="rules",
-            real_model_stages=(),
-            fallback_reason=exc.reason_code,
-            server_citations=list(policy_citations),
-        )
+        return _fallback(exc.reason_code)
     except OutputValidationError as exc:
-        return AIExplanationOutcome(
-            response=baseline,
-            ai_mode="rules",
-            real_model_stages=(),
-            fallback_reason=exc.reason_code,
-            server_citations=list(policy_citations),
-        )
+        return _fallback(exc.reason_code)

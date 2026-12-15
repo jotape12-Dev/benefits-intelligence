@@ -14,10 +14,11 @@ from app.ai.client import (
     RulesModelClient,
 )
 from app.ai.guardrails import (
-    AIExplanationOutcome,
     MinimalModelInput,
     ModelExplanationSchema,
     OutputValidationError,
+    RealModelStage,
+    ResponseMode,
     allowed_actions_for_decision,
     build_minimal_model_input,
     classify_intent_with_fallback,
@@ -44,7 +45,6 @@ from app.ai.tools import (
 
 __all__ = [
     "ALLOWED_TOOLS",
-    "AIExplanationOutcome",
     "AIMode",
     "AIStage",
     "AtomicBudgetLedger",
@@ -63,7 +63,9 @@ __all__ = [
     "ModelTimeoutError",
     "ModelUnavailableError",
     "OutputValidationError",
+    "RealModelStage",
     "ReplayModelClient",
+    "ResponseMode",
     "RuleBasedIntentParser",
     "RulesModelClient",
     "ServerToolContext",
