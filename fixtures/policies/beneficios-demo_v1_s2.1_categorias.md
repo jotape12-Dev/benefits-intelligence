@@ -5,7 +5,7 @@ section: "2.1"
 title: "Compatibilidade de categoria entre carteira e estabelecimento"
 validFrom: "2026-01-01T00:00:00Z"
 validUntil: null
-categoria: "TODAS"
+category: "TODAS"
 ---
 
 # 2.1 Compatibilidade de categoria entre carteira e estabelecimento

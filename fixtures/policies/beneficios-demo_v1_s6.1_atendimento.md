@@ -5,7 +5,7 @@ section: "6.1"
 title: "Atendimento, resumo revisável e limites de privacidade"
 validFrom: "2026-01-01T00:00:00Z"
 validUntil: null
-categoria: "TODAS"
+category: "TODAS"
 ---
 
 # 6.1 Atendimento, resumo revisável e limites de privacidade

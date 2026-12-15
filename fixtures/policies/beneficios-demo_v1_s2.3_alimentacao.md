@@ -5,7 +5,7 @@ section: "2.3"
 title: "Escopo da carteira Alimentação"
 validFrom: "2026-01-01T00:00:00Z"
 validUntil: null
-categoria: "ALIMENTACAO"
+category: "ALIMENTACAO"
 ---
 
 # 2.3 Escopo da carteira Alimentação

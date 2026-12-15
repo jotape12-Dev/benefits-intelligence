@@ -5,7 +5,7 @@ section: "1.1"
 title: "Saldo por carteira e avaliação no instante da tentativa"
 validFrom: "2026-01-01T00:00:00Z"
 validUntil: null
-categoria: "TODAS"
+category: "TODAS"
 ---
 
 # 1.1 Saldo por carteira e avaliação no instante da tentativa

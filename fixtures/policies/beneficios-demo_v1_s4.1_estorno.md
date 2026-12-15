@@ -5,7 +5,7 @@ section: "4.1"
 title: "Estorno de compra aprovada"
 validFrom: "2026-01-01T00:00:00Z"
 validUntil: null
-categoria: "TODAS"
+category: "TODAS"
 ---
 
 # 4.1 Estorno de compra aprovada
