@@ -1,0 +1,2543 @@
+[
+  {
+    "unitCode": "unit-001",
+    "merchantId": "8871edcf-545b-4677-a2d7-5354864a6406",
+    "name": "Cantina Aurora Sul",
+    "category": "REFEICAO",
+    "neighborhood": "Bairro Aurora",
+    "coordinates": {
+      "lat": -23.547298,
+      "lon": -46.635238
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-11-18",
+    "volumeTier": "high",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": null,
+      "sun": {
+        "open": "11:00",
+        "close": "15:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-002",
+    "merchantId": "42268aa9-8c84-4494-90ee-75afd7bc0936",
+    "name": "Cantina Aurora Norte",
+    "category": "REFEICAO",
+    "neighborhood": "Bairro Aurora",
+    "coordinates": {
+      "lat": -23.549841,
+      "lon": -46.630859
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-06-27",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-003",
+    "merchantId": "1bf4362c-c42c-4ef1-8d2e-e062b69936f4",
+    "name": "Restaurante Central 03",
+    "category": "REFEICAO",
+    "neighborhood": "Parque Cedro",
+    "coordinates": {
+      "lat": -23.566513,
+      "lon": -46.645483
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-07-06",
+    "volumeTier": "high",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-004",
+    "merchantId": "90f9e350-7b45-4ac1-8b45-dd606966a7e1",
+    "name": "Cozinha Norte 04",
+    "category": "REFEICAO",
+    "neighborhood": "Jardim Brisa",
+    "coordinates": {
+      "lat": -23.53552,
+      "lon": -46.616663
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-03-20",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": {
+        "open": "11:00",
+        "close": "15:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-005",
+    "merchantId": "0f4020d5-86b1-4776-903c-7dd04896f6ef",
+    "name": "Refeitório Norte 05",
+    "category": "REFEICAO",
+    "neighborhood": "Centro Cívico",
+    "coordinates": {
+      "lat": -23.542076,
+      "lon": -46.630826
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-03-23",
+    "volumeTier": "high",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-006",
+    "merchantId": "ae4bc831-63dd-43aa-b635-c995b5780129",
+    "name": "Sabor Norte 06",
+    "category": "REFEICAO",
+    "neighborhood": "Setor Mirante",
+    "coordinates": {
+      "lat": -23.561863,
+      "lon": -46.618816
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-07-09",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": null,
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-007",
+    "merchantId": "6bff7099-cc66-4d8b-96d2-8285e27bb5f3",
+    "name": "Mesa Sul 07",
+    "category": "REFEICAO",
+    "neighborhood": "Bairro Aurora",
+    "coordinates": {
+      "lat": -23.550685,
+      "lon": -46.628333
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-09-03",
+    "volumeTier": "high",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": {
+        "open": "11:00",
+        "close": "15:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-008",
+    "merchantId": "2ffe2da6-3cc1-4f72-a4ae-0d7138e7e6ea",
+    "name": "Prato Sul 08",
+    "category": "REFEICAO",
+    "neighborhood": "Vila Horizonte",
+    "coordinates": {
+      "lat": -23.544372,
+      "lon": -46.617788
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-11-30",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-009",
+    "merchantId": "aec7f32b-7b76-4898-a842-0cca1ce24568",
+    "name": "Espaço Sul 09",
+    "category": "REFEICAO",
+    "neighborhood": "Parque Cedro",
+    "coordinates": {
+      "lat": -23.562998,
+      "lon": -46.643033
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-11-08",
+    "volumeTier": "high",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-010",
+    "merchantId": "b2afb984-456a-48b4-b1f6-d5e5593afeae",
+    "name": "Casa Leste 10",
+    "category": "REFEICAO",
+    "neighborhood": "Jardim Brisa",
+    "coordinates": {
+      "lat": -23.534587,
+      "lon": -46.624818
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-02-07",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": {
+        "open": "11:00",
+        "close": "15:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-011",
+    "merchantId": "fec18a79-f220-4aa8-8c4e-3ef8d62bc97d",
+    "name": "Cantina Leste 11",
+    "category": "REFEICAO",
+    "neighborhood": "Centro Cívico",
+    "coordinates": {
+      "lat": -23.557073,
+      "lon": -46.63379
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-11-07",
+    "volumeTier": "high",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": null,
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-012",
+    "merchantId": "686b677e-cee6-4825-8f2a-109fddec2087",
+    "name": "Bistrô Leste 12",
+    "category": "REFEICAO",
+    "neighborhood": "Setor Mirante",
+    "coordinates": {
+      "lat": -23.565609,
+      "lon": -46.615865
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-05-07",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-013",
+    "merchantId": "5babaf99-4843-4f7f-b0b6-69242c9dce5d",
+    "name": "Restaurante Oeste 13",
+    "category": "REFEICAO",
+    "neighborhood": "Bairro Aurora",
+    "coordinates": {
+      "lat": -23.543445,
+      "lon": -46.634717
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-07-21",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": {
+        "open": "11:00",
+        "close": "15:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-014",
+    "merchantId": "e8bd02b3-0a4a-4e90-b8b9-a63774a926bb",
+    "name": "Cozinha Oeste 14",
+    "category": "REFEICAO",
+    "neighborhood": "Vila Horizonte",
+    "coordinates": {
+      "lat": -23.556717,
+      "lon": -46.631508
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-05-15",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-015",
+    "merchantId": "71cdee41-8553-4907-992e-e8e0e172eba8",
+    "name": "Refeitório Oeste 15",
+    "category": "REFEICAO",
+    "neighborhood": "Parque Cedro",
+    "coordinates": {
+      "lat": -23.55781,
+      "lon": -46.64538
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-02-08",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-016",
+    "merchantId": "98cad095-6568-44bc-acf2-789cfbd09eb5",
+    "name": "Sabor da Praça 16",
+    "category": "REFEICAO",
+    "neighborhood": "Jardim Brisa",
+    "coordinates": {
+      "lat": -23.539053,
+      "lon": -46.614041
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-04-22",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": null,
+      "sun": {
+        "open": "11:00",
+        "close": "15:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-017",
+    "merchantId": "37618f1e-34ed-48fe-ab81-694a0c227ff6",
+    "name": "Mesa da Praça 17",
+    "category": "REFEICAO",
+    "neighborhood": "Centro Cívico",
+    "coordinates": {
+      "lat": -23.557899,
+      "lon": -46.622202
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-01-28",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-018",
+    "merchantId": "29f9f03f-9225-4010-b852-5dc43f2f7af8",
+    "name": "Prato da Praça 18",
+    "category": "REFEICAO",
+    "neighborhood": "Setor Mirante",
+    "coordinates": {
+      "lat": -23.55819,
+      "lon": -46.617444
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-05-22",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-019",
+    "merchantId": "195637aa-e80c-420a-b249-5570768dae4d",
+    "name": "Espaço do Parque 19",
+    "category": "REFEICAO",
+    "neighborhood": "Bairro Aurora",
+    "coordinates": {
+      "lat": -23.546782,
+      "lon": -46.630116
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-04-26",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": {
+        "open": "11:00",
+        "close": "15:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-020",
+    "merchantId": "0616acdf-5833-4ea0-9752-dcddda076906",
+    "name": "Casa do Parque 20",
+    "category": "REFEICAO",
+    "neighborhood": "Vila Horizonte",
+    "coordinates": {
+      "lat": -23.545174,
+      "lon": -46.626844
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-05-16",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-021",
+    "merchantId": "e105a3ee-cb01-44aa-8395-23298cf0c1d9",
+    "name": "Cantina do Parque 21",
+    "category": "REFEICAO",
+    "neighborhood": "Parque Cedro",
+    "coordinates": {
+      "lat": -23.56398,
+      "lon": -46.647504
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-09-14",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": null,
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-022",
+    "merchantId": "73ad5841-5ae5-4fd9-b370-2e9a58a20c82",
+    "name": "Bistrô Estação 22",
+    "category": "REFEICAO",
+    "neighborhood": "Jardim Brisa",
+    "coordinates": {
+      "lat": -23.539327,
+      "lon": -46.615698
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-11-22",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": {
+        "open": "11:00",
+        "close": "15:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-023",
+    "merchantId": "0698425a-19ff-4e4e-b313-05e82d2238f0",
+    "name": "Restaurante Estação 23",
+    "category": "REFEICAO",
+    "neighborhood": "Centro Cívico",
+    "coordinates": {
+      "lat": -23.557815,
+      "lon": -46.629609
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-02-02",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-024",
+    "merchantId": "7a8fe3ea-c302-429d-b4c5-83ead4e15445",
+    "name": "Cozinha Estação 24",
+    "category": "REFEICAO",
+    "neighborhood": "Setor Mirante",
+    "coordinates": {
+      "lat": -23.559507,
+      "lon": -46.623698
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-10-12",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-025",
+    "merchantId": "5811df4b-ea3a-4d2a-aadb-86528963dfb8",
+    "name": "Refeitório Jardim 25",
+    "category": "REFEICAO",
+    "neighborhood": "Bairro Aurora",
+    "coordinates": {
+      "lat": -23.550891,
+      "lon": -46.642988
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-10-12",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": {
+        "open": "11:00",
+        "close": "15:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-026",
+    "merchantId": "41d943ae-ff18-47ca-8abf-dbdedf5e2a90",
+    "name": "Sabor Jardim 26",
+    "category": "REFEICAO",
+    "neighborhood": "Vila Horizonte",
+    "coordinates": {
+      "lat": -23.552052,
+      "lon": -46.619741
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-11-09",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": null,
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-027",
+    "merchantId": "a6cf345f-8866-41b5-b75e-fd4be613af95",
+    "name": "Mesa Jardim 27",
+    "category": "REFEICAO",
+    "neighborhood": "Parque Cedro",
+    "coordinates": {
+      "lat": -23.56438,
+      "lon": -46.635196
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-04-07",
+    "volumeTier": "low",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-028",
+    "merchantId": "11717454-9ef5-4f83-8239-801c1e154031",
+    "name": "Prato Avenida 28",
+    "category": "REFEICAO",
+    "neighborhood": "Jardim Brisa",
+    "coordinates": {
+      "lat": -23.544479,
+      "lon": -46.615914
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-07-29",
+    "volumeTier": "low",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": {
+        "open": "11:00",
+        "close": "15:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-029",
+    "merchantId": "dc45e3e3-eefc-4b88-8e17-5a90603e5564",
+    "name": "Espaço Avenida 29",
+    "category": "REFEICAO",
+    "neighborhood": "Centro Cívico",
+    "coordinates": {
+      "lat": -23.544549,
+      "lon": -46.624913
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-08-31",
+    "volumeTier": "low",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-030",
+    "merchantId": "308cb059-71cb-4969-8432-f167fef6700f",
+    "name": "Casa Avenida 30",
+    "category": "REFEICAO",
+    "neighborhood": "Setor Mirante",
+    "coordinates": {
+      "lat": -23.567642,
+      "lon": -46.613456
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-04-06",
+    "volumeTier": "low",
+    "openingHours": {
+      "mon": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "tue": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "wed": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "thu": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "fri": {
+        "open": "11:00",
+        "close": "19:00"
+      },
+      "sat": {
+        "open": "11:00",
+        "close": "16:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-031",
+    "merchantId": "ca8dcd36-523f-4f67-865f-3c58092431f1",
+    "name": "Mercado Cedro Central",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Parque Cedro",
+    "coordinates": {
+      "lat": -23.539487,
+      "lon": -46.631021
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-06-07",
+    "volumeTier": "high",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-032",
+    "merchantId": "2c51e034-9517-4f2c-aa87-76248515bb29",
+    "name": "Mercado Cedro Oeste",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Parque Cedro",
+    "coordinates": {
+      "lat": -23.55728,
+      "lon": -46.618013
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-03-25",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-033",
+    "merchantId": "3cc80668-53f8-431a-b306-be1891df5130",
+    "name": "Mercearia Central 33",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Parque Cedro",
+    "coordinates": {
+      "lat": -23.565265,
+      "lon": -46.648684
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-08-19",
+    "volumeTier": "high",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-034",
+    "merchantId": "c5b9a73a-5efd-47a8-b412-ea454a2b285c",
+    "name": "Hortifruti Norte 34",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Jardim Brisa",
+    "coordinates": {
+      "lat": -23.534141,
+      "lon": -46.614879
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-03-05",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-035",
+    "merchantId": "afdadbc7-c6f8-4a3e-8070-95565eb29c9d",
+    "name": "Armazém Norte 35",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Centro Cívico",
+    "coordinates": {
+      "lat": -23.556362,
+      "lon": -46.629553
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-05-27",
+    "volumeTier": "high",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-036",
+    "merchantId": "8d3f7dc4-75c2-43a7-bd01-2425a76ae0ac",
+    "name": "Quitanda Norte 36",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Setor Mirante",
+    "coordinates": {
+      "lat": -23.569447,
+      "lon": -46.627795
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-05-19",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-037",
+    "merchantId": "8752d4cc-654a-4a5b-8eea-9579968a5815",
+    "name": "Despensa Sul 37",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Bairro Aurora",
+    "coordinates": {
+      "lat": -23.549435,
+      "lon": -46.642363
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-10-06",
+    "volumeTier": "high",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-038",
+    "merchantId": "0ad16549-d6aa-45e6-a7dd-81bea2b66d82",
+    "name": "Feira Sul 38",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Vila Horizonte",
+    "coordinates": {
+      "lat": -23.553894,
+      "lon": -46.622083
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-01-21",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-039",
+    "merchantId": "3ceaa6e8-6643-4f1c-825f-73bb4a72f7b2",
+    "name": "MiniMercado Sul 39",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Parque Cedro",
+    "coordinates": {
+      "lat": -23.55744,
+      "lon": -46.634308
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-05-04",
+    "volumeTier": "high",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-040",
+    "merchantId": "5a79a15c-daa4-4cce-bb57-7539c82aac44",
+    "name": "SuperSintético Leste 40",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Jardim Brisa",
+    "coordinates": {
+      "lat": -23.542439,
+      "lon": -46.614317
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-10-18",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-041",
+    "merchantId": "95514341-f6ee-4fd2-a49a-76f05eec0df2",
+    "name": "Mercado Leste 41",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Centro Cívico",
+    "coordinates": {
+      "lat": -23.542304,
+      "lon": -46.635825
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-04-07",
+    "volumeTier": "high",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-042",
+    "merchantId": "c79ac01e-19ab-4c17-9632-936fbe318846",
+    "name": "Empório Leste 42",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Setor Mirante",
+    "coordinates": {
+      "lat": -23.563538,
+      "lon": -46.616583
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-01-11",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-043",
+    "merchantId": "125ab8da-4798-4ab4-a87b-7beda3b6263e",
+    "name": "Mercearia Oeste 43",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Bairro Aurora",
+    "coordinates": {
+      "lat": -23.53911,
+      "lon": -46.629907
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-05-17",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-044",
+    "merchantId": "b701e78d-8afb-4b39-a395-c86dd76c74da",
+    "name": "Hortifruti Oeste 44",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Vila Horizonte",
+    "coordinates": {
+      "lat": -23.550799,
+      "lon": -46.618599
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-04-05",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-045",
+    "merchantId": "3c9e1208-26ae-43ec-b630-d7000fabe280",
+    "name": "Armazém Oeste 45",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Parque Cedro",
+    "coordinates": {
+      "lat": -23.554012,
+      "lon": -46.641703
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-10-05",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-046",
+    "merchantId": "f05f0b01-d6a1-48db-b772-fcf8d82354bb",
+    "name": "Quitanda da Praça 46",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Jardim Brisa",
+    "coordinates": {
+      "lat": -23.542901,
+      "lon": -46.624185
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-03-23",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-047",
+    "merchantId": "45139f21-b722-4572-ba99-1355a9a2e0d2",
+    "name": "Despensa da Praça 47",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Centro Cívico",
+    "coordinates": {
+      "lat": -23.550418,
+      "lon": -46.63697
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-04-05",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-048",
+    "merchantId": "7415411e-de83-47d4-aa99-e31085264e98",
+    "name": "Feira da Praça 48",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Setor Mirante",
+    "coordinates": {
+      "lat": -23.570636,
+      "lon": -46.615317
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-07-01",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-049",
+    "merchantId": "1d6a6baf-5026-4945-85a0-3369de6d3c72",
+    "name": "MiniMercado do Parque 49",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Bairro Aurora",
+    "coordinates": {
+      "lat": -23.538199,
+      "lon": -46.640142
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-05-10",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-050",
+    "merchantId": "32f54d19-d73a-4f8b-a003-9aaa75c156fa",
+    "name": "SuperSintético do Parque 50",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Vila Horizonte",
+    "coordinates": {
+      "lat": -23.556263,
+      "lon": -46.629675
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-04-25",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-051",
+    "merchantId": "1612f4af-d8d1-402e-b69a-ea4cd0ff97a3",
+    "name": "Mercado do Parque 51",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Parque Cedro",
+    "coordinates": {
+      "lat": -23.552912,
+      "lon": -46.641337
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-11-06",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-052",
+    "merchantId": "c414bb61-da36-4fee-a6ae-b351fd242b2d",
+    "name": "Empório Estação 52",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Jardim Brisa",
+    "coordinates": {
+      "lat": -23.53348,
+      "lon": -46.612825
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-07-20",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-053",
+    "merchantId": "489e41aa-d33c-42f0-b2a4-813146d6ddb9",
+    "name": "Mercearia Estação 53",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Centro Cívico",
+    "coordinates": {
+      "lat": -23.557426,
+      "lon": -46.624817
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-03-26",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-054",
+    "merchantId": "45182154-c326-463d-9f42-91400801b4e2",
+    "name": "Hortifruti Estação 54",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Setor Mirante",
+    "coordinates": {
+      "lat": -23.567282,
+      "lon": -46.623146
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-10-12",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-055",
+    "merchantId": "f81bb05b-5ffa-47a6-9b48-5b31d453c3af",
+    "name": "Armazém Jardim 55",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Bairro Aurora",
+    "coordinates": {
+      "lat": -23.552083,
+      "lon": -46.630966
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-11-09",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-056",
+    "merchantId": "0e41e7cf-f2cd-464e-9115-4fc40550f892",
+    "name": "Quitanda Jardim 56",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Vila Horizonte",
+    "coordinates": {
+      "lat": -23.545726,
+      "lon": -46.621963
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-11-09",
+    "volumeTier": "medium",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-057",
+    "merchantId": "0b5d1d07-f80c-4365-b525-7e13090685da",
+    "name": "Despensa Jardim 57",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Parque Cedro",
+    "coordinates": {
+      "lat": -23.565865,
+      "lon": -46.648342
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-08-17",
+    "volumeTier": "low",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": null
+    }
+  },
+  {
+    "unitCode": "unit-058",
+    "merchantId": "7733d48e-2127-4e23-bb92-2f1474c4cab0",
+    "name": "Feira Avenida 58",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Jardim Brisa",
+    "coordinates": {
+      "lat": -23.537688,
+      "lon": -46.613542
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2025-06-27",
+    "volumeTier": "low",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-059",
+    "merchantId": "5bd22bce-6765-48ff-85e0-c61c29c377bf",
+    "name": "MiniMercado Avenida 59",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Centro Cívico",
+    "coordinates": {
+      "lat": -23.551962,
+      "lon": -46.623866
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-05-02",
+    "volumeTier": "low",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  },
+  {
+    "unitCode": "unit-060",
+    "merchantId": "ee4de006-5f3e-44b4-a3ab-77bcaa894806",
+    "name": "SuperSintético Avenida 60",
+    "category": "ALIMENTACAO",
+    "neighborhood": "Setor Mirante",
+    "coordinates": {
+      "lat": -23.561455,
+      "lon": -46.624156
+    },
+    "timezone": "America/Sao_Paulo",
+    "openedAt": "2026-03-22",
+    "volumeTier": "low",
+    "openingHours": {
+      "mon": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "tue": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "wed": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "thu": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "fri": {
+        "open": "08:00",
+        "close": "20:00"
+      },
+      "sat": {
+        "open": "08:00",
+        "close": "18:00"
+      },
+      "sun": {
+        "open": "09:00",
+        "close": "14:00"
+      }
+    }
+  }
+]

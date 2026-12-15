@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://benefits-intelligence.local/contracts/aggregates.schema.json",
+  "title": "MerchantWindowAggregate",
+  "description": "Contrato de agregados por unidade, categoria e janela horária UTC para Merchant Intelligence (SPEC §8 M5). Regra de supressão k=5 aplicada sobre a contagem total de EVENTOS na janela: quando 1 <= totalEvents < 5, suppressedBelowMinDisclosure=true e todas as contagens granulares e lastAggregatedActivityAt são null. Limitação registrada: contagem de titulares distintos não é calculável no agregado porque ownerId é excluído por privacidade.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "source",
+    "merchantId",
+    "category",
+    "windowStartUtc",
+    "windowEndUtc",
+    "timezone",
+    "approvals",
+    "confirmedTechnicalFailures",
+    "operationalEligibleAttempts",
+    "personalDeclines",
+    "categoryDeclines",
+    "pendingOrExpiredCount",
+    "unknownCauses",
+    "lastAggregatedActivityAt",
+    "dataCoverageRatio",
+    "minDisclosureThreshold",
+    "suppressedBelowMinDisclosure",
+    "provenance"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "source": {
+      "type": "string",
+      "enum": ["SYNTHETIC", "JAVA_API"],
+      "description": "Origem da linha de agregado. O gerador M5 sempre emite SYNTHETIC."
+    },
+    "merchantId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identificador opaco da unidade (compatível com merchantId UUID do Java M1)."
+    },
+    "category": {
+      "type": "string",
+      "enum": ["ALIMENTACAO", "REFEICAO"]
+    },
+    "windowStartUtc": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Início inclusivo da janela horária em UTC (ISO-8601 terminando em Z)."
+    },
+    "windowEndUtc": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Fim exclusivo da janela horária em UTC (exatamente windowStartUtc + 1h)."
+    },
+    "timezone": {
+      "type": "string",
+      "const": "America/Sao_Paulo"
+    },
+    "approvals": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "Tentativas aprovadas (Java M1: status=APPROVED). Null quando suppressedBelowMinDisclosure=true."
+    },
+    "confirmedTechnicalFailures": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "Falhas técnicas confirmadas de terminal/adquirente (SIMULADO em M5; Java M1 atual não fornece). Null quando suppressedBelowMinDisclosure=true."
+    },
+    "operationalEligibleAttempts": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "Denominador da taxa de falha operacional (SPEC §8 M5.4): approvals + confirmedTechnicalFailures. Null quando suppressedBelowMinDisclosure=true."
+    },
+    "personalDeclines": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "Recusas pessoais (Java M1: INSUFFICIENT_FUNDS, PENDING_LIMIT_REACHED). Null quando suppressedBelowMinDisclosure=true."
+    },
+    "categoryDeclines": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "Recusas por categoria (Java M1: CATEGORY_MISMATCH). Null quando suppressedBelowMinDisclosure=true."
+    },
+    "pendingOrExpiredCount": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "Pendências, expirações e tentativas esgotadas (Java M1: PENDING_CONFIRMATION, EXPIRED, EXHAUSTED). Null quando suppressedBelowMinDisclosure=true."
+    },
+    "unknownCauses": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "Tentativas sem causa confirmada (Java M1: UNKNOWN). Null quando suppressedBelowMinDisclosure=true."
+    },
+    "lastAggregatedActivityAt": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "description": "Último instante agregado de atividade na janela (UTC), ou null se sem eventos ou suprimido."
+    },
+    "dataCoverageRatio": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0,
+      "description": "Cobertura de ingestão na janela (SIMULADO em M5) para distinguir falha global de ingestão de fechamento local."
+    },
+    "minDisclosureThreshold": {
+      "type": "integer",
+      "const": 5,
+      "description": "Limiar mínimo k=5 aplicado sobre total de eventos na janela (titulares distintos não é calculável sem ownerId)."
+    },
+    "suppressedBelowMinDisclosure": {
+      "type": "boolean",
+      "description": "True quando 1 <= totalEvents < 5 (contagens granulares ocultadas como null). False quando totalEvents == 0 ou totalEvents >= 5."
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["javaM1Provided", "simulatedInM5", "distinctOwnersLimitation"],
+      "properties": {
+        "javaM1Provided": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "simulatedInM5": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "distinctOwnersLimitation": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
