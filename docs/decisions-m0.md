@@ -23,3 +23,6 @@ Aprovados: V9 aditiva, `contracts/java-attempts.openapi.yaml`, mapeamento §6.2,
 - `ruleVersion` = `purchase-rules/1`. `merchantUnitId` não existe: usar `merchantId` (UUID) sem nome de loja (lacuna registrada).
 - Risco aceito e documentado: um estabelecimento que conheça o UUID de uma carteira pode gerar recusas no histórico do titular. Mitigação do MVP: só gravar se a carteira existir; sem notificação ao titular; limite por carteira fica como pendência para M5+ (registrar em docs/risks).
 - Ambiente: testes Java exigem `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.
+
+## D10 (CTO, 15/12/2026) — reasonCode em pendência com falha de confirmação
+Em `PENDING_CONFIRMATION` com último evento `CONFIRMATION_DECLINED/INSUFFICIENT_FUNDS` ou `CONFIRMATION_FAILED/CONFIRMATION_CODE_INVALID`, o diagnóstico mantém `status=PENDING_CONFIRMATION` e preenche `reasonCode` com o motivo do último evento (espelha a projeção do Java). Alternativa: reasonCode nulo + campo separado `confirmationReason` (descartada: duplica contrato). Custo: `reasonCode` em estado pendente não indica recusa terminal; a mensagem fixa deixa isso explícito.
