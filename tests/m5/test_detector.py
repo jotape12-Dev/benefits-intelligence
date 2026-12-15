@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from app.operations import (
+    MerchantAlert,
     MerchantReport,
     OpeningWindow,
     OperationalRate,
@@ -14,6 +15,7 @@ from app.operations import (
     WindowAggregate,
     aggregate_daily_24h,
 )
+from evals.m5_eval import GroundTruthIncident, evaluate_detector_split
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -203,6 +205,77 @@ class TestM5Detector(unittest.TestCase):
             end_date=date(2026, 10, 4),
         )
         self.assertEqual(alerts, [])
+
+    def test_m5_eval_episode_precision_ttd_window_close_and_half_open_end(self) -> None:
+        unit = _make_unit()
+        units = {unit.merchant_id: unit}
+        # M5-3: incidente [2026-11-10T03:00:00Z, 2026-11-11T03:00:00Z) = apenas dia local 2026-11-10 BRT
+        inc = GroundTruthIncident(
+            incident_id="INC-TEST-1",
+            incident_type="TERMINAL_OUTAGE",
+            is_positive=True,
+            split="test",
+            merchant_id=unit.merchant_id,
+            unit_code=unit.unit_code,
+            category="REFEICAO",
+            start_utc=datetime(2026, 11, 10, 3, 0, 0, tzinfo=UTC),
+            end_utc=datetime(2026, 11, 11, 3, 0, 0, tzinfo=UTC),
+        )
+        self.assertEqual(inc.start_local_date, date(2026, 11, 10))
+        self.assertEqual(inc.end_local_date_inclusive, date(2026, 11, 10))
+
+        alerts = [
+            MerchantAlert(
+                alert_id="a1",
+                merchant_id=unit.merchant_id,
+                unit_code=unit.unit_code,
+                category="REFEICAO",
+                volume_tier="high",
+                alert_class="TERMINAL_OUTAGE",
+                detector="rule",
+                detected_at_utc=datetime(2026, 11, 10, 13, 0, 0, tzinfo=UTC),
+                local_date=date(2026, 11, 10),
+                severity_score=30.0,
+                sample_size=25,
+                reference_size=100,
+                current_rate=0.3,
+                reference_rate=0.02,
+                delta_pp=28.0,
+                explanation="teste",
+            ),
+            MerchantAlert(
+                alert_id="a2-after-end",
+                merchant_id=unit.merchant_id,
+                unit_code=unit.unit_code,
+                category="REFEICAO",
+                volume_tier="high",
+                alert_class="VOLUME_DROP",
+                detector="rule",
+                detected_at_utc=datetime(2026, 11, 11, 13, 0, 0, tzinfo=UTC),
+                local_date=date(2026, 11, 11),
+                severity_score=40.0,
+                sample_size=5,
+                reference_size=40,
+                current_rate=0.12,
+                reference_rate=1.0,
+                delta_pp=-88.0,
+                explanation="falso",
+            ),
+        ]
+        res = evaluate_detector_split(
+            alerts=alerts,
+            incidents=[inc],
+            units=units,
+            split_name="test",
+            start_date=date(2026, 11, 10),
+            end_date=date(2026, 11, 12),
+        )
+        # M5-1: precisão principal por episódio consolidado = 1/2 = 0.5
+        self.assertEqual(res["episodePrecisionPrimary"]["truePositiveEpisodes"], 1)
+        self.assertEqual(res["episodePrecisionPrimary"]["totalConsolidatedEpisodes"], 2)
+        self.assertAlmostEqual(res["episodePrecisionPrimary"]["value"], 0.5)
+        # M5-2: TTD medido no fechamento da janela 24h (10/11 13:00Z + 24h = 11/11 13:00Z => 34h)
+        self.assertEqual(res["timeToDetectionHours"]["samples"], [34.0])
 
 
 if __name__ == "__main__":

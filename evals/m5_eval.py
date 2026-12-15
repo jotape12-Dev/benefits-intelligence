@@ -23,7 +23,7 @@ import sys
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -74,8 +74,10 @@ class GroundTruthIncident:
         return self.start_utc.astimezone(ZoneInfo("America/Sao_Paulo")).date()
 
     @property
-    def end_local_date(self) -> date:
-        return self.end_utc.astimezone(ZoneInfo("America/Sao_Paulo")).date()
+    def end_local_date_inclusive(self) -> date:
+        """M5-3: `endUtc` é exclusivo ([startUtc, endUtc)); subtrai 1us para não estender +1 dia."""
+        effective_end = self.end_utc - timedelta(microseconds=1)
+        return effective_end.astimezone(ZoneInfo("America/Sao_Paulo")).date()
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,6 +161,11 @@ def _to_episode(batch: list[MerchantAlert]) -> ConsolidatedEpisodeAlert:
     )
 
 
+def _alert_available_at_utc(alert: MerchantAlert) -> datetime:
+    """M5-2: instante em que o alerta da janela 24h realmente poderia existir (fechamento da janela)."""
+    return alert.detected_at_utc + timedelta(hours=24)
+
+
 def _alert_matches_incident(alert: MerchantAlert, inc: GroundTruthIncident) -> bool:
     if not inc.is_positive or inc.merchant_id is None:
         return False
@@ -167,7 +174,7 @@ def _alert_matches_incident(alert: MerchantAlert, inc: GroundTruthIncident) -> b
         return False
     if alert.merchant_id != inc.merchant_id:
         return False
-    return inc.start_local_date <= alert.local_date <= inc.end_local_date
+    return inc.start_local_date <= alert.local_date <= inc.end_local_date_inclusive
 
 
 def _episode_matches_incident(ep: ConsolidatedEpisodeAlert, inc: GroundTruthIncident) -> bool:
@@ -178,8 +185,8 @@ def _episode_matches_incident(ep: ConsolidatedEpisodeAlert, inc: GroundTruthInci
         return False
     if ep.merchant_id != inc.merchant_id:
         return False
-    # Sobreposição de intervalos de datas locais
-    return ep.first_local_date <= inc.end_local_date and ep.last_local_date >= inc.start_local_date
+    # Sobreposição de intervalos de datas locais [start, end_inclusive]
+    return ep.first_local_date <= inc.end_local_date_inclusive and ep.last_local_date >= inc.start_local_date
 
 
 def evaluate_detector_split(
@@ -197,14 +204,16 @@ def evaluate_detector_split(
     pos_incidents = [
         inc
         for inc in incidents
-        if inc.is_positive and inc.start_local_date <= end_date and inc.end_local_date >= start_date
+        if inc.is_positive
+        and inc.start_local_date <= end_date
+        and inc.end_local_date_inclusive >= start_date
     ]
     neg_incidents = [
         inc
         for inc in incidents
         if not inc.is_positive
         and inc.start_local_date <= end_date
-        and inc.end_local_date >= start_date
+        and inc.end_local_date_inclusive >= start_date
     ]
 
     # 1. Precisão@10 diária (expondo contagens exatas quando houver < 10 alertas)
@@ -243,21 +252,27 @@ def evaluate_detector_split(
         ]
         if matching_alerts:
             detected_incident_ids.add(inc.incident_id)
-            first_alert = min(matching_alerts, key=lambda x: x.detected_at_utc)
-            delta_h = max((first_alert.detected_at_utc - inc.start_utc).total_seconds() / 3600.0, 0.0)
+            first_alert = min(matching_alerts, key=_alert_available_at_utc)
+            # M5-2: tempo até detecção medido no fechamento da janela 24h (quando o alerta existe)
+            delta_h = max(
+                (_alert_available_at_utc(first_alert) - inc.start_utc).total_seconds() / 3600.0,
+                0.0,
+            )
             detection_hours.append(round(delta_h, 2))
         for idx, ep in enumerate(episodes):
             if _episode_matches_incident(ep, inc):
                 matched_episode_idxs.add(idx)
 
+    true_episodes_count = len(matched_episode_idxs)
     false_episodes = [ep for idx, ep in enumerate(episodes) if idx not in matched_episode_idxs]
+    episode_precision = (true_episodes_count / len(episodes)) if episodes else None
     fp_per_100_unit_days = round((len(false_episodes) / unit_days) * 100.0, 4) if unit_days > 0 else None
 
     # Falsos alertas especificamente sobre controles negativos (feriado / saldo)
     neg_control_fps = 0
     for neg in neg_incidents:
         for a in alerts:
-            if neg.start_local_date <= a.local_date <= neg.end_local_date:
+            if neg.start_local_date <= a.local_date <= neg.end_local_date_inclusive:
                 if neg.merchant_id is None or a.merchant_id == neg.merchant_id:
                     neg_control_fps += 1
 
@@ -281,11 +296,21 @@ def evaluate_detector_split(
         "split": split_name,
         "dateRange": f"{start_date.isoformat()}..{end_date.isoformat()}",
         "dataProvenance": "SYNTHETIC_SEED_20261215",
+        "statisticalPowerNote": (
+            f"Baixa potência estatística (n={len(pos_incidents)} incidentes positivos no split); "
+            "reportar contagens absolutas, sem alegar ganho percentual conclusivo."
+        ),
         "unitDays": unit_days,
         "positiveIncidents": len(pos_incidents),
         "detectedIncidents": len(detected_incident_ids),
         "incidentCoverage": round(recall, 4) if recall is not None else None,
-        "precisionAt10Daily": {
+        "episodePrecisionPrimary": {
+            "value": round(episode_precision, 4) if episode_precision is not None else None,
+            "truePositiveEpisodes": true_episodes_count,
+            "totalConsolidatedEpisodes": len(episodes),
+        },
+        "precisionAt10DailySecondaryRawAlerts": {
+            "note": "Métrica secundária sobre alertas diários brutos (mesmo episódio em vários dias gera múltiplos TPs).",
             "value": round(precision_at_10, 4) if precision_at_10 is not None else None,
             "truePositives": top10_tp,
             "totalAlertsEvaluated": top10_total,
@@ -296,6 +321,7 @@ def evaluate_detector_split(
         "falseAlertsPer100UnitDays": fp_per_100_unit_days,
         "negativeControlFalseAlerts": neg_control_fps,
         "timeToDetectionHours": {
+            "definition": "Horas desde startUtc do incidente até o fechamento da janela de 24h do 1º alerta compatível.",
             "mean": round(statistics.mean(detection_hours), 2) if detection_hours else None,
             "median": round(statistics.median(detection_hours), 2) if detection_hours else None,
             "samples": detection_hours,
@@ -356,18 +382,20 @@ def main() -> int:
             ),
         }
 
-    # Decisão honesta no split de teste com mesmo orçamento de revisão (top-10 diário)
+    # M5-4: manter KEEP_RULE como baseline auditável (baixa potência com n=4 positivos/split;
+    # mesma cobertura 2/4 e 0/2 em categoria/horário).
     rule_test = results["detectors"]["rule"]["test"]
     mad_test = results["detectors"]["robust_mad"]["test"]
     rule_cov = rule_test["incidentCoverage"] or 0.0
     mad_cov = mad_test["incidentCoverage"] or 0.0
-    rule_p10 = rule_test["precisionAt10Daily"]["value"] or 0.0
-    mad_p10 = mad_test["precisionAt10Daily"]["value"] or 0.0
-    if mad_cov > rule_cov and mad_p10 >= rule_p10:
+    rule_ep_prec = rule_test["episodePrecisionPrimary"]["value"] or 0.0
+    mad_ep_prec = mad_test["episodePrecisionPrimary"]["value"] or 0.0
+    if mad_cov > rule_cov and mad_ep_prec >= rule_ep_prec:
         results["recommendation"] = "ADOPT_ROBUST_MAD"
     else:
         results["recommendation"] = (
-            "KEEP_RULE (detector robusto não superou a regra no mesmo orçamento de revisão)"
+            "KEEP_RULE (baseline auditável mantida: baixa potência estatística com n=4 positivos/split "
+            "e mesma cobertura de incidentes entre regra e Mediana/MAD)"
         )
 
     rendered = json.dumps(results, indent=2, ensure_ascii=False)
