@@ -48,12 +48,16 @@ def call(method: str, path: str, body: Any) -> httpx.Response:
 @pytest.mark.parametrize("method,path,body", ROUTES)
 def test_retry_after_follows_window(clock: list[float], method: str, path: str, body: Any) -> None:
     assert call(method, path, body).status_code == 200
+    ids = set()
     for elapsed, expected in [(0.0, "60"), (20.5, "40"), (59.9, "1")]:
         clock[0] = 1000.0 + elapsed
         response = call(method, path, body)
         assert response.status_code == 429
         assert response.headers["content-type"] == "application/json"
         assert response.headers["retry-after"] == expected
+        request_id = UUID(response.json()["requestId"])
+        assert request_id.version == 4 and request_id not in ids
+        ids.add(request_id)
     clock[0] = 1060.0
     assert call(method, path, body).status_code == 200
 

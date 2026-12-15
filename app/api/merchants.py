@@ -2,6 +2,7 @@ import asyncio
 import sqlite3
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
@@ -30,6 +31,7 @@ MESSAGES = {
 
 
 class MerchantsError(Contract):
+    request_id: str
     code: Literal[401, 403, 422, 429, 503]
     message: str
 
@@ -51,9 +53,11 @@ class Merchants(Contract):
 
 
 def refusal(code: int, retry_after: int = 60) -> JSONResponse:
-    body = MerchantsError.model_validate({"code": code, "message": MESSAGES[code]})
+    body = MerchantsError.model_validate(
+        {"requestId": str(uuid4()), "code": code, "message": MESSAGES[code]}
+    )
     headers = {"Retry-After": str(retry_after)} if code == 429 else None
-    return JSONResponse(body.model_dump(), status_code=code, headers=headers)
+    return JSONResponse(body.model_dump(by_alias=True), status_code=code, headers=headers)
 
 
 ERRORS: dict[int | str, dict[str, Any]] = {

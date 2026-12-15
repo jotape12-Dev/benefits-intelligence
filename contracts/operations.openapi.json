@@ -113,9 +113,14 @@
           "message": {
             "title": "Message",
             "type": "string"
+          },
+          "requestId": {
+            "title": "Requestid",
+            "type": "string"
           }
         },
         "required": [
+          "requestId",
           "code",
           "message"
         ],

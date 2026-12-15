@@ -61,9 +61,14 @@ def error(
 async def invalid_input(request: Request, exc: Exception) -> Response:
     if not isinstance(exc, RequestValidationError):
         raise exc
-    if request.url.path in {"/v1/diagnoses", "/v1/diagnoses/stream", "/v1/attempts"}:
+    if request.url.path in {
+        "/v1/diagnoses",
+        "/v1/diagnoses/stream",
+        "/v1/attempts",
+        "/v1/merchants/nearby",
+    }:
         return error(422, monotonic_ns())
-    if request.url.path.startswith(("/v1/ops/", "/v1/merchants/")):
+    if request.url.path.startswith("/v1/ops/"):
         return JSONResponse({"code": 422, "message": "Entrada inválida."}, status_code=422)
     return await request_validation_exception_handler(request, exc)
 

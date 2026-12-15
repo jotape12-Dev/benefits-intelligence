@@ -3,6 +3,7 @@ import logging
 from datetime import date
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 import httpx
 import pytest
@@ -101,7 +102,8 @@ def test_status() -> None:
 def test_refusals(params: dict[str, Any], token: str | None, code: int) -> None:
     response = get(params, token)
     assert response.status_code == code
-    assert response.json().keys() == {"code", "message"}
+    assert response.json().keys() == {"code", "message", "requestId"}
+    assert UUID(response.json()["requestId"]).version == 4
 
 
 def test_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
