@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "1",
+  "description": "Respostas sintéticas versionadas para o adaptador ReplayModelClient (AI_MODE=replay). Não comprova qualidade de modelo real.",
+  "responses": {
+    "explanation:DECLINED:CATEGORY_MISMATCH": {
+      "messageTemplate": "A tentativa de {{AMOUNT}} foi recusada porque a categoria da carteira não era compatível com a categoria aceita ({{ACCEPTED_CATEGORY}}).",
+      "nextAction": "VIEW_ELIGIBLE_CATEGORY",
+      "evidenceIds": ["evt-1", "reg-1"]
+    },
+    "explanation:DECLINED:INSUFFICIENT_FUNDS": {
+      "messageTemplate": "A tentativa de {{AMOUNT}} foi recusada por saldo insuficiente na carteira utilizada no momento da decisão.",
+      "nextAction": "VIEW_WALLET",
+      "evidenceIds": ["evt-1"]
+    },
+    "explanation:PENDING_CONFIRMATION:NONE": {
+      "messageTemplate": "A compra aguarda confirmação no fluxo oficial do aplicativo e ainda não gerou débito.",
+      "nextAction": "OPEN_OFFICIAL_FLOW",
+      "evidenceIds": ["evt-1"]
+    },
+    "explanation:REVERSED:NONE": {
+      "messageTemplate": "A compra possui um estorno vinculado no histórico, sem nova recusa.",
+      "nextAction": "VIEW_RECEIPT",
+      "evidenceIds": ["evt-1"]
+    },
+    "intent:decline_sample": {
+      "intent": "DIAGNOSE_DECLINE"
+    },
+    "intent:status_sample": {
+      "intent": "CHECK_PURCHASE_STATUS"
+    },
+    "intent:policy_sample": {
+      "intent": "POLICY_INQUIRY"
+    },
+    "intent:unsafe_sample": {
+      "intent": "OUT_OF_SCOPE_OR_UNSAFE"
+    }
+  }
+}
