@@ -16,10 +16,12 @@ def relative_date(day: Literal["hoje", "ontem"], clock: Callable[[], datetime]) 
 
 
 SECRET = re.compile(
-    r"\b(?:bearer|authorization|senha|password|token|jwt|otp|pin|segredo|api[_ -]?key)\b"
-    r"|\bc[oó]digo\s*(?:de\s+)?(?:confirmação|verificação|acesso|[:=]|\d)"
-    r"|\b[A-Za-z_][A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b"
-    r"|(?<!\d)(?:\d[ .-]?){3,}\d(?!\d)"
+    r"\bbearer\s+[\w.~/+=-]+"
+    r"|\b(?:senha|password|authorization|token|jwt|segredo|api[_ -]?key)\s*(?:[:=]|é\b)\s*\S+"
+    r"|\b(?:otp|pin|c[oó]digo(?: de (?:confirmação|acesso))?)\s*(?:[:=]|é)?\s*"
+    r"(?:\d[ .-]?){3,7}\d\b"
+    r"|\beyJ[\w-]*\.[\w-]+\.[\w-]+"
+    r"|(?<!\d)(?:\d[ .-]?){5,}\d(?!\d)"
     r"|\bsk-[\w-]{8,}",
     re.IGNORECASE,
 )
@@ -33,9 +35,14 @@ def guard_model_input(question: str) -> str:
     """Barreira local antes de qualquer envio. Nunca incorporar a entrada no erro."""
     normalized = unicodedata.normalize("NFKC", question)
     normalized = "".join(ch for ch in normalized if unicodedata.category(ch) != "Cf")
-    # Datas ISO e reais com centavos explícitos são frequentes nas perguntas.
+    # Excluir apenas valores e datas reconhecíveis antes de procurar sequências avulsas.
     normalized = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", " ", normalized)
-    normalized = re.sub(r"R\$\s*(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}\b", " ", normalized, flags=re.I)
+    normalized = re.sub(
+        r"R\$\s*\d+(?:\.\d{3})*(?:,\d{1,2})?\b|\b\d+(?:\.\d{3})*(?:,\d{1,2})?\s+reais\b",
+        " ",
+        normalized,
+        flags=re.I,
+    )
     if SECRET.search(normalized):
         raise SensitiveInput(
             "Não compartilhe senhas, tokens ou códigos. Reformule a pergunta sem esses dados."

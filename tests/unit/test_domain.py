@@ -88,7 +88,9 @@ def test_money_and_dates() -> None:
         "eyJhbGciOiJ.none.sig",
         "senha: abc",
         "Bearer test",
-        "meu OTP",
+        "meu OTP é 0456",
+        "código de confirmação: 102030",
+        "PIN 1234",
         "sk-abcdefgh",
     ],
 )
@@ -114,3 +116,19 @@ def test_pending_confirmation_declined() -> None:
     )
     assert answer.status == Status.PENDING_CONFIRMATION and answer.reason_code is None
     assert "R$ 150,00" in answer.message and "aguarda confirmação" in answer.message
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Por que minha compra de R$ 1200 não passou?",
+        "Qual regra de categoria valia em março de 2026?",
+        "Qual o valor que pede código de confirmação?",
+        "Meu OTP expirou, o que faço?",
+        "Há limite de 1500 reais?",
+        "Esqueci minha senha",
+        "R$ 123456 e 123456 reais",
+    ],
+)
+def test_legitimate_topics(text: str) -> None:
+    assert guard_model_input(text) == text
