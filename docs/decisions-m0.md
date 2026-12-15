@@ -13,3 +13,13 @@ Base: revisão crítica `docs/spec-review.md` (branch feat/spec-review, eabecd4)
 | D7 | `make seed` usa só endpoints oficiais do Java (créditos/compras) e o seed local existente; relógio controlado só em testes (MutableClock) — nenhum endpoint de relógio na API. | Endpoint de avanço de relógio | EXPIRED/fuso cobertos por teste, não por demo ao vivo. |
 | D8 | Variante C: modo `live` só com modelo local/credencial autorizada; senão `replay` + `live não avaliado`. Matriz de wheels Python 3.15.3 validada em `make doctor`/CI (Forja). | — | MVP fecha com A e B reais e C em replay. |
 | D9 | Texto do usuário contradiz a tentativa selecionada (ex.: valor diferente) → `NEEDS_SELECTION` (pedir confirmação), sem explicar o motivo. `EXPLAINED` exige evidência completa; evidência parcial → `STATUS_ONLY`. A SPEC não fixa o outcome da contradição; decisão do CTO a partir da proposta da Forja. | Novo outcome `NEEDS_CONFIRMATION` | Reaproveita o contrato existente; a UI precisa distinguir "escolha" de "confirme" pelo campo `candidates`. |
+
+## Aprovação do contrato Java (CTO, após docs/discovery-java.md @56b80ab)
+Aprovados: V9 aditiva, `contracts/java-attempts.openapi.yaml`, mapeamento §6.2, padrão D1 §6.3, replay §6.4.
+- (a) Status do EVENTO separado do status da TENTATIVA; confirmação com saldo insuficiente = evento `CONFIRMATION_DECLINED`/INSUFFICIENT_FUNDS e a tentativa segue `PENDING_CONFIRMATION`. Substitui a redação ambígua de D3.
+- (b) OTP errado = evento `CONFIRMATION_FAILED`/`CONFIRMATION_CODE_INVALID`, sem mudar estado; nunca expor o código.
+- (c) Falha ao gravar a recusa: manter o mesmo 422 financeiro, métrica `attempt_evidence_unavailable`, sem evento falso; o diagnóstico responde "evidência indisponível" (UNKNOWN), nunca inventa causa.
+- (d) Compras/estornos anteriores à V9 ficam sem tentativa; não reconstruir histórico.
+- `ruleVersion` = `purchase-rules/1`. `merchantUnitId` não existe: usar `merchantId` (UUID) sem nome de loja (lacuna registrada).
+- Risco aceito e documentado: um estabelecimento que conheça o UUID de uma carteira pode gerar recusas no histórico do titular. Mitigação do MVP: só gravar se a carteira existir; sem notificação ao titular; limite por carteira fica como pendência para M5+ (registrar em docs/risks).
+- Ambiente: testes Java exigem `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.
