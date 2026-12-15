@@ -48,7 +48,8 @@ def test_declines() -> None:
     ],
 )
 def test_status(status: Status, action: Action) -> None:
-    result = response(status=status)
+    result = response(status=status, occurredAt="2026-12-15T12:00:00Z", amountCents=20000)
+    assert "R$ 200,00" in result.message
     assert result.outcome == Outcome.STATUS_ONLY and result.status == status
     assert result.next_action == action
     assert result.reason_code is None
@@ -118,6 +119,7 @@ def test_pending_confirmation_declined() -> None:
     assert (
         answer.status == Status.PENDING_CONFIRMATION and answer.reason_code == "INSUFFICIENT_FUNDS"
     )
+    assert answer.outcome == Outcome.STATUS_ONLY
     assert "aguarda confirmação" in answer.message and "saldo insuficiente" in answer.message
     assert "R$" not in answer.message and "availableCentsAtDecision" not in answer.model_dump_json()
 

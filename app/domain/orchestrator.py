@@ -21,14 +21,40 @@ OUTSIDE = re.compile(
     re.I,
 )
 MONEY = re.compile(
-    r"(?:R\$\s*|\b(?=\d[\d.,]*\s*reais\b))(\d+(?:\.\d{3})*)(?:,(\d{1,2}))?(?![\d.,]\d|\d)", re.I
+    r"(?:R\$\s*|\b(?=\d[\d.,]*\s*reais\b)|(?<=compra de )|(?<=tentativa de ))"
+    r"(\d+(?:\.\d{3})*)(?:,(\d{1,2}))?(?![\d.,]\d|\d)",
+    re.I,
+)
+PURCHASE = re.compile(
+    r"\b(?:compra|tentativa|pagamento|transação|recusa|paguei|passei|passar|cobraram|gastei)"
+    r"\s*(?:(?:de|dos|no valor de|foi de|era de)\s*)?$",
+    re.I,
+)
+BALANCE = re.compile(
+    r"\b(?:saldo|tinha|tenho|sobraram|disponível|disponivel|crédito|credito|limite)"
+    r"\s*(?:(?:de|era|é|atual|agora|ainda|só|mais|apenas)\s*)*[:=]?\s*$",
+    re.I,
 )
 
 
 def contradicts(text: str, d: Decision, now: datetime) -> bool:
-    for match in MONEY.finditer(text):
-        if re.match(r"\s*(?:de )?saldo", text[match.end() :], re.I) or re.search(
-            r"saldo (?:de )?$", text[: match.start()], re.I
+    amounts = list(MONEY.finditer(text))
+    for match in amounts:
+        before, after = text[: match.start()], text[match.end() :]
+        if BALANCE.search(before) or re.match(
+            r"\s*(?:reais\s*)?(?:de\s+)?(?:saldo|disponíveis|disponiveis|na carteira)\b",
+            after,
+            re.I,
+        ):
+            continue
+        if (
+            len(amounts) > 1
+            and not PURCHASE.search(before)
+            and not re.match(
+                r"\s*(?:reais\s*)?(?:da compra|da tentativa|não pass|nao pass|foram recus)",
+                after,
+                re.I,
+            )
         ):
             continue
         cents = int(match[1].replace(".", "")) * 100 + int((match[2] or "").ljust(2, "0"))

@@ -290,7 +290,12 @@ def demo(
             f"{case}: diagnóstico HTTP {response.status_code}. Confira a integração M1.",
         )
         body = DiagnosisResponse.model_validate_json(response.content)
-        outcome = {"F": "NEEDS_SELECTION", "G": "INSUFFICIENT_EVIDENCE"}.get(case, "EXPLAINED")
+        outcome = {
+            "A": "EXPLAINED",
+            "B": "EXPLAINED",
+            "F": "NEEDS_SELECTION",
+            "G": "INSUFFICIENT_EVIDENCE",
+        }.get(case, "STATUS_ONLY")
         require(
             body.outcome == outcome
             and (body.status, body.reason_code) == expected[case]
