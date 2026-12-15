@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://benefits-intelligence.local/contracts/ops-alerts.schema.json",
+  "title": "OpsAlert",
+  "description": "Um alerta por linha JSONL. O detector emite OPEN com version 1 e ID estável por unidade, categoria, sinal e janela. Apenas a fila operacional muda estado e versão. Textos gerados por modelos fixos de apresentação de agregados, sem relatos brutos, dados de titulares, coordenadas ou decisões automáticas.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion", "id", "merchantId", "category", "signal", "sampleSize", "trend",
+    "updatedAt", "observedFact", "suggestedHypothesis", "nextCheck", "evidence", "state", "version"
+  ],
+  "properties": {
+    "schemaVersion": {"const": "1.0.0"},
+    "id": {"type": "string", "format": "uuid", "description": "UUID estável do alerta."},
+    "merchantId": {"type": "string", "format": "uuid", "description": "Unidade em fixtures/m5/units.json."},
+    "category": {"enum": ["ALIMENTACAO", "REFEICAO"]},
+    "signal": {
+      "enum": ["TECHNICAL_FAILURE_RATE", "CATEGORY_MISMATCH", "ACTIVITY_DROP", "REPORT_CLUSTER", "DATA_COVERAGE"]
+    },
+    "sampleSize": {
+      "type": "integer", "minimum": 0,
+      "description": "Denominador ou volume publicável na janela atual para o sinal. Zero observado é permitido. Nunca reconstruir contagens suprimidas nem tratar ausência de cobertura como volume zero."
+    },
+    "trend": {"enum": ["UP", "DOWN", "STABLE", "UNKNOWN"]},
+    "updatedAt": {"$ref": "#/$defs/instant"},
+    "observedFact": {"$ref": "#/$defs/summary"},
+    "suggestedHypothesis": {"$ref": "#/$defs/summary"},
+    "nextCheck": {"$ref": "#/$defs/summary"},
+    "state": {"enum": ["OPEN", "IN_REVIEW", "CONFIRMED", "DISMISSED", "RESOLVED"]},
+    "version": {"type": "integer", "minimum": 1},
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Agregados publicáveis, sem identificador de evento individual. Janela [início, fim). Campos indisponíveis ou suprimidos ficam nulos. Taxa sem denominador fica nula.",
+      "required": [
+        "source", "windowStartUtc", "windowEndUtc", "metric", "observedValue",
+        "referenceValue", "referenceSampleSize", "dataCoverageRatio"
+      ],
+      "properties": {
+        "source": {"enum": ["SYNTHETIC", "JAVA_API"]},
+        "windowStartUtc": {"$ref": "#/$defs/instant"},
+        "windowEndUtc": {"$ref": "#/$defs/instant"},
+        "metric": {"enum": ["RATE", "COUNT"]},
+        "observedValue": {"$ref": "#/$defs/value"},
+        "referenceValue": {"$ref": "#/$defs/value"},
+        "referenceSampleSize": {"type": ["integer", "null"], "minimum": 0},
+        "dataCoverageRatio": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "confirmedTechnicalFailures": {"type": ["integer", "null"], "minimum": 0},
+        "categoryDeclines": {"type": ["integer", "null"], "minimum": 0},
+        "reportCount": {"type": ["integer", "null"], "minimum": 0},
+        "detectorVersion": {"type": "string", "minLength": 1, "maxLength": 64}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"metric": {"const": "RATE"}}},
+          "then": {"properties": {"observedValue": {"maximum": 1}, "referenceValue": {"maximum": 1}}}
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"sampleSize": {"const": 0}, "evidence": {"properties": {"metric": {"const": "RATE"}}}}},
+      "then": {"properties": {"evidence": {"properties": {"observedValue": {"type": "null"}}}}}
+    }
+  ],
+  "$defs": {
+    "instant": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "summary": {"type": "string", "minLength": 1, "maxLength": 320, "pattern": "\\S"},
+    "value": {"type": ["number", "null"], "minimum": 0}
+  }
+}
