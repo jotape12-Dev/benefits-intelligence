@@ -129,12 +129,15 @@ def explain(decision: Decision, request_id: str) -> DiagnosisResponse:
         message, action = STATUS_RULES[status]
         if reason:
             evidence.fields.append("reasonCode")
-        if decision.occurred_at and decision.amount_cents is not None:
-            outcome = Outcome.EXPLAINED
+        if decision.amount_cents is not None:
             evidence.fields.append("amountCents")
-            message = message.replace("A compra", f"A compra de {reais(decision.amount_cents)}")
-            if status == Status.REVERSED:
-                message = f"Há um estorno vinculado à compra de {reais(decision.amount_cents)}."
+            value = reais(decision.amount_cents)
+            if status in {Status.EXHAUSTED, Status.EXPIRED}:
+                message = f"Compra de {value}. {message}"
+            elif status == Status.REVERSED:
+                message = f"Há um estorno vinculado à compra de {value}."
+            else:
+                message = message.replace("A compra", f"A compra de {value}")
 
     sources: list[DecisionEvidence | PolicyEvidence] = [evidence]
     if status == Status.PENDING_CONFIRMATION and confirmation:
@@ -143,9 +146,6 @@ def explain(decision: Decision, request_id: str) -> DiagnosisResponse:
         sources.append(failure)
         if confirmation == Reason.INSUFFICIENT_FUNDS:
             message += " A confirmação falhou por saldo insuficiente naquele momento."
-            if decision.available_cents_at_decision is not None:
-                failure.fields.append("availableCentsAtDecision")
-                message += f" Saldo na confirmação: {reais(decision.available_cents_at_decision)}."
         else:
             message += " A última confirmação não foi validada."
     return DiagnosisResponse(

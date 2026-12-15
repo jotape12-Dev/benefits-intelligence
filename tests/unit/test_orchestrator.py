@@ -127,7 +127,8 @@ def test_matrix(case: str, java: FakeJavaClient) -> None:
         return
     assert body["status"] == expected and body["nextAction"] == action
     assert body["reasonCode"] == decision.reason_code
-    assert body["outcome"] == "EXPLAINED" and body["attemptId"] == A
+    assert body["outcome"] == ("EXPLAINED" if case in "AB" else "STATUS_ONLY")
+    assert body["attemptId"] == A
     assert body["evidence"][0]["id"] == decision.event_id
     if case == "A":
         assert all(v in body["message"] for v in ("alimentação", "refeição", "R$ 82,00"))
@@ -164,7 +165,9 @@ def test_states(java: FakeJavaClient, status: str, reason: str | None) -> None:
         assert body["outcome"] == "INSUFFICIENT_EVIDENCE"
     else:
         assert body["status"] == status and body["reasonCode"] == reason
-        assert body["outcome"] == ("STATUS_ONLY" if reason is None else "EXPLAINED")
+        assert body["outcome"] == (
+            "EXPLAINED" if status == "DECLINED" and reason else "STATUS_ONLY"
+        )
 
 
 def test_pagination(java: FakeJavaClient) -> None:
@@ -242,3 +245,17 @@ def test_h4_identity_from_java_only(java: FakeJavaClient) -> None:
     assert result.status_code == 200 and result.json()["outcome"] == "INSUFFICIENT_EVIDENCE"
     assert A not in result.text and "colab-ana" not in result.text
     assert java.calls == [("GET", PATH)]
+
+
+@pytest.mark.parametrize(
+    ("text", "outcome"),
+    [
+        ("Por que minha compra de R$ 82,00 falhou se eu tinha R$ 350,00?", "EXPLAINED"),
+        ("Achei que tinha 50 reais. Por que a compra de R$ 82 falhou?", "EXPLAINED"),
+        ("Saldo de R$ 82 e tentativa de R$ 90,00", "NEEDS_SELECTION"),
+        ("Paguei 79 reais e tinha R$ 82.", "NEEDS_SELECTION"),
+        ("Minha compra de 83,01 falhou", "NEEDS_SELECTION"),
+    ],
+)
+def test_purchase_amount(java: FakeJavaClient, text: str, outcome: str) -> None:
+    assert post(question=text, attemptId=A).json()["outcome"] == outcome

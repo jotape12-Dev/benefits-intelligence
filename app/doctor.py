@@ -43,7 +43,10 @@ def main() -> int:
         f"Docker Engine {docker or '-'}": docker is not None,
         f"Compose {plugin or '-'}": plugin is not None and int(plugin.split(".")[0]) >= 2,
         f"Java {java or '-'}": java is not None and java.startswith("17."),
-        "JAVA_CLONE (mvnw)": (config.java_clone / "mvnw").is_file(),
+        "JAVA_API_CLONE (mvnw)": (config.java_api_clone / "mvnw").is_file(),
+        f"Java 127.0.0.1:{config.java_port} livre": (
+            config.java_port != config.api_port and port_free(config.java_port)
+        ),
         f"API 127.0.0.1:{config.api_port} livre": port_free(config.api_port),
     }
     for label, ok in checks.items():
