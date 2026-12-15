@@ -2,10 +2,10 @@
 name = "benefits-intelligence"
 version = "0.1.0"
 requires-python = ">=3.15,<3.16"
-dependencies = ["fastapi", "uvicorn", "pydantic-settings", "psycopg[binary]", "httpx"]
+dependencies = ["fastapi", "uvicorn", "pydantic-settings", "psycopg[binary]", "httpx", "jsonschema", "rfc3339-validator"]
 
 [dependency-groups]
-dev = ["pytest", "PyYAML", "types-PyYAML", "ruff", "mypy"]
+dev = ["pytest", "PyYAML", "types-PyYAML", "types-jsonschema", "ruff", "mypy"]
 
 [tool.ruff]
 line-length = 100

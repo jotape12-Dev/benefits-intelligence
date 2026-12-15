@@ -2,16 +2,31 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://benefits-intelligence.local/contracts/ops-alerts.schema.json",
   "title": "OpsAlert",
-  "description": "Um alerta por linha JSONL. O detector emite OPEN com version 1 e ID estável por unidade, categoria, sinal e janela. Apenas a fila operacional muda estado e versão. Textos gerados por modelos fixos de apresentação de agregados, sem relatos brutos, dados de titulares, coordenadas ou decisões automáticas.",
+  "description": "Um alerta por linha JSONL. O detector emite OPEN com version 1 e ID estável por unidade, categoria, sinal e data local de início. Apenas a fila operacional muda estado e versão. Textos gerados por templates fixos de agregados, sem relatos brutos, dados de titulares, coordenadas ou decisões automáticas.",
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "schemaVersion", "id", "merchantId", "category", "signal", "sampleSize", "trend",
+    "schemaVersion", "id", "episodeKey", "firstDetectedAt", "displayStatus", "detectorVersion",
+    "merchantId", "category", "signal", "sampleSize", "trend",
     "updatedAt", "observedFact", "suggestedHypothesis", "nextCheck", "evidence", "state", "version"
   ],
   "properties": {
     "schemaVersion": {"const": "1.0.0"},
-    "id": {"type": "string", "format": "uuid", "description": "UUID estável do alerta."},
+    "id": {
+      "type": "string", "format": "uuid",
+      "description": "UUIDv5(namespace, episodeKey) em minúsculas. Nome codificado em UTF-8, sem espaços.",
+      "x-uuid5-namespace": "f89495bc-ba5e-5c3b-bfc5-0bd7a5fcf3b0"
+    },
+    "episodeKey": {
+      "type": "string", "minLength": 1, "maxLength": 128,
+      "description": "merchantId|category|signal|AAAA-MM-DD. UUID minúsculo, separador literal |, data de firstDetectedAt em America/Sao_Paulo. Imutável nas atualizações do episódio."
+    },
+    "firstDetectedAt": {"$ref": "#/$defs/instant"},
+    "displayStatus": {
+      "enum": ["RECENT_ACTIVITY", "UNDER_VERIFICATION", "INSUFFICIENT_DATA"],
+      "description": "Independente do estado de revisão. Amostra insuficiente e atividade recente podem ser linhas informativas, sem imputar falha à unidade ou garantir aceitação."
+    },
+    "detectorVersion": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9._+-]+$"},
     "merchantId": {"type": "string", "format": "uuid", "description": "Unidade em fixtures/m5/units.json."},
     "category": {"enum": ["ALIMENTACAO", "REFEICAO"]},
     "signal": {
@@ -48,7 +63,7 @@
         "confirmedTechnicalFailures": {"type": ["integer", "null"], "minimum": 0},
         "categoryDeclines": {"type": ["integer", "null"], "minimum": 0},
         "reportCount": {"type": ["integer", "null"], "minimum": 0},
-        "detectorVersion": {"type": "string", "minLength": 1, "maxLength": 64}
+        "personalDeclines": {"type": ["integer", "null"], "minimum": 0, "description": "Controle agregado. Nunca integra o denominador técnico."}
       },
       "allOf": [
         {
