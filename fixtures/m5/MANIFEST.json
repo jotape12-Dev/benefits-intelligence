@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "1.0.0",
+  "seed": 20261215,
+  "horizon": {
+    "startDate": "2026-09-21",
+    "endDate": "2026-12-13",
+    "weeks": 12,
+    "splits": {
+      "train": "2026-09-21..2026-11-01 (semanas 1-6)",
+      "validation": "2026-11-02..2026-11-22 (semanas 7-9)",
+      "test": "2026-11-23..2026-12-13 (semanas 10-12)"
+    }
+  },
+  "counts": {
+    "units": 60,
+    "aggregatesFullRows": 41063,
+    "aggregatesSampleRows": 600,
+    "suppressedRowsBelowK5": 9608,
+    "zeroEventRows": 1518,
+    "reports": 98,
+    "incidentsGroundTruth": 21
+  },
+  "sha256": {
+    "units.json": "b636d70bb290cf108a8304e7b80154f7fb4299b9bbe6e929b887c0f5db966c9d",
+    "aggregates.jsonl": "66e4ee60c66ab57c9a9fc1242928c0fd16fa5bf3b81754cb3691f6508a472695",
+    "aggregates_sample.jsonl": "23b604fb2621c8f357494c1017328d43ad6a7daedd8becca663a77b7f6cba5b8",
+    "reports.jsonl": "0e762ea428c2127eb0bb8c04b63a4eb04684727bf74dec0dc1008f918a540075",
+    "incidents_ground_truth.jsonl": "e214f43a97bd12091a2de9a521f180ecb2d5f09558a27d87bb9b7ce0ec51e37b"
+  }
+}

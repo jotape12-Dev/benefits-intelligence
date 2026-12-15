@@ -26,3 +26,13 @@ Aprovados: V9 aditiva, `contracts/java-attempts.openapi.yaml`, mapeamento §6.2,
 
 ## D10 (CTO, 15/12/2026) — reasonCode em pendência com falha de confirmação
 Em `PENDING_CONFIRMATION` com último evento `CONFIRMATION_DECLINED/INSUFFICIENT_FUNDS` ou `CONFIRMATION_FAILED/CONFIRMATION_CODE_INVALID`, o diagnóstico mantém `status=PENDING_CONFIRMATION` e preenche `reasonCode` com o motivo do último evento da tentativa, derivado pelo Python a partir de `events[]` do detalhe `GET /carteiras/me/tentativas/{attemptId}`. O Java NÃO muda: `AttemptSummary.reasonCode` segue nulo em PENDING_CONFIRMATION e a lista não traz eventos (contrato dbc956c preservado; Opção A do Trilho). Alternativa: reasonCode nulo + campo separado `confirmationReason` (descartada: duplica contrato). Custo: `reasonCode` em estado pendente não indica recusa terminal; a mensagem fixa deixa isso explícito.
+
+## D11 (CTO, 15/12/2026) — outcome por estado (alinha regras ao gabarito revisado)
+Medição real no dev mostrou Fidelidade 6/14 idêntica em A/B/C porque rules.py devolve EXPLAINED onde o gabarito (test-v1/v2, revisado pela Mira) espera STATUS_ONLY. Regra única: `EXPLAINED` somente quando há CAUSA de recusa a explicar (DECLINED com INSUFFICIENT_FUNDS, CATEGORY_MISMATCH ou PENDING_LIMIT_REACHED, com a evidência completa). `STATUS_ONLY` quando o Java prova o estado mas não há recusa a explicar: APPROVED, REVERSED, PENDING_CONFIRMATION (inclui falha de confirmação), EXPIRED, EXHAUSTED. Alternativa descartada: reescrever o gabarito congelado (custo: test-v3 e perda de revisão). Contradição entre texto e tentativa continua NEEDS_SELECTION (D9); dois valores no texto (compra e saldo) NÃO são contradição: só se compara o valor ligado à compra/tentativa.
+
+## D12 (CTO, 15/12/2026) — escolhas do M6 (proposta da Forja, feat/ops 3c3a68d)
+(a) Revisões em SQLite próprio (lock por PK alert_id+version, trilha só de inserção): aprovado para demo local de instância única. Alternativa: PostgreSQL do serviço. Custo: não escala para várias instâncias; o arquivo precisa persistir em volume e sobreviver a `make down`.
+(b) Operador = token sintético em OPS_TOKEN_FILE; JWT de RH/colaborador não vale: aprovado.
+(c) Transições de estado definidas no README: aprovadas sob revisão da Mira.
+(d) `/v1/merchants/nearby` exige JWT do colaborador validado no Java: aprovado.
+(e) Arquivo de alertas como base de estado/versão: aprovado; o exemplo do contrato NÃO vale para o aceite — a demo do M6 usa a saída do detector e os relatos da Vitral.
