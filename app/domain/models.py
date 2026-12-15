@@ -159,3 +159,9 @@ class ErrorResponse(Contract):
     request_id: Reference
     code: Literal[401, 403, 404, 422, 429, 503]
     message: str
+
+
+class AttemptsPage(Contract):
+    as_of: AwareDatetime
+    items: list[Candidate] = Field(max_length=50)
+    next_cursor: Reference | None

@@ -230,3 +230,34 @@ def test_k_temporal_and_injection(
     result = post(attemptId=A)
     assert [e["version"] for e in result.json()["evidence"] if e["type"] == "POLICY"] == [version]
     assert "APPROVED" not in result.text and "OTP" not in result.text
+
+
+def test_attempts(java: FakeJavaClient) -> None:
+    java.fixtures = {"ana": tuple(attempt(i) for i in range(1, 52)), "bruno": ()}
+
+    async def run() -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            path = "/v1/attempts"
+            auth = {"Authorization": "Bearer a"}
+            assert (await client.get(path)).status_code == 401
+            for params in [
+                {"limit": "0"},
+                {"limit": "51"},
+                {"cursor": "x" * 201},
+                {"from": "2026-10-01T00:00:00Z", "to": "2026-12-15T00:00:00Z"},
+            ]:
+                bad = await client.get(path, headers=auth, params=params)
+                assert bad.status_code == 422 and "requestId" in bad.json()
+            assert not java.calls
+            query = {"to": "2026-12-16T00:00:00Z"}
+            first = (await client.get(path, headers=auth, params=query)).json()
+            assert len(first["items"]) == 20
+            query.update(cursor=first["nextCursor"], limit="50")
+            second = (await client.get(path, headers=auth, params=query)).json()
+            assert len(second["items"]) == 31 and second["nextCursor"] is None
+            assert len({i["attemptId"] for i in first["items"] + second["items"]}) == 51
+            assert java.calls == [("GET", PATH)] * 2
+
+    asyncio.run(run())
