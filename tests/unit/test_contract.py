@@ -20,6 +20,11 @@ FILTERS = {"date": "2026-12-15", "amountCents": 8200}
 def test_schema_is_current() -> None:
     assert OUTPUT.read_text(encoding="utf-8") == schema()
     contract = json.loads(schema())
+    stream = contract["paths"][PATH + "/stream"]
+    assert stream == app.openapi()["paths"][PATH + "/stream"]
+    content = stream["post"]["responses"]["200"]["content"]
+    assert set(content["text/event-stream"]["x-sse-events"]) == {"progress", "result", "error"}
+    assert "$defs" not in json.dumps(content)
     assert contract["paths"][PATH] == app.openapi()["paths"][PATH]
     post = contract["paths"][PATH]["post"]
     assert post["security"] == [{"HTTPBearer": []}]

@@ -1,0 +1,1000 @@
+{
+  "components": {
+    "schemas": {
+      "Merchant": {
+        "additionalProperties": false,
+        "properties": {
+          "approximateDistanceM": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approximatedistancem"
+          },
+          "category": {
+            "enum": [
+              "ALIMENTACAO",
+              "REFEICAO"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "dataAsOf": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataasof"
+          },
+          "merchantId": {
+            "title": "Merchantid",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "neighborhood": {
+            "title": "Neighborhood",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "RECENT_ACTIVITY",
+              "UNDER_VERIFICATION",
+              "INSUFFICIENT_DATA"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "statusLabel": {
+            "title": "Statuslabel",
+            "type": "string"
+          }
+        },
+        "required": [
+          "merchantId",
+          "name",
+          "category",
+          "neighborhood",
+          "approximateDistanceM",
+          "status",
+          "statusLabel",
+          "dataAsOf"
+        ],
+        "title": "Merchant",
+        "type": "object"
+      },
+      "Merchants": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Merchant"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "notice": {
+            "title": "Notice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "notice"
+        ],
+        "title": "Merchants",
+        "type": "object"
+      },
+      "MerchantsError": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              401,
+              403,
+              422,
+              429,
+              503
+            ],
+            "title": "Code",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "requestId": {
+            "title": "Requestid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId",
+          "code",
+          "message"
+        ],
+        "title": "MerchantsError",
+        "type": "object"
+      },
+      "OpsError": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              401,
+              404,
+              409,
+              422,
+              503
+            ],
+            "title": "Code",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "OpsError",
+        "type": "object"
+      },
+      "Report": {
+        "additionalProperties": false,
+        "properties": {
+          "alertId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alertid"
+          },
+          "candidateMerchantIds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Candidatemerchantids",
+            "type": "array"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt"
+          },
+          "merchantId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merchantid"
+          },
+          "needsUnitConfirmation": {
+            "title": "Needsunitconfirmation",
+            "type": "boolean"
+          },
+          "reportId": {
+            "pattern": "^(REP-M6-[0-9]{4}|DEMO-[0-9]+)$",
+            "title": "Reportid",
+            "type": "string"
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/ReportAudit"
+            },
+            "title": "Reviews",
+            "type": "array"
+          },
+          "suggestedClass": {
+            "$ref": "#/components/schemas/ReportClass"
+          },
+          "unitNames": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Unitnames",
+            "type": "object"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reportId",
+          "alertId",
+          "suggestedClass",
+          "merchantId",
+          "needsUnitConfirmation",
+          "candidateMerchantIds",
+          "version",
+          "excerpt",
+          "unitNames",
+          "reviews"
+        ],
+        "title": "Report",
+        "type": "object"
+      },
+      "ReportAudit": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "justification": {
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Justification",
+            "type": "string"
+          },
+          "merchantId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unidade original ou candidata confirmada. Nulo mantém a ambiguidade pendente.",
+            "title": "Merchantid"
+          },
+          "operator": {
+            "title": "Operator",
+            "type": "string"
+          },
+          "reviewedClass": {
+            "$ref": "#/components/schemas/ReportClass"
+          },
+          "suggestedClass": {
+            "$ref": "#/components/schemas/ReportClass"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reviewedClass",
+          "merchantId",
+          "justification",
+          "suggestedClass",
+          "operator",
+          "at"
+        ],
+        "title": "ReportAudit",
+        "type": "object"
+      },
+      "ReportClass": {
+        "enum": [
+          "aceitacao",
+          "terminal",
+          "categoria",
+          "cadastro",
+          "acesso",
+          "outros"
+        ],
+        "type": "string"
+      },
+      "ReportDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "justification": {
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Justification",
+            "type": "string"
+          },
+          "merchantId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unidade original ou candidata confirmada. Nulo mantém a ambiguidade pendente.",
+            "title": "Merchantid"
+          },
+          "reviewedClass": {
+            "$ref": "#/components/schemas/ReportClass"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reviewedClass",
+          "merchantId",
+          "justification"
+        ],
+        "title": "ReportDecision",
+        "type": "object"
+      },
+      "ReportPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Report"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ReportPage",
+        "type": "object"
+      },
+      "ReviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "justification": {
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Justification",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "OPEN",
+              "IN_REVIEW",
+              "CONFIRMED",
+              "DISMISSED",
+              "RESOLVED"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "version",
+          "justification"
+        ],
+        "title": "ReviewRequest",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "scheme": "bearer",
+        "type": "http"
+      },
+      "OperatorBearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "Benefits Intelligence",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/v1/merchants/nearby": {
+      "get": {
+        "operationId": "merchants_nearby_v1_merchants_nearby_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "enum": [
+                "ALIMENTACAO",
+                "REFEICAO"
+              ],
+              "title": "Category",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lat",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lat"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lon",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lon"
+            }
+          },
+          {
+            "in": "query",
+            "name": "radiusM",
+            "required": false,
+            "schema": {
+              "default": 2000,
+              "maximum": 5000,
+              "minimum": 500,
+              "title": "Radiusm",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "neighborhood",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Neighborhood"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Merchants"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantsError"
+                }
+              }
+            },
+            "description": "Sessão inválida."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantsError"
+                }
+              }
+            },
+            "description": "Perfil sem permissão."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantsError"
+                }
+              }
+            },
+            "description": "Entrada inválida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantsError"
+                }
+              }
+            },
+            "description": "Limite de solicitações atingido.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até tentar de novo.",
+                "required": true,
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantsError"
+                }
+              }
+            },
+            "description": "Serviço temporariamente indisponível."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Merchants Nearby"
+      }
+    },
+    "/v1/ops/alerts": {
+      "get": {
+        "description": "RECENT_ACTIVITY e INSUFFICIENT_DATA são informativos com allowedStates vazio.",
+        "operationId": "list_alerts_v1_ops_alerts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Credencial operacional inválida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Alerta indisponível."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "O alerta mudou. Recarregue antes de revisar."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Entrada ou transição inválida."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Painel operacional indisponível."
+          }
+        },
+        "security": [
+          {
+            "OperatorBearer": []
+          }
+        ],
+        "summary": "List Alerts"
+      }
+    },
+    "/v1/ops/alerts/{alert_id}": {
+      "get": {
+        "operationId": "get_alert_v1_ops_alerts__alert_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Credencial operacional inválida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Alerta indisponível."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "O alerta mudou. Recarregue antes de revisar."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Entrada ou transição inválida."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Painel operacional indisponível."
+          }
+        },
+        "security": [
+          {
+            "OperatorBearer": []
+          }
+        ],
+        "summary": "Get Alert"
+      }
+    },
+    "/v1/ops/alerts/{alert_id}/reviews": {
+      "post": {
+        "description": "Somente UNDER_VERIFICATION admite revisão. Informativos retornam 422 (somente leitura).",
+        "operationId": "review_alert_v1_ops_alerts__alert_id__reviews_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Credencial operacional inválida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Alerta indisponível."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "O alerta mudou. Recarregue antes de revisar."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Entrada ou transição inválida."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Painel operacional indisponível."
+          }
+        },
+        "security": [
+          {
+            "OperatorBearer": []
+          }
+        ],
+        "summary": "Review Alert"
+      }
+    },
+    "/v1/ops/reports": {
+      "get": {
+        "description": "Sugestões automáticas, candidatos e histórico. Trechos somente da demo sintética.",
+        "operationId": "reports_v1_ops_reports_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Credencial operacional inválida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Relato indisponível."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "A versão do relato mudou."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Entrada ou transição inválida."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Painel operacional indisponível."
+          }
+        },
+        "security": [
+          {
+            "OperatorBearer": []
+          }
+        ],
+        "summary": "Reports"
+      }
+    },
+    "/v1/ops/reports/{report_id}/reviews": {
+      "post": {
+        "description": "Registra confirmação ou correção sem alterar sugestão, agrupamento ou elegibilidade.",
+        "operationId": "review_class_v1_ops_reports__report_id__reviews_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Credencial operacional inválida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Relato indisponível."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "A versão do relato mudou."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Entrada ou transição inválida."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Painel operacional indisponível."
+          }
+        },
+        "security": [
+          {
+            "OperatorBearer": []
+          }
+        ],
+        "summary": "Review Class"
+      }
+    }
+  }
+}

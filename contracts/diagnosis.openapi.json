@@ -366,6 +366,7 @@
             "$ref": "#/components/schemas/Cents"
           },
           "localDate": {
+            "description": "Dia civil (AAAA-MM-DD) no fuso America/Sao_Paulo, fixo no servidor, independentemente do fuso do cliente.",
             "format": "date",
             "title": "Localdate",
             "type": "string"
@@ -639,7 +640,17 @@
                 }
               }
             },
-            "description": "Limite de solicitações atingido."
+            "description": "Limite de solicitações atingido.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até tentar de novo.",
+                "required": true,
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
           },
           "503": {
             "content": {
@@ -732,7 +743,17 @@
                 }
               }
             },
-            "description": "Limite de solicitações atingido."
+            "description": "Limite de solicitações atingido.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até tentar de novo.",
+                "required": true,
+                "schema": {
+                  "minimum": 1.0,
+                  "type": "integer"
+                }
+              }
+            }
           },
           "503": {
             "content": {
@@ -751,6 +772,138 @@
           }
         ],
         "summary": "Diagnose"
+      }
+    },
+    "/v1/diagnoses/stream": {
+      "post": {
+        "operationId": "diagnose_stream_v1_diagnoses_stream_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiagnosisRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "x-sse-events": {
+                  "error": {
+                    "$ref": "#/components/schemas/ErrorResponse"
+                  },
+                  "progress": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "requestId": {
+                        "minLength": 1,
+                        "title": "Requestid",
+                        "type": "string"
+                      },
+                      "stage": {
+                        "const": "CHECKING",
+                        "title": "Stage",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "requestId",
+                      "stage"
+                    ],
+                    "title": "ProgressEvent",
+                    "type": "object"
+                  },
+                  "result": {
+                    "$ref": "#/components/schemas/DiagnosisResponse"
+                  }
+                }
+              }
+            },
+            "description": "Eventos SSE: um `progress` genérico e depois exatamente um `result` (DiagnosisResponse) ou `error` (ErrorResponse), com o mesmo requestId. Falhas anteriores à autorização usam o status HTTP e corpo ErrorResponse. Fim sem `result` nem `error` é conexão interrompida."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Sessão inválida."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Perfil sem permissão."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Tentativa indisponível."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Entrada inválida."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Limite de solicitações atingido.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até tentar de novo.",
+                "required": true,
+                "schema": {
+                  "minimum": 1.0,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Serviço temporariamente indisponível."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Diagnose Stream"
       }
     }
   }

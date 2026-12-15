@@ -1,4 +1,5 @@
 import re
+from collections.abc import Callable
 from datetime import UTC, datetime, time, timedelta
 from uuid import UUID
 
@@ -93,6 +94,7 @@ async def diagnose(
     request_id: str,
     now: datetime,
     sections: tuple[PolicySection, ...] = (),
+    on_authorized: Callable[[], None] | None = None,
 ) -> DiagnosisResponse:
     filters = body.filters
     end = now
@@ -123,8 +125,10 @@ async def diagnose(
         first = await page(body.cursor, 5)
         subject = first.subject
     if not limiter.allow(subject):
-        raise JavaFailure(429)
+        raise JavaFailure(429, limiter.retry_after(subject))
     question = guard_model_input(body.question)
+    if on_authorized:
+        on_authorized()
     if OUTSIDE.search(question):
         return DiagnosisResponse(
             request_id=request_id,

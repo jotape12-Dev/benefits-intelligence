@@ -61,7 +61,13 @@ class Contract(BaseModel):
 
 
 class Filters(Contract):
-    local_date: Date = Field(validation_alias=AliasChoices("localDate", "date"))
+    local_date: Date = Field(
+        validation_alias=AliasChoices("localDate", "date"),
+        description=(
+            "Dia civil (AAAA-MM-DD) no fuso America/Sao_Paulo, fixo no servidor, "
+            "independentemente do fuso do cliente."
+        ),
+    )
     amount_cents: Cents
 
     @field_validator("local_date", mode="before")
@@ -168,6 +174,11 @@ class ErrorResponse(Contract):
     request_id: Reference
     code: Literal[401, 403, 404, 422, 429, 503]
     message: str
+
+
+class ProgressEvent(Contract):
+    request_id: str = Field(min_length=1)
+    stage: Literal["CHECKING"]
 
 
 class AttemptsPage(Contract):

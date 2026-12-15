@@ -132,6 +132,54 @@ mesmos filtros com `cursor` igual a `candidatesNextCursor` enquanto
 correspondências. Se houver ambiguidade, confirme com o UUID em `attemptId`.
 Contradição de valor ou data reconhecida solicita confirmação sem explicar.
 
+`POST /v1/diagnoses/stream` (exige `ENABLE_STREAMING=true`; desligado responde 503)
+aceita o mesmo corpo e responde em SSE: `progress` (`requestId`, `stage=CHECKING`) e
+depois um único `result`, igual à resposta de `/v1/diagnoses`, ou `error`, igual ao
+erro estruturado. O stream só abre após a autorização pelo Java, o limite por usuário
+e a guarda de entrada; antes disso, falhas usam o status HTTP normal. Por isso
+`progress` não cobre a primeira leitura Java. Fim sem `result` nem `error` significa
+conexão interrompida. Desconectar cancela o trabalho pendente; só há leituras, e a
+solicitação continua contando no limite.
+
+## Operação da rede e alternativas (M6)
+
+[Roteiro de aceite com detector, teclado e persistência](docs/demo-m6.md).
+Exige `ENABLE_MERCHANTS=true`. Desligado, as rotas de dados respondem 503.
+
+O painel separa a triagem dos informativos `INSUFFICIENT_DATA` e `RECENT_ACTIVITY`.
+Estes têm `allowedStates: []` e a API recusa revisão com 422 (somente leitura).
+Um alerta ativo tem prioridade no nearby. Sem ele, vale o informativo mais recente.
+Um lote inválido deixa a fila e as alternativas indisponíveis (503). Valide o
+arquivo inteiro com `.venv/bin/python -m scripts.validate_ops --detector CAMINHO`
+antes de substituir a entrada.
+
+**Fila operacional.** Painel em `/ops` e rotas `GET /v1/ops/alerts`, `GET /v1/ops/alerts/{id}`
+e `POST /v1/ops/alerts/{id}/reviews` (`state`, `version`, `justification`). Usam um token
+sintético próprio, lido de `OPS_TOKEN_FILE` (`.local/ops_token`, criado por `make up`);
+JWT de colaborador ou RH não é aceito. Versão desatualizada responde 409. Transições:
+`OPEN`→`IN_REVIEW`/`DISMISSED`; `IN_REVIEW`→`OPEN`/`CONFIRMED`/`DISMISSED`;
+`CONFIRMED`→`IN_REVIEW`/`RESOLVED`; `DISMISSED` e `RESOLVED`→`IN_REVIEW`. Os alertas vêm do
+JSONL em `OPS_ALERTS_FILE` (padrão: o exemplo do contrato, não a saída do detector). No
+compose, coloque o arquivo em `.local/ops/` e use `OPS_ALERTS_FILE=/ops-input/<arquivo>`.
+As revisões ficam em SQLite (`OPS_DB_FILE`), somente por inserção, para uma única instância.
+Nenhuma revisão altera cadastro, elegibilidade ou dinheiro.
+
+**Relatos sintéticos.** Com o mesmo operador, `GET /v1/ops/reports` lista a
+sugestão automática, os candidatos e o histórico. `POST /v1/ops/reports/{report_id}/reviews`
+recebe `version`, `reviewedClass`, `merchantId` e `justification`. Classe e unidade
+revisadas ficam na trilha de inserção, sem modificar a sugestão ou o alerta.
+Use a unidade original se identificada, uma candidata confirmada ou `null`
+para continuar pendente em caso de ambiguidade. Sem candidatos, só cabe
+`null`. Versão divergente retorna 409. Texto visível apenas na demo sintética
+dev/demo verificada. Consulte [o roteiro](docs/demo-m6.md) e o
+[contrato de operações](contracts/operations.openapi.json).
+
+**Alternativas.** `GET /v1/merchants/nearby?category=REFEICAO` com `lat` e `lon` (e `radiusM`,
+500 a 5000, padrão 2000) ou `neighborhood`. Exige o JWT do colaborador, validado no Java.
+A posição é arredondada a duas casas, a distância sai em faixas de 500 m e nada disso é
+registrado; mantenha o log de acesso desligado, pois a posição vai na URL. A unidade sem
+sinal vigente aparece como `dados insuficientes`.
+
 `GET /v1/attempts` aceita `from` e `to` com fuso, janela de até 30 dias,
 `cursor` opaco e `limit` de 1 a 50 (padrão 20). A lista contém projeções
 mínimas sem motivo de confirmação. O diagnóstico detalhado de pendência

@@ -16,7 +16,7 @@ doctor:
 	@test -x $(PY) || { echo "Execute make install antes de make doctor." >&2; exit 1; }
 	PATH="$(CURDIR)/.venv/bin:$$PATH" $(PY) -m app.doctor
 
-.local/db_password:
+.local/db_password .local/ops_token:
 	@mkdir -p .local
 	@umask 077 && python3 -c "import secrets; open('$@', 'x').write(secrets.token_hex(32))"
 
@@ -25,10 +25,10 @@ compose-check:
 	@test -n "$(COMPOSE)" || { echo "Instale Docker Compose v2 com --wait." >&2; exit 1; }
 
 .PHONY: up-python
-up-python: compose-check .local/db_password
+up-python: compose-check .local/db_password .local/ops_token
 	STACK_HEALTH_PATH=live $(STACK) up --build --wait --wait-timeout 90 db api
 
-up: compose-check .local/db_password
+up: compose-check .local/db_password .local/ops_token
 	python3 -m scripts.build_java
 	STACK_JAVA_ENABLED=true $(STACK) up --build --wait --wait-timeout 90
 
@@ -50,3 +50,7 @@ seed seed-financial demo test-integration test-confirmation: compose-check
 eval-offline eval-live:
 	@echo "$@ indisponível neste scaffold. Consulte README.md." >&2
 	@exit 1
+
+.PHONY: demo-ops
+demo-ops: compose-check
+	@$(PY) -m scripts.demo_ops "$(PHASE)" "$$($(STACK) port beneficios-api 8080)" "$$($(STACK) port api 8000)"
