@@ -12,41 +12,50 @@ from app.operations.models import MerchantReport, UnitProfile
 
 ReportClass = Literal["aceitacao", "terminal", "categoria", "cadastro", "acesso", "outros"]
 
+# Texto sem acentos. Problemas de acesso ao app precedem travamentos genéricos.
 _CLASS_PATTERNS: tuple[tuple[ReportClass, re.Pattern[str]], ...] = (
     (
-        "categoria",
+        "acesso",
         re.compile(
-            r"\b(?:categoria|alimenta[çc][ãa]o|refei[çc][ãa]o|carteira\s+errada|incompat[ií]vel)\b",
-            re.IGNORECASE,
+            r"\b(?:login|senha|acesso|sessao|autenticacao|deslog\w*|conta desconectada|"
+            r"entrar no app|aplicativo nao abre|erro 401|bloqueio de conta)\b"
         ),
     ),
     (
-        "terminal",
+        "outros",
         re.compile(
-            r"\b(?:maquininha|terminal|comunica[çc][ãa]o|fora\s+do\s+ar|travou|aproximar|"
-            r"erro\s+no\s+caixa|demorou\s+pra\s+responder|sem\s+sinal)\b",
-            re.IGNORECASE,
+            r"\b(?:credito de alimentacao|extrato|saldo insuficiente|sem saldo|"
+            r"sem falha|concluiu tudo certo|passou normal)\b"
+        ),
+    ),
+    (
+        "categoria",
+        re.compile(
+            r"\b(?:categoria|alimentacao|refeicao|carteira errada|modalidade|segmento|"
+            r"incompativel|incompatibilidade|tipo (?:da|de) carteira)\b"
         ),
     ),
     (
         "cadastro",
         re.compile(
-            r"\b(?:portas\s+fechadas|fechad[ao]|hor[áa]rio|endere[çc]o|cadastro|mudou\s+de\s+local)\b",
-            re.IGNORECASE,
+            r"\b(?:portas (?:fechadas|ja estavam baixadas)|fechad[ao]|horario|expediente|"
+            r"endereco|cadastro|fachada|pino no mapa|rua errada|mudou de local|"
+            r"aparece aberto|localizacao|loja vazia)\b"
         ),
     ),
     (
-        "acesso",
+        "terminal",
         re.compile(
-            r"\b(?:login|senha|acesso|sess[ãa]o|entrar\s+no\s+app|aplicativo\s+n[ãa]o\s+abre)\b",
-            re.IGNORECASE,
+            r"\b(?:maquininha|terminal|comunicacao|fora do ar|travou|pinpad|nfc|"
+            r"leitor|pos|sem sinal|erro no caixa|sistema do caixa|demorou pra responder)\b"
         ),
     ),
     (
         "aceitacao",
         re.compile(
-            r"\b(?:n[ãa]o\s+aceit[a-z]*|recusou\s+o\s+benef[ií]cio|n[ãa]o\s+passa|credenciad[ao])\b",
-            re.IGNORECASE,
+            r"\b(?:nao aceit\w*|nao (?:querem |quiseram )?receb\w*|recebimento do beneficio|"
+            r"recusou (?:a aceitar|(?:meu|o) (?:beneficio|cartao))|convenio|"
+            r"pararam de trabalhar com|nao passa|credenciad[ao]|descredenciamento)\b"
         ),
     ),
 )
@@ -134,6 +143,7 @@ class ReportCluster:
     effective_distinct_count: int
     duplicate_copies_collapsed: int
     priority_score: float
+    second_distinct_at_utc: datetime | None = None
 
 
 def classify_report(
@@ -142,15 +152,15 @@ def classify_report(
 ) -> ClassifiedReport:
     """Classifica relato sintético, extrai local/período/trecho e detecta unidade ambígua."""
     report_class: ReportClass = "outros"
+    folded_text = _fold_ascii(report.text)
     for cls, pattern in _CLASS_PATTERNS:
-        if pattern.search(report.text):
+        if pattern.search(folded_text):
             report_class = cls
             break
 
     period_match = _PERIOD_RE.search(report.text)
     extracted_period = period_match.group(0).lower() if period_match else None
 
-    folded_text = _fold_ascii(report.text)
     matched_by_name: list[str] = []
     matched_by_neighborhood: list[str] = []
     extracted_location: str | None = report.neighborhood_hint
@@ -207,7 +217,7 @@ def cluster_reports(
     classified: Sequence[ClassifiedReport],
     *,
     max_window_hours: int = 72,
-    similarity_threshold: float = 0.35,
+    similarity_threshold: float = 0.10,
     duplicate_threshold: float = 0.92,
 ) -> list[ReportCluster]:
     """Agrupa relatos por unidade, período e similaridade; duplicatas NÃO elevam prioridade."""
@@ -227,8 +237,8 @@ def cluster_reports(
         for item in ordered:
             placed = False
             for grp in groups:
-                last_ts = grp[-1].reported_at_utc
-                if item.reported_at_utc - last_ts > window_delta:
+                first_ts = grp[0].reported_at_utc
+                if item.reported_at_utc - first_ts > window_delta:
                     continue
                 if any(
                     text_jaccard_similarity(item.normalized_text, member.normalized_text)
@@ -243,12 +253,15 @@ def cluster_reports(
 
         for idx, grp in enumerate(groups, start=1):
             distinct_representatives: list[str] = []
+            second_distinct = None
             for member in grp:
                 if not any(
                     text_jaccard_similarity(member.normalized_text, rep) >= duplicate_threshold
                     for rep in distinct_representatives
                 ):
                     distinct_representatives.append(member.normalized_text)
+                    if len(distinct_representatives) == 2:
+                        second_distinct = member.reported_at_utc
             effective_distinct = len(distinct_representatives)
             raw_count = len(grp)
             duplicates = raw_count - effective_distinct
@@ -266,6 +279,7 @@ def cluster_reports(
                     effective_distinct_count=effective_distinct,
                     duplicate_copies_collapsed=duplicates,
                     priority_score=priority,
+                    second_distinct_at_utc=second_distinct,
                 )
             )
     return clusters

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from app.operations import (
@@ -120,6 +120,31 @@ class TestM6ReportsAndOpsExport(unittest.TestCase):
         self.assertEqual(clusters[0].effective_distinct_count, 1)
         self.assertEqual(clusters[0].duplicate_copies_collapsed, 4)
         self.assertEqual(clusters[0].priority_score, 1.0)
+
+        with self.assertRaises(ValueError):
+            cluster_to_ops_record(clusters[0], units[mid])
+
+    def test_paraphrases_require_unit_and_bounded_window(self) -> None:
+        units = _sample_units()
+        mid = next(iter(units))
+        start = datetime(2026, 11, 10, 16, tzinfo=UTC)
+        samples = [
+            (0, "A maquininha da Cantina Aurora Sul travou"),
+            (1, "A maquininha da Cantina Aurora Sul travou"),
+            (48, "Leitor da Cantina Aurora Sul sem sinal"),
+            (96, "Leitor da Cantina Aurora Sul sem sinal"),
+        ]
+        rows = [
+            classify_report(MerchantReport(str(h), start + timedelta(hours=h), mid, None, t), units)
+            for h, t in samples
+        ]
+        first, second = cluster_reports(rows)
+        self.assertEqual(first.effective_distinct_count, 2)
+        self.assertEqual(second.report_ids, ("96",))
+        record = cluster_to_ops_record(first, units[mid])
+        self.assertEqual(record["firstDetectedAt"], "2026-11-13T03:00:00Z")
+        self.assertEqual(record["evidence"]["reportCount"], 2)
+        self.assertEqual(record["evidence"]["windowStartUtc"], "2026-11-10T03:00:00Z")
 
     def test_ops_alert_uuid5_matches_contract_example_exactly(self) -> None:
         alert_id, ep_key = make_ops_alert_id(

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid5
@@ -154,8 +154,14 @@ def cluster_to_ops_record(
 ) -> dict[str, Any]:
     """Converte cluster de relatos distintos (M6) para linha JSONL sem expor relato bruto."""
     signal = "REPORT_CLUSTER"
-    first_dt = cluster.window_start_utc.astimezone(UTC)
-    end_dt = max(cluster.window_end_utc.astimezone(UTC), first_dt + timedelta(hours=1))
+    if cluster.second_distinct_at_utc is None or cluster.effective_distinct_count < 2:
+        raise ValueError("Agrupamento sem dois relatos distintos")
+    zone = ZoneInfo(unit.timezone)
+    start_dt, _ = daily_bounds(cluster.window_start_utc.astimezone(zone).date(), unit.timezone)
+    _, first_dt = daily_bounds(
+        cluster.second_distinct_at_utc.astimezone(zone).date(), unit.timezone
+    )
+    _, end_dt = daily_bounds(cluster.window_end_utc.astimezone(zone).date(), unit.timezone)
     alert_id, episode_key = make_ops_alert_id(
         merchant_id=cluster.merchant_id,
         category=unit.category,
@@ -184,7 +190,7 @@ def cluster_to_ops_record(
         "version": 1,
         "evidence": {
             "source": source,
-            "windowStartUtc": _iso_z(first_dt),
+            "windowStartUtc": _iso_z(start_dt),
             "windowEndUtc": _iso_z(end_dt),
             "metric": "COUNT",
             "observedValue": cluster.effective_distinct_count,
