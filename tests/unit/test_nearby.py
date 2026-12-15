@@ -121,3 +121,16 @@ def test_active_incident_precedes_latest_information() -> None:
         "INSUFFICIENT_DATA",
         date(2026, 12, 14),
     )
+
+
+def test_review_never_changes_catalog_eligibility() -> None:
+    alert = ALERTS[0]
+
+    def eligible(signals: list[dict[str, Any]]) -> set[tuple[str, str]]:
+        items = nearby(UNIT["category"], signals, TODAY, neighborhood=UNIT["neighborhood"])
+        return {(m["merchantId"], m["category"]) for m in items}
+
+    baseline = eligible([])
+    assert (alert["merchantId"], UNIT["category"]) in baseline
+    for state in ("OPEN", "IN_REVIEW", "CONFIRMED", "DISMISSED", "RESOLVED"):
+        assert eligible([{**alert, "state": state}]) == baseline

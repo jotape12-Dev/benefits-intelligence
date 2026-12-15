@@ -50,3 +50,7 @@ seed seed-financial demo test-integration test-confirmation: compose-check
 eval-offline eval-live:
 	@echo "$@ indisponível neste scaffold. Consulte README.md." >&2
 	@exit 1
+
+.PHONY: demo-ops
+demo-ops: compose-check
+	@$(PY) -m scripts.demo_ops "$(PHASE)" "$$($(STACK) port beneficios-api 8080)" "$$($(STACK) port api 8000)"

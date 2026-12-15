@@ -143,7 +143,15 @@ solicitação continua contando no limite.
 
 ## Operação da rede e alternativas (M6)
 
-Exige `ENABLE_MERCHANTS=true`; desligado, as rotas respondem 503.
+[Roteiro de aceite com detector, teclado e persistência](docs/demo-m6.md).
+Exige `ENABLE_MERCHANTS=true`. Desligado, as rotas de dados respondem 503.
+
+O painel separa a triagem dos informativos `INSUFFICIENT_DATA` e `RECENT_ACTIVITY`.
+Estes têm `allowedStates: []` e a API recusa revisão com 422 (somente leitura).
+Um alerta ativo tem prioridade no nearby. Sem ele, vale o informativo mais recente.
+Um lote inválido deixa a fila e as alternativas indisponíveis (503). Valide o
+arquivo inteiro com `.venv/bin/python -m scripts.validate_ops --detector CAMINHO`
+antes de substituir a entrada.
 
 **Fila operacional.** Painel em `/ops` e rotas `GET /v1/ops/alerts`, `GET /v1/ops/alerts/{id}`
 e `POST /v1/ops/alerts/{id}/reviews` (`state`, `version`, `justification`). Usam um token
