@@ -9,7 +9,11 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     app_env: str = "local"
-    ai_mode: Literal["rules"] = "rules"
+    ai_mode: Literal["rules", "replay", "live"] = "rules"
+    enable_local_live_model: bool = False
+    ollama_base_url: AnyHttpUrl = AnyHttpUrl("http://127.0.0.1:11434")
+    ollama_model: str = "qwen2.5:7b-instruct"
+    replay_fixture_path: Path = Path("fixtures/replay/explanations.json")
     java_api_base_url: AnyHttpUrl = AnyHttpUrl("http://beneficios-api:8080")
     diagnosis_timeout_ms: PositiveInt = 8000
     max_model_calls: PositiveInt = 2

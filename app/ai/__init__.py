@@ -10,8 +10,12 @@ from app.ai.client import (
     ModelResponse,
     ModelTimeoutError,
     ModelUnavailableError,
+    OllamaLocalTransport,
     ReplayModelClient,
     RulesModelClient,
+    TransportResult,
+    build_model_client,
+    detect_hardware_label,
 )
 from app.ai.guardrails import (
     MinimalModelInput,
@@ -23,6 +27,7 @@ from app.ai.guardrails import (
     build_minimal_model_input,
     classify_intent_with_fallback,
     explain_with_guardrails,
+    refine_diagnosis_with_guardrails,
     validate_and_render_output,
 )
 from app.ai.intent import (
@@ -62,6 +67,7 @@ __all__ = [
     "ModelResponse",
     "ModelTimeoutError",
     "ModelUnavailableError",
+    "OllamaLocalTransport",
     "OutputValidationError",
     "RealModelStage",
     "ReplayModelClient",
@@ -71,13 +77,17 @@ __all__ = [
     "ServerToolContext",
     "ToolDispatcher",
     "ToolViolationError",
+    "TransportResult",
     "allowed_actions_for_decision",
     "build_minimal_model_input",
+    "build_model_client",
     "classify_intent_with_fallback",
+    "detect_hardware_label",
     "explain_with_guardrails",
     "extract_amount_cents",
     "extract_category",
     "extract_filters",
     "extract_local_date",
+    "refine_diagnosis_with_guardrails",
     "validate_and_render_output",
 ]

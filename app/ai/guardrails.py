@@ -328,19 +328,31 @@ def classify_intent_with_fallback(
     parser = RuleBasedIntentParser()
     baseline = parser.classify(question, clock=clock)
 
-    if baseline.intent == IntentClass.OUT_OF_SCOPE_OR_UNSAFE:
-        return baseline
     if model_client is None or model_client.mode == "rules":
         return baseline
 
-    started = time.monotonic()
+    # Bloqueia envio ao modelo apenas quando há segredo/OTP/JWT na entrada (guard_model_input)
     try:
         guard_model_input(question)
+    except SensitiveInput:
+        return IntentClassification(
+            intent=IntentClass.OUT_OF_SCOPE_OR_UNSAFE,
+            filters=baseline.filters,
+            source="rules_parser",
+            used_real_model=False,
+            fallback_reason="sensitive_input_blocked",
+        )
+
+    started = time.monotonic()
+    try:
         response = model_client.call(
             ModelRequest(
                 stage="intent",
                 prompt_key=prompt_key,
-                payload={"allowedIntents": [c.value for c in IntentClass]},
+                payload={
+                    "userMessage": question,
+                    "allowedIntents": [c.value for c in IntentClass],
+                },
                 timeout_ms=timeout_ms,
             )
         )
@@ -405,6 +417,109 @@ def explain_with_guardrails(
     client: ModelClient = model_client or RulesModelClient()
 
     if client.mode == "rules":
+        return baseline
+
+    def _fallback(reason_code: str) -> DiagnosisResponse:
+        if on_fallback is not None:
+            on_fallback(reason_code)
+        return baseline
+
+    started = time.monotonic()
+    try:
+        minimal = build_minimal_model_input(
+            question=question,
+            intent=intent,
+            decision=decision,
+            baseline=baseline,
+            policy_citations=policy_citations,
+        )
+        model_response = client.call(
+            ModelRequest(
+                stage="explanation",
+                prompt_key=minimal.prompt_key,
+                payload=minimal.payload,
+                timeout_ms=timeout_ms,
+            )
+        )
+        elapsed_ms = (time.monotonic() - started) * 1000.0
+        if elapsed_ms > timeout_ms:
+            return _fallback("model_timeout")
+
+        real_stages: list[RealModelStage] = (
+            ["explanation"] if model_response.used_real_model else []
+        )
+        return validate_and_render_output(
+            model_response.raw_text,
+            minimal_input=minimal,
+            decision=decision,
+            baseline=baseline,
+            policy_citations=policy_citations,
+            response_mode=_AI_TO_CONTRACT_MODE[model_response.mode],
+            real_model_stages=real_stages,
+        )
+    except SensitiveInput:
+        return _fallback("sensitive_input_blocked")
+    except ModelClientError as exc:
+        return _fallback(exc.reason_code)
+    except OutputValidationError as exc:
+        return _fallback(exc.reason_code)
+
+
+def _decision_from_baseline(baseline: DiagnosisResponse) -> Decision | None:
+    """Reconstrói visão mínima de fatos confirmados a partir do DiagnosisResponse por regras."""
+    if baseline.attempt_id is None or baseline.status is None:
+        return None
+    amount_match = re.search(r"R\$\s*(\d{1,3}(?:\.\d{3})*|\d+),(\d{2})", baseline.message)
+    amount_cents: int | None = None
+    if amount_match is not None:
+        whole = int(amount_match.group(1).replace(".", ""))
+        cents = int(amount_match.group(2))
+        if whole * 100 + cents > 0:
+            amount_cents = whole * 100 + cents
+    accepted_category: Literal["alimentação", "refeição"] | None = None
+    if "aceita era alimentação" in baseline.message.lower():
+        accepted_category = "alimentação"
+    elif "aceita era refeição" in baseline.message.lower():
+        accepted_category = "refeição"
+    event_id: str | None = None
+    for ev in baseline.evidence:
+        if ev.type == "DECISION":
+            event_id = ev.id
+            break
+    return Decision.model_validate(
+        {
+            "attemptId": baseline.attempt_id,
+            "eventId": event_id,
+            "asOf": baseline.as_of,
+            "status": baseline.status,
+            "reasonCode": baseline.reason_code,
+            "amountCents": amount_cents,
+            "acceptedCategory": accepted_category,
+        }
+    )
+
+
+def refine_diagnosis_with_guardrails(
+    *,
+    baseline: DiagnosisResponse,
+    question: str,
+    intent: IntentClass,
+    model_client: ModelClient | None = None,
+    policy_citations: Sequence[PolicyCitation] = (),
+    timeout_ms: int = 8000,
+    on_fallback: Callable[[str], None] | None = None,
+) -> DiagnosisResponse:
+    """Aplica explain_with_guardrails sobre o resultado por regras retornado pelo orquestrador.
+
+    Mantém 100% dos fatos do `baseline` (sem alterar `app/domain/`) e recua automaticamente para
+    `baseline` (`mode="RULES"`) em qualquer falha, timeout ou violação de guardrail.
+    """
+    client: ModelClient = model_client or RulesModelClient()
+    if client.mode == "rules":
+        return baseline
+
+    decision = _decision_from_baseline(baseline)
+    if decision is None:
         return baseline
 
     def _fallback(reason_code: str) -> DiagnosisResponse:

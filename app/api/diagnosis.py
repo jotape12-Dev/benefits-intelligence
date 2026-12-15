@@ -11,9 +11,21 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import AwareDatetime
 
+from app.ai import (
+    ModelClient,
+    RuleBasedIntentParser,
+    build_model_client,
+    refine_diagnosis_with_guardrails,
+)
 from app.domain.input import SensitiveInput
 from app.domain.limits import JavaFailure, ReadBudget, ReadLimitExceeded, within_deadline
-from app.domain.models import AttemptsPage, DiagnosisRequest, DiagnosisResponse, ErrorResponse
+from app.domain.models import (
+    AttemptsPage,
+    DiagnosisRequest,
+    DiagnosisResponse,
+    ErrorResponse,
+    Outcome,
+)
 from app.domain.orchestrator import diagnose as run_rules
 from app.integrations.java import JavaClient
 from app.telemetry.events import record
@@ -102,6 +114,28 @@ async def diagnose(
         return error(code if code in MESSAGES else 503, start, reads=reads)
     except ReadLimitExceeded, TimeoutError, ConnectionError:
         return error(503, start, reads=reads)
+
+    settings = request.app.state.settings
+    if settings.ai_mode != "rules" and result.outcome in (Outcome.EXPLAINED, Outcome.STATUS_ONLY):
+        elapsed_ms = (monotonic_ns() - start) // 1_000_000
+        remaining_ms = max(settings.diagnosis_timeout_ms - elapsed_ms, 0)
+        if remaining_ms > 0:
+            client: ModelClient = getattr(
+                request.app.state, "model_client", None
+            ) or build_model_client(settings)
+            intent_res = RuleBasedIntentParser().classify(
+                body.question,
+                clock=lambda: datetime.now(UTC),
+            )
+            result = await asyncio.to_thread(
+                refine_diagnosis_with_guardrails,
+                baseline=result,
+                question=body.question,
+                intent=intent_res.intent,
+                model_client=client,
+                timeout_ms=int(remaining_ms),
+            )
+
     record(rid, start, result.outcome, reads)
     return JSONResponse(result.model_dump(mode="json", by_alias=True))
 

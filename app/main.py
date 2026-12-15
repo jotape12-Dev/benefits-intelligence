@@ -10,6 +10,7 @@ from app.domain.limits import UserLimiter
 app = FastAPI(title="Benefits Intelligence", version="0.1.0")
 app.state.java = None
 app.state.sections = ()
+app.state.model_client = None
 app.state.settings = Settings()
 app.state.limiter = UserLimiter(app.state.settings.requests_per_user_per_minute)
 app.include_router(router)
