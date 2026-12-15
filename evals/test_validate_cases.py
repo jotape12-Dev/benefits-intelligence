@@ -19,6 +19,13 @@ import validate_cases  # noqa: E402
 
 
 class TestValidateCasesAndScenarios(unittest.TestCase):
+    def _validate_mutated_scenarios(self, mutated: dict) -> list[str]:
+        with tempfile.TemporaryDirectory() as td:
+            sc_path = Path(td) / "scenarios.json"
+            sc_path.write_text(json.dumps(mutated), encoding="utf-8")
+            errors, _ = validate_cases.validate_cases(CASES_PATH, scenarios_path=sc_path)
+            return errors
+
     def test_current_cases_and_scenarios_pass(self) -> None:
         errors, summary = validate_cases.validate_cases(CASES_PATH, scenarios_path=SCENARIOS_PATH)
         self.assertEqual(errors, [])
@@ -28,36 +35,25 @@ class TestValidateCasesAndScenarios(unittest.TestCase):
         self.assertEqual(summary["scenariosCoverage"]["unused"], 0)
 
     def test_missing_scenario_fails_validation(self) -> None:
-        payload = json.loads(SCENARIOS_PATH.read_text(encoding="utf-8"))
-        mutated = copy.deepcopy(payload)
+        mutated = copy.deepcopy(json.loads(SCENARIOS_PATH.read_text(encoding="utf-8")))
         removed_key = next(k for k in mutated["scenarios"] if k.startswith("v4_"))
         del mutated["scenarios"][removed_key]
-
-        with tempfile.TemporaryDirectory() as td:
-            sc_path = Path(td) / "scenarios.json"
-            sc_path.write_text(json.dumps(mutated), encoding="utf-8")
-            errors, _ = validate_cases.validate_cases(CASES_PATH, scenarios_path=sc_path)
-            self.assertTrue(any(removed_key in e and "não definido" in e for e in errors), errors)
+        errors = self._validate_mutated_scenarios(mutated)
+        self.assertTrue(any(removed_key in e and "não definido" in e for e in errors), errors)
 
     def test_inconsistent_java_availability_fails_validation(self) -> None:
-        payload = json.loads(SCENARIOS_PATH.read_text(encoding="utf-8"))
-        mutated = copy.deepcopy(payload)
+        mutated = copy.deepcopy(json.loads(SCENARIOS_PATH.read_text(encoding="utf-8")))
         target_key = next(
             k
             for k, sc in mutated["scenarios"].items()
             if k.startswith("v4_") and sc["javaAvailable"] is False
         )
         mutated["scenarios"][target_key]["javaAvailable"] = True
-
-        with tempfile.TemporaryDirectory() as td:
-            sc_path = Path(td) / "scenarios.json"
-            sc_path.write_text(json.dumps(mutated), encoding="utf-8")
-            errors, _ = validate_cases.validate_cases(CASES_PATH, scenarios_path=sc_path)
-            self.assertTrue(any("expectedHttpStatus=503" in e for e in errors), errors)
+        errors = self._validate_mutated_scenarios(mutated)
+        self.assertTrue(any("expectedHttpStatus=503" in e for e in errors), errors)
 
     def test_inconsistent_attempt_status_fails_validation(self) -> None:
-        payload = json.loads(SCENARIOS_PATH.read_text(encoding="utf-8"))
-        mutated = copy.deepcopy(payload)
+        mutated = copy.deepcopy(json.loads(SCENARIOS_PATH.read_text(encoding="utf-8")))
         target_key = next(
             k
             for k, sc in mutated["scenarios"].items()
@@ -70,16 +66,67 @@ class TestValidateCasesAndScenarios(unittest.TestCase):
         )
         mutated["scenarios"][target_key]["attempts"][0]["status"] = "APPROVED"
         mutated["scenarios"][target_key]["attempts"][0]["reasonCode"] = None
+        errors = self._validate_mutated_scenarios(mutated)
+        expected_msg = "tentativa.status='APPROVED' != expectedStatus='DECLINED'"
+        self.assertTrue(any(expected_msg in e for e in errors), errors)
 
-        with tempfile.TemporaryDirectory() as td:
-            sc_path = Path(td) / "scenarios.json"
-            sc_path.write_text(json.dumps(mutated), encoding="utf-8")
-            errors, _ = validate_cases.validate_cases(CASES_PATH, scenarios_path=sc_path)
-            expected_msg = "tentativa.status='APPROVED' != expectedStatus='DECLINED'"
-            self.assertTrue(any(expected_msg in e for e in errors), errors)
+    def test_tv4_5_category_mismatch_with_equal_categories_fails(self) -> None:
+        mutated = copy.deepcopy(json.loads(SCENARIOS_PATH.read_text(encoding="utf-8")))
+        mutated["scenarios"]["A"]["attempts"][0]["walletCategory"] = "REFEICAO"
+        mutated["scenarios"]["A"]["attempts"][0]["acceptedCategory"] = "REFEICAO"
+        errors = self._validate_mutated_scenarios(mutated)
+        self.assertTrue(
+            any("CATEGORY_MISMATCH exige walletCategory !=" in e for e in errors), errors
+        )
+
+    def test_tv4_5_attempt_outside_local_date_filter_fails(self) -> None:
+        mutated = copy.deepcopy(json.loads(SCENARIOS_PATH.read_text(encoding="utf-8")))
+        # BI-EVAL-041 usa semanticFilters.localDate = 2026-12-09
+        cases = [json.loads(ln) for ln in CASES_PATH.read_text(encoding="utf-8").splitlines()]
+        c41 = next(c for c in cases if c["caseId"] == "BI-EVAL-041")
+        mutated["scenarios"][c41["seedScenario"]]["attempts"][0]["occurredAt"] = (
+            "2026-12-08T12:00:00Z"
+        )
+        errors = self._validate_mutated_scenarios(mutated)
+        self.assertTrue(any("semanticFilters.localDate" in e for e in errors), errors)
+
+    def test_tv4_5_expired_at_zero_minutes_fails(self) -> None:
+        mutated = copy.deepcopy(json.loads(SCENARIOS_PATH.read_text(encoding="utf-8")))
+        mutated["scenarios"]["v4_expired_22600"]["attempts"][0]["occurredAt"] = (
+            "2026-12-10T15:20:00Z"
+        )
+        errors = self._validate_mutated_scenarios(mutated)
+        self.assertTrue(any("EXPIRED com 0s < 300s" in e for e in errors), errors)
+
+    def test_tv4_5_pending_confirmation_past_five_minutes_fails(self) -> None:
+        mutated = copy.deepcopy(json.loads(SCENARIOS_PATH.read_text(encoding="utf-8")))
+        mutated["scenarios"]["C"]["attempts"][0]["occurredAt"] = "2026-12-15T15:00:00Z"
+        errors = self._validate_mutated_scenarios(mutated)
+        self.assertTrue(any("PENDING_CONFIRMATION com" in e for e in errors), errors)
+
+    def test_tv4_5_typo_key_in_scenario_and_attempt_fails(self) -> None:
+        mutated = copy.deepcopy(json.loads(SCENARIOS_PATH.read_text(encoding="utf-8")))
+        mutated["scenarios"]["A"]["javaAvailble"] = True
+        mutated["scenarios"]["A"]["attempts"][0]["amoutCents"] = 8200
+        errors = self._validate_mutated_scenarios(mutated)
+        self.assertTrue(
+            any("chaves desconhecidas/extras" in e and "javaAvailble" in e for e in errors), errors
+        )
+        self.assertTrue(
+            any("chaves desconhecidas/extras" in e and "amoutCents" in e for e in errors), errors
+        )
+
+    def test_tv4_1_and_tv4_2_unknown_and_missing_expired_reason_fail(self) -> None:
+        mutated = copy.deepcopy(json.loads(SCENARIOS_PATH.read_text(encoding="utf-8")))
+        mutated["scenarios"]["A"]["attempts"][0]["status"] = "UNKNOWN"
+        mutated["scenarios"]["v4_expired_22600"]["attempts"][0]["reasonCode"] = None
+        errors = self._validate_mutated_scenarios(mutated)
+        self.assertTrue(any("status UNKNOWN não é emitido pelo Java" in e for e in errors), errors)
+        self.assertTrue(
+            any("EXPIRED exige reasonCode='CONFIRMATION_EXPIRED'" in e for e in errors), errors
+        )
 
     def test_reused_previous_test_question_fails_validation(self) -> None:
-        # Simular arquivo anterior contendo exatamente a mesma pergunta de BI-EVAL-031
         lines = CASES_PATH.read_text(encoding="utf-8").splitlines()
         first_test = next(json.loads(ln) for ln in lines if json.loads(ln)["split"] == "test")
         with tempfile.TemporaryDirectory() as td:

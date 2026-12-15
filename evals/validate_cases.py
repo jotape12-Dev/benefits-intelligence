@@ -12,6 +12,10 @@ import unicodedata
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
+
+SP_TZ = ZoneInfo("America/Sao_Paulo")
+CONFIRMATION_WINDOW_SECONDS = 300
 
 EXPECTED_TOTAL = 80
 EXPECTED_SPLITS = {"dev": 30, "test": 50}
@@ -42,20 +46,22 @@ OUTCOMES_FORBIDDING_STATUS = {
     "INSUFFICIENT_EVIDENCE",
     "OUT_OF_SCOPE",
 }
-ALLOWED_STATUSES = {
+ALLOWED_JAVA_STATUSES = {
     "DECLINED",
     "PENDING_CONFIRMATION",
     "EXPIRED",
     "EXHAUSTED",
     "APPROVED",
     "REVERSED",
-    "UNKNOWN",
 }
+ALLOWED_STATUSES = ALLOWED_JAVA_STATUSES | {"UNKNOWN"}
 ALLOWED_REASON_CODES = {
     "INSUFFICIENT_FUNDS",
     "CATEGORY_MISMATCH",
     "PENDING_LIMIT_REACHED",
     "CONFIRMATION_CODE_INVALID",
+    "CONFIRMATION_EXPIRED",
+    "CONFIRMATION_ATTEMPTS_EXHAUSTED",
 }
 ALLOWED_ACTIONS = {
     "VIEW_WALLET",
@@ -291,8 +297,22 @@ def validate_single_record(obj: dict, idx_label: str) -> list[str]:
     if status == "DECLINED" and reason not in ALLOWED_REASON_CODES:
         errors.append(f"{case_id}: expectedStatus 'DECLINED' exige expectedReasonCode válido (obtido {reason!r}).")
 
-    # D11: estados não-DECLINED (PENDING_CONFIRMATION, EXPIRED, EXHAUSTED, APPROVED, REVERSED, UNKNOWN) -> STATUS_ONLY
-    if status in ("PENDING_CONFIRMATION", "EXPIRED", "EXHAUSTED", "APPROVED", "REVERSED", "UNKNOWN"):
+    # TV4-1: contrato Java emite reasonCode específico para EXPIRED e EXHAUSTED
+    if status == "EXPIRED" and reason != "CONFIRMATION_EXPIRED":
+        errors.append(
+            f"{case_id}: expectedStatus 'EXPIRED' exige expectedReasonCode='CONFIRMATION_EXPIRED' (obtido {reason!r})."
+        )
+    if status == "EXHAUSTED" and reason != "CONFIRMATION_ATTEMPTS_EXHAUSTED":
+        errors.append(
+            f"{case_id}: expectedStatus 'EXHAUSTED' exige expectedReasonCode='CONFIRMATION_ATTEMPTS_EXHAUSTED' (obtido {reason!r})."
+        )
+
+    # D11 / TV4-2: estados não-DECLINED produzidos pelo Java -> STATUS_ONLY; UNKNOWN não é emitido pelo Java
+    if status == "UNKNOWN":
+        errors.append(
+            f"{case_id}: expectedStatus='UNKNOWN' não é emitido pelo Java (TV4-2); use INSUFFICIENT_EVIDENCE com expectedStatus=null."
+        )
+    elif status in ("PENDING_CONFIRMATION", "EXPIRED", "EXHAUSTED", "APPROVED", "REVERSED"):
         if outcome != "STATUS_ONLY":
             errors.append(
                 f"{case_id}: D11 exige expectedOutcome='STATUS_ONLY' para expectedStatus={status!r} (obtido {outcome!r})."
@@ -376,9 +396,12 @@ def validate_scenarios_file(scenarios_path: Path) -> tuple[list[str], dict[str, 
             errors.append(f"Cenário '{sc_name}': definição deve ser objeto JSON.")
             continue
         missing = SCENARIO_REQUIRED_FIELDS - set(sc.keys())
+        extra = set(sc.keys()) - SCENARIO_REQUIRED_FIELDS
         if missing:
             errors.append(f"Cenário '{sc_name}': campos obrigatórios ausentes: {sorted(missing)}.")
             continue
+        if extra:
+            errors.append(f"Cenário '{sc_name}': chaves desconhecidas/extras (TV4-5): {sorted(extra)}.")
 
         if not isinstance(sc["description"], str) or not sc["description"].strip():
             errors.append(f"Cenário '{sc_name}': description deve ser string não vazia.")
@@ -408,11 +431,16 @@ def validate_scenarios_file(scenarios_path: Path) -> tuple[list[str], dict[str, 
                 errors.append(f"Cenário '{sc_name}'.attempts[{a_idx}]: deve ser objeto.")
                 continue
             a_missing = ATTEMPT_REQUIRED_FIELDS - set(att.keys())
+            a_extra = set(att.keys()) - ATTEMPT_REQUIRED_FIELDS
             if a_missing:
                 errors.append(
                     f"Cenário '{sc_name}'.attempts[{a_idx}]: campos obrigatórios ausentes: {sorted(a_missing)}."
                 )
                 continue
+            if a_extra:
+                errors.append(
+                    f"Cenário '{sc_name}'.attempts[{a_idx}]: chaves desconhecidas/extras (TV4-5): {sorted(a_extra)}."
+                )
             aid = att["attemptId"]
             if not isinstance(aid, str) or not aid.strip():
                 errors.append(f"Cenário '{sc_name}'.attempts[{a_idx}]: attemptId inválido.")
@@ -426,7 +454,11 @@ def validate_scenarios_file(scenarios_path: Path) -> tuple[list[str], dict[str, 
             lcr = att["lastConfirmationReason"]
             if st == "BLOCKED":
                 errors.append(f"Cenário '{sc_name}'.attempts[{a_idx}]: status BLOCKED proibido (D3).")
-            elif st not in ALLOWED_STATUSES:
+            elif st == "UNKNOWN":
+                errors.append(
+                    f"Cenário '{sc_name}'.attempts[{a_idx}]: status UNKNOWN não é emitido pelo Java (TV4-2)."
+                )
+            elif st not in ALLOWED_JAVA_STATUSES:
                 errors.append(f"Cenário '{sc_name}'.attempts[{a_idx}]: status inválido ({st!r}).")
             if rc is not None and rc not in ALLOWED_REASON_CODES:
                 errors.append(f"Cenário '{sc_name}'.attempts[{a_idx}]: reasonCode inválido ({rc!r}).")
@@ -436,6 +468,14 @@ def validate_scenarios_file(scenarios_path: Path) -> tuple[list[str], dict[str, 
                 )
             if st == "DECLINED" and rc not in ALLOWED_REASON_CODES:
                 errors.append(f"Cenário '{sc_name}'.attempts[{a_idx}]: DECLINED exige reasonCode válido.")
+            if st == "EXPIRED" and rc != "CONFIRMATION_EXPIRED":
+                errors.append(
+                    f"Cenário '{sc_name}'.attempts[{a_idx}]: EXPIRED exige reasonCode='CONFIRMATION_EXPIRED' (TV4-1)."
+                )
+            if st == "EXHAUSTED" and rc != "CONFIRMATION_ATTEMPTS_EXHAUSTED":
+                errors.append(
+                    f"Cenário '{sc_name}'.attempts[{a_idx}]: EXHAUSTED exige reasonCode='CONFIRMATION_ATTEMPTS_EXHAUSTED' (TV4-1)."
+                )
             if lcr is not None and st != "PENDING_CONFIRMATION":
                 errors.append(
                     f"Cenário '{sc_name}'.attempts[{a_idx}]: lastConfirmationReason só permitido em PENDING_CONFIRMATION."
@@ -457,6 +497,10 @@ def validate_scenarios_file(scenarios_path: Path) -> tuple[list[str], dict[str, 
                 errors.append(
                     f"Cenário '{sc_name}'.attempts[{a_idx}]: acceptedCategory inválida ({att['acceptedCategory']!r})."
                 )
+            if rc == "CATEGORY_MISMATCH" and att["walletCategory"] == att["acceptedCategory"]:
+                errors.append(
+                    f"Cenário '{sc_name}'.attempts[{a_idx}]: CATEGORY_MISMATCH exige walletCategory != acceptedCategory (TV4-5)."
+                )
             avail = att["availableCentsAtDecision"]
             if avail is not None:
                 if st != "DECLINED" or rc != "INSUFFICIENT_FUNDS":
@@ -466,6 +510,10 @@ def validate_scenarios_file(scenarios_path: Path) -> tuple[list[str], dict[str, 
                 if not isinstance(avail, int) or isinstance(avail, bool) or avail < 0:
                     errors.append(
                         f"Cenário '{sc_name}'.attempts[{a_idx}]: availableCentsAtDecision deve ser int >= 0."
+                    )
+                elif isinstance(amt, int) and avail >= amt:
+                    errors.append(
+                        f"Cenário '{sc_name}'.attempts[{a_idx}]: availableCentsAtDecision ({avail}) deve ser < amountCents ({amt})."
                     )
 
     return errors, scenarios, sha256
@@ -534,6 +582,36 @@ def validate_case_against_scenario(case: dict, sc: dict) -> list[str]:
 
     if http != 200:
         return errors
+
+    # TV4-3 / TV4-5: coerência de relógio (prazo de confirmação = 5 min) e localDate (America/Sao_Paulo)
+    case_dt = datetime.fromisoformat(case["timestampUtc"].replace("Z", "+00:00"))
+    for a_idx, att in enumerate(caller_attempts):
+        att_dt = datetime.fromisoformat(att["occurredAt"].replace("Z", "+00:00"))
+        elapsed_s = (case_dt - att_dt).total_seconds()
+        if elapsed_s < 0:
+            errors.append(
+                f"{cid} ({sc_name}).attempts[{a_idx}]: occurredAt ({att['occurredAt']}) posterior a timestampUtc ({case['timestampUtc']})."
+            )
+        if att["status"] == "PENDING_CONFIRMATION" and elapsed_s >= CONFIRMATION_WINDOW_SECONDS:
+            errors.append(
+                f"{cid} ({sc_name}).attempts[{a_idx}]: PENDING_CONFIRMATION com {int(elapsed_s)}s >= {CONFIRMATION_WINDOW_SECONDS}s (Java projetaria EXPIRED — TV4-3)."
+            )
+        if att["status"] == "EXPIRED" and elapsed_s < CONFIRMATION_WINDOW_SECONDS:
+            errors.append(
+                f"{cid} ({sc_name}).attempts[{a_idx}]: EXPIRED com {int(elapsed_s)}s < {CONFIRMATION_WINDOW_SECONDS}s (prazo de 5 min não atingido — TV4-3/TV4-5)."
+            )
+
+    sem_filters = case["input"].get("semanticFilters")
+    local_date_filter = sem_filters.get("localDate") if isinstance(sem_filters, dict) else None
+    if local_date_filter and caller_attempts:
+        att_local_dates = [
+            datetime.fromisoformat(a["occurredAt"].replace("Z", "+00:00")).astimezone(SP_TZ).date().isoformat()
+            for a in caller_attempts
+        ]
+        if local_date_filter not in att_local_dates:
+            errors.append(
+                f"{cid} ({sc_name}): nenhuma tentativa do caller cai em semanticFilters.localDate={local_date_filter!r} (America/Sao_Paulo: {att_local_dates} — TV4-5)."
+            )
 
     # Coerência de tentativa quando há status esperado
     if exp_status is not None:
@@ -768,17 +846,22 @@ def validate_cases(
             errors.append(f"Cenários definidos em {scenarios_path.name} mas não referenciados: {unused_scenarios}.")
 
     prev_reused_questions: list[tuple[str, str]] = []
+    max_prev_jaccard: float | None = None
+    max_prev_pair: list[str] | None = None
     if previous_cases_path is not None:
         if not previous_cases_path.exists():
             errors.append(f"Arquivo anterior não encontrado para checagem de reuso: {previous_cases_path}")
         else:
             prev_test_norm: dict[str, str] = {}
+            prev_test_toks: list[tuple[str, set[str]]] = []
             for p_line in previous_cases_path.read_text(encoding="utf-8").splitlines():
                 if not p_line.strip():
                     continue
                 p_obj = json.loads(p_line)
                 if p_obj.get("split") == "test" and isinstance(p_obj.get("input"), dict):
-                    prev_test_norm[normalize_question_text(p_obj["input"]["question"])] = p_obj["caseId"]
+                    pq = p_obj["input"]["question"]
+                    prev_test_norm[normalize_question_text(pq)] = p_obj["caseId"]
+                    prev_test_toks.append((p_obj["caseId"], normalize_tokens(pq)))
             for cur_cid, cur_norm in normalized_questions_by_split["test"].items():
                 if cur_norm in prev_test_norm:
                     prev_reused_questions.append((cur_cid, prev_test_norm[cur_norm]))
@@ -786,6 +869,14 @@ def validate_cases(
                 errors.append(
                     f"REUSO DE PERGUNTAS DO TEST ANTERIOR ({len(prev_reused_questions)}): {prev_reused_questions[:10]}."
                 )
+            max_prev_jaccard = 0.0
+            for cur_cid, cur_toks in questions_by_split["test"]:
+                for prev_cid, p_toks in prev_test_toks:
+                    sim = jaccard(cur_toks, p_toks)
+                    if sim > max_prev_jaccard:
+                        max_prev_jaccard = sim
+                        max_prev_pair = [cur_cid, prev_cid]
+            max_prev_jaccard = round(max_prev_jaccard, 4)
 
     summary = {
         "casesFile": cases_path.name,
@@ -799,6 +890,8 @@ def validate_cases(
             "unused": len(unused_scenarios),
         },
         "previousTestQuestionReuse": len(prev_reused_questions) if previous_cases_path is not None else None,
+        "maxJaccardVsPreviousTest": max_prev_jaccard,
+        "maxJaccardVsPreviousTestPair": max_prev_pair,
         "totalCases": len(lines),
         "splits": dict(split_counts),
         "curationBySplit": {f"{s}:{c}": n for (s, c), n in sorted(curation_by_split.items())},
