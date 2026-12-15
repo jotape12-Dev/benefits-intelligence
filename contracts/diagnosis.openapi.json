@@ -639,7 +639,17 @@
                 }
               }
             },
-            "description": "Limite de solicitações atingido."
+            "description": "Limite de solicitações atingido.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até tentar de novo.",
+                "required": true,
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
           },
           "503": {
             "content": {
@@ -732,7 +742,17 @@
                 }
               }
             },
-            "description": "Limite de solicitações atingido."
+            "description": "Limite de solicitações atingido.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até tentar de novo.",
+                "required": true,
+                "schema": {
+                  "minimum": 1.0,
+                  "type": "integer"
+                }
+              }
+            }
           },
           "503": {
             "content": {
@@ -854,7 +874,17 @@
                 }
               }
             },
-            "description": "Limite de solicitações atingido."
+            "description": "Limite de solicitações atingido.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até tentar de novo.",
+                "required": true,
+                "schema": {
+                  "minimum": 1.0,
+                  "type": "integer"
+                }
+              }
+            }
           },
           "503": {
             "content": {

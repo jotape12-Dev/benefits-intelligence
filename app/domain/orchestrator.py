@@ -125,7 +125,7 @@ async def diagnose(
         first = await page(body.cursor, 5)
         subject = first.subject
     if not limiter.allow(subject):
-        raise JavaFailure(429)
+        raise JavaFailure(429, limiter.retry_after(subject))
     question = guard_model_input(body.question)
     if on_authorized:
         on_authorized()

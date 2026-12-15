@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from app.api.diagnosis import RETRY_AFTER
 from app.domain.limits import JavaFailure, ReadBudget, ReadLimitExceeded
 from app.domain.models import Contract
 from app.integrations.java import JavaClient
@@ -49,13 +50,16 @@ class Merchants(Contract):
     notice: str
 
 
-def refusal(code: int) -> JSONResponse:
+def refusal(code: int, retry_after: int = 60) -> JSONResponse:
     body = MerchantsError.model_validate({"code": code, "message": MESSAGES[code]})
-    return JSONResponse(body.model_dump(), status_code=code)
+    headers = {"Retry-After": str(retry_after)} if code == 429 else None
+    return JSONResponse(body.model_dump(), status_code=code, headers=headers)
 
 
 ERRORS: dict[int | str, dict[str, Any]] = {
-    code: {"model": MerchantsError, "description": message} for code, message in MESSAGES.items()
+    code: {"model": MerchantsError, "description": message}
+    | ({"headers": RETRY_AFTER} if code == 429 else {})
+    for code, message in MESSAGES.items()
 }
 
 
@@ -89,11 +93,11 @@ async def merchants_nearby(
                 )
             )
     except JavaFailure as exc:
-        return refusal(exc.status if exc.status in MESSAGES else 503)
+        return refusal(exc.status if exc.status in MESSAGES else 503, exc.retry_after)
     except ReadLimitExceeded, TimeoutError, ConnectionError:
         return refusal(503)
     if not request.app.state.limiter.allow(session.subject):
-        return refusal(429)
+        return refusal(429, request.app.state.limiter.retry_after(session.subject))
     point = (lat, lon) if lat is not None and lon is not None else None
     if (lat is None) != (lon is None) or (point is None) == (neighborhood is None):
         return refusal(422)

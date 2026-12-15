@@ -1,6 +1,7 @@
 import asyncio
 from collections import deque
 from collections.abc import Awaitable, Callable
+from math import ceil
 from threading import Lock
 from time import monotonic
 
@@ -31,14 +32,23 @@ class UserLimiter:
             hits.append(now)
             return True
 
+    def retry_after(self, user: str) -> int:
+        """Segundos inteiros até a janela liberar a próxima solicitação (1 a 60)."""
+        with self._lock:
+            hits = self._hits.get(user)
+            wait = hits[0] + 60 - self.clock() if hits else 0
+            return min(60, max(1, ceil(wait)))
+
 
 class ReadLimitExceeded(Exception):
     pass
 
 
 class JavaFailure(Exception):
-    def __init__(self, status: int) -> None:
+    def __init__(self, status: int, retry_after: int = 60) -> None:
         self.status = status
+        # Sem informação do Java, um 429 espera a janela inteira.
+        self.retry_after = retry_after
 
 
 class ReadBudget:

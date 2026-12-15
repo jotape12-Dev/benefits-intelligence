@@ -43,6 +43,7 @@ def error(
     warning: SensitiveInput | None = None,
     reads: int = 0,
     request_id: UUID | None = None,
+    retry_after: int = 60,
 ) -> JSONResponse:
     request_id = request_id or uuid4()
     body = ErrorResponse.model_validate(
@@ -53,7 +54,8 @@ def error(
         }
     )
     record(request_id, started_ns, code, reads)
-    return JSONResponse(body.model_dump(by_alias=True), status_code=code)
+    headers = {"Retry-After": str(retry_after)} if code == 429 else None
+    return JSONResponse(body.model_dump(by_alias=True), status_code=code, headers=headers)
 
 
 async def invalid_input(request: Request, exc: Exception) -> Response:
@@ -66,8 +68,17 @@ async def invalid_input(request: Request, exc: Exception) -> Response:
     return await request_validation_exception_handler(request, exc)
 
 
+RETRY_AFTER: dict[str, Any] = {
+    "Retry-After": {
+        "description": "Segundos até tentar de novo.",
+        "required": True,
+        "schema": {"type": "integer", "minimum": 1},
+    }
+}
 ERRORS: dict[int | str, dict[str, Any]] = {
-    code: {"model": ErrorResponse, "description": message} for code, message in MESSAGES.items()
+    code: {"model": ErrorResponse, "description": message}
+    | ({"headers": RETRY_AFTER} if code == 429 else {})
+    for code, message in MESSAGES.items()
 }
 Credentials = Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))]
 
@@ -106,8 +117,18 @@ async def execute(
         return error(422, start, exc, reads, rid)
     except JavaFailure as exc:
         code = 422 if exc.status == 400 else exc.status
-        return error(code if code in MESSAGES else 503, start, reads=reads, request_id=rid)
+        return error(
+            code if code in MESSAGES else 503,
+            start,
+            reads=reads,
+            request_id=rid,
+            retry_after=exc.retry_after,
+        )
     except ReadLimitExceeded, TimeoutError, ConnectionError:
+        return error(503, start, reads=reads, request_id=rid)
+    except Exception as exc:
+        # Falha inesperada também sai estruturada, sem detalhe interno.
+        logging.getLogger(__name__).error("Falha no diagnóstico: %s", type(exc).__name__)
         return error(503, start, reads=reads, request_id=rid)
     record(rid, start, result.outcome, reads)
     return JSONResponse(result.model_dump(mode="json", by_alias=True))
@@ -184,11 +205,7 @@ async def diagnose_stream(
         try:
             progress = ProgressEvent.model_validate({"requestId": str(rid), "stage": "CHECKING"})
             yield sse("progress", progress.model_dump_json(by_alias=True).encode())
-            try:
-                response = await work
-            except Exception as exc:
-                logging.getLogger(__name__).error("Falha no stream: %s", type(exc).__name__)
-                response = error(503, start, request_id=rid)
+            response = await work
             name = "result" if response.status_code == 200 else "error"
             yield sse(name, bytes(response.body))
         finally:
@@ -204,9 +221,7 @@ async def diagnose_stream(
 @router.get(
     "/v1/attempts",
     response_model=AttemptsPage,
-    responses={
-        code: {"model": ErrorResponse, "description": message} for code, message in MESSAGES.items()
-    },
+    responses=ERRORS,
 )
 async def attempts(
     request: Request,
@@ -244,11 +259,17 @@ async def attempts(
             )
     except JavaFailure as exc:
         code = 422 if exc.status == 400 else exc.status
-        return error(code if code in MESSAGES else 503, started, reads=budget.used)
+        return error(
+            code if code in MESSAGES else 503,
+            started,
+            reads=budget.used,
+            retry_after=exc.retry_after,
+        )
     except ReadLimitExceeded, TimeoutError, ConnectionError:
         return error(503, started, reads=budget.used)
     if not request.app.state.limiter.allow(result.subject):
-        return error(429, started, reads=budget.used)
+        wait = request.app.state.limiter.retry_after(result.subject)
+        return error(429, started, reads=budget.used, retry_after=wait)
     page = result.value
     return JSONResponse(
         AttemptsPage.model_validate(
