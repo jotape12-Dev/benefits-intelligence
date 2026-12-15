@@ -1,4 +1,49 @@
 services:
+  java-db:
+    image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+    environment:
+      POSTGRES_DB: beneficios
+      POSTGRES_USER: beneficios
+      POSTGRES_PASSWORD_FILE: /run/secrets/java_password
+    volumes:
+      - java_data:/var/lib/postgresql/data
+    networks: [finance]
+    secrets: [java_password]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "beneficios"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  beneficios-api:
+    image: eclipse-temurin:17-jre@sha256:7b3f930567d8ba7b2abb76dda6a57a4ee8d626e561358e59913dd10a86284acf
+    depends_on:
+      java-db:
+        condition: service_healthy
+    networks: [finance, default]
+    ports:
+      - "127.0.0.1:${JAVA_PORT:-18080}:8080"
+    labels:
+      local.java-ref: "${JAVA_API_REF}"
+      local.dataset: "${JAVA_DATASET}"
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      DB_URL: jdbc:postgresql://java-db:5432/beneficios
+      DB_USERNAME: beneficios
+    secrets: [java_password, java_jwt, java_otp]
+    volumes:
+      - ./.local/beneficios.jar:/service/app.jar:ro
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        export DB_PASSWORD="$$(cat /run/secrets/java_password)"
+        export JWT_SECRET="$$(cat /run/secrets/java_jwt)"
+        export COMPRA_OTP_KEY="$$(cat /run/secrets/java_otp)"
+        exec java -jar /service/app.jar
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/v3/api-docs"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
   db:
     image: pgvector/pgvector:0.8.1-pg16@sha256:33198da2828a14c30348d2ccb4750833d5ed9a44c88d840a0e523d7417120337
     environment:
@@ -25,7 +70,8 @@ services:
     environment:
       APP_ENV: "${APP_ENV:-local}"
       AI_MODE: "${AI_MODE:-rules}"
-      JAVA_API_BASE_URL: "${JAVA_API_BASE_URL:-http://beneficios-api:8080}"
+      JAVA_API_BASE_URL: "http://beneficios-api:8080"
+      JAVA_ENABLED: "${STACK_JAVA_ENABLED:-false}"
       DIAGNOSIS_TIMEOUT_MS: "${DIAGNOSIS_TIMEOUT_MS:-8000}"
       MAX_MODEL_CALLS: "${MAX_MODEL_CALLS:-2}"
       MAX_INPUT_TOKENS: "${MAX_INPUT_TOKENS:-2500}"
@@ -39,8 +85,19 @@ services:
       interval: 3s
       timeout: 5s
       retries: 15
+networks:
+  finance:
+    internal: true
 volumes:
   data:
+  java_data:
+    name: "${COMPOSE_PROJECT_NAME}_java_${JAVA_API_REF}_${JAVA_DATASET}"
 secrets:
+  java_password:
+    file: .local/java_password
+  java_jwt:
+    file: .local/java_jwt
+  java_otp:
+    file: .local/java_otp
   db_password:
     file: .local/db_password
