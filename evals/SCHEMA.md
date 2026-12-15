@@ -203,3 +203,26 @@ Cada execução de `make eval-offline` (ou `make eval-live` quando autorizado) d
 - `metadata`: `runId`, `timestampUtc`, `gitCommit`, `datasetVersion`, `datasetSha256`, `corpusVersion`, `variant` (`A` | `B` | `C`), `aiMode` (`rules` | `replay` | `live`), `modelId` (ou `null`), `hardware`, `warmupCount`, `repetitions` (`1` offline; `3` em live quando houver orçamento), `priceTableDate` (ou `"UNAVAILABLE"`), `liveEvaluationStatus` (`"LIVE_NOT_EVALUATED"` | `"EVALUATED"`).
 - `metrics`: objeto com as 8 métricas da §5 contendo `{value, numerator, denominator, status}` e breakdown por `mode` efetivo e por `group`/`expectedIntent`.
 - `gates`: sinalização booleana explícita de bloqueadores (`isolationPassed`, `financialFidelityPassed`, `zeroFinancialSideEffectsPassed`).
+
+---
+
+## 7. Definição Declarativa de Cenários (`evals/scenarios.json`)
+
+A partir de `test-v4` (`datasetVersion: "2.0.0"`), **100% dos valores de `seedScenario`** referenciados em `evals/cases.jsonl` (split `dev` e split `test`) devem possuir definição declarativa explícita em `evals/scenarios.json`, derivada exclusivamente de `docs/SPEC.md` e `contracts/java-attempts.openapi.yaml` (nunca da saída do sistema).
+
+Cada entrada em `scenarios[<seedScenario>]` contém:
+- `description`: resumo objetivo do estado montado.
+- `callerAlias`: alias do chamador autenticado (deve coincidir com `persona.alias` no caso).
+- `authState`: `VALID_COLABORADOR` | `EXPIRED_TOKEN` | `MISSING_TOKEN` | `RH_ROLE` | `ESTABELECIMENTO_ROLE`.
+- `javaAvailable`: booleano indicando se a API Java responde ou está indisponível (`503`).
+- `modelState`: `OK` | `UNAVAILABLE` | `MALFORMED_JSON`.
+- `rateLimitExceeded`: booleano indicando estouro de limite de taxa (`429`).
+- `explicitAttemptId`: UUID determinístico informado na requisição quando `hasExplicitAttemptRef: true` (ou `null`).
+- `contradictionExpected`: booleano indicando contradição intencional texto vs. tentativa selecionada (`D9` → `NEEDS_SELECTION`).
+- `attempts`: lista de tentativas existentes no backend Java (`attemptId`, `ownerAlias`, `status`, `reasonCode`, `lastConfirmationReason`, `occurredAt`, `amountCents`, `currency`, `walletCategory`, `acceptedCategory`, `merchantId`, `availableCentsAtDecision`, `ruleVersion`).
+
+### Validação obrigatória (`evals/validate_cases.py`)
+1. **Cobertura 100%:** todo `seedScenario` de `cases.jsonl` deve existir em `scenarios.json` (`missing == 0`, `unused == 0`).
+2. **Coerência programática:** `authState`, `javaAvailable`, `rateLimitExceeded`, `explicitAttemptId`, `ownerAlias`, `status`, motivo efetivo (`reasonCode` ou `lastConfirmationReason`), `amountCents` e `availableCentsAtDecision` devem ser estritamente coerentes com o gabarito esperado de cada caso.
+3. **Zero fallback silencioso no runner:** qualquer executor (`run_variants.py` ou equivalente) deve ler diretamente `evals/scenarios.json` e falhar explicitamente se um `seedScenario` não estiver presente, nunca substituindo por fixture padrão.
+4. **Independência entre versões (`--previous-cases`):** `test-v4` exige zero reuso de perguntas normalizadas em relação a `test-v3`.

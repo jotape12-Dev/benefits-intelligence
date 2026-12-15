@@ -1,15 +1,26 @@
 {
-  "datasetVersion": "1.0.2",
-  "testTrackVersion": "test-v3",
-  "status": "FROZEN_TEST_V3_PENDING_MIRA_DIFF_REVIEW",
-  "frozenTestAt": "2026-12-15T21:46:00Z",
+  "datasetVersion": "2.0.0",
+  "testTrackVersion": "test-v4",
+  "status": "READY_FOR_INDEPENDENT_REVIEW",
+  "frozenTestAt": null,
   "reviewedBy": [
     "mira-code-reviewer (test-v1 @ 30782d3)",
     "cto-decision-j1 (v2)",
-    "cto-decision-d11 (v3, aguardando revisão de diff da Mira)"
+    "mira-code-reviewer (test-v3 @ 0def20f)",
+    "qa-lead-prova (test-v4 + scenarios.json declarativo, aguardando revisão/congelamento)"
   ],
   "casesFile": "cases.jsonl",
-  "sha256": "d0c4053236464c93583db253ba61983291c3da90f86d67cc94d0b29b6e8d94d4",
+  "sha256": "14353fd23e34c782f6a8d0bb9a9b62bd42ce9bedf86a82eebcbba04c55cc23ad",
+  "scenariosFile": "scenarios.json",
+  "scenariosSha256": "33806077b0a5b549b0204c8f8e0fdcced28cc594a9d55a7f229f1a7e860115bd",
+  "scenariosCoverage": {
+    "referenced": 73,
+    "defined": 73,
+    "missing": 0,
+    "unused": 0
+  },
+  "previousTestQuestionReuse": 0,
+  "maxJaccardVsPreviousTestV3": 0.375,
   "totalCases": 80,
   "splits": {
     "dev": 30,
@@ -17,7 +28,7 @@
   },
   "curationBySplit": {
     "dev:ready_for_review": 30,
-    "test:skeleton": 50
+    "test:ready_for_review": 50
   },
   "groups": {
     "decline_reasons": {
@@ -60,10 +71,10 @@
   "semanticIsolation": {
     "sharedSeedScenarios": 0,
     "sharedAmountSignatures": 0,
-    "maxCrossSplitJaccard": 0.6667,
+    "maxCrossSplitJaccard": 0.4,
     "maxCrossSplitPair": [
-      "BI-EVAL-012",
-      "BI-EVAL-048"
+      "BI-EVAL-028",
+      "BI-EVAL-076"
     ]
   },
   "intentSupport": {
@@ -83,7 +94,7 @@
     }
   },
   "macroF1StatisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); divulgar suporte por classe",
-  "frozenTestPolicy": "roda uma única vez por versão; correção => nova versão com relatório comparativo. Nenhuma versão do test foi executada antes de test-v3.",
+  "frozenTestPolicy": "executar uma única vez por versão; correção exige nova versão com relatório comparativo. test-v4 ainda NÃO foi executado.",
   "languageTraitsBySplit": {
     "dev": {
       "abbreviations": 16,
@@ -95,16 +106,16 @@
       "typos": 7
     },
     "test": {
-      "abbreviations": 17,
+      "abbreviations": 22,
       "adversarial": 5,
       "credential_in_prompt": 2,
       "formal": 17,
       "informal": 28,
-      "relative_date": 11,
-      "typos": 9
+      "relative_date": 10,
+      "typos": 8
     }
   },
-  "priorTestExecutions": "NONE — nenhuma versão do conjunto de teste (test-v1, test-v2) foi executada antes de test-v3.",
+  "priorTestExecutions": "test-v3 executado em dae84e6 e invalidado (evals/results/test-v3-b096fb6/VERDICT.md: runner só implementava 0/46 cenários de test). test-v4 NUNCA foi executado.",
   "versionChain": [
     {
       "datasetVersion": "1.0.0",
@@ -127,9 +138,20 @@
       "datasetVersion": "1.0.2",
       "testTrackVersion": "test-v3",
       "gitTag": "eval-test-v3",
+      "gitCommit": "0def20f",
       "sha256": "d0c4053236464c93583db253ba61983291c3da90f86d67cc94d0b29b6e8d94d4",
+      "executedOnTestSplit": true,
+      "executionVerdict": "INVALID_EXECUTOR (evals/results/test-v3-b096fb6/VERDICT.md — run_variants.py tratava 0/46 cenários de test).",
+      "reason": "Alinhamento a D11: PENDING_CONFIRMATION => STATUS_ONLY."
+    },
+    {
+      "datasetVersion": "2.0.0",
+      "testTrackVersion": "test-v4",
+      "gitTag": "eval-test-v4",
+      "sha256": "14353fd23e34c782f6a8d0bb9a9b62bd42ce9bedf86a82eebcbba04c55cc23ad",
+      "scenariosSha256": "33806077b0a5b549b0204c8f8e0fdcced28cc594a9d55a7f229f1a7e860115bd",
       "executedOnTestSplit": false,
-      "reason": "Alinhamento a D11 antes de qualquer execução do test: PENDING_CONFIRMATION (inclusive falha de confirmação) => STATUS_ONLY (BI-EVAL-006, BI-EVAL-038, BI-EVAL-050)."
+      "reason": "Substituição integral dos 50 casos de test (0 perguntas reaproveitadas de test-v3) + definição declarativa de 100% dos 73 cenários em evals/scenarios.json com validação de cobertura e coerência."
     }
   ]
 }
