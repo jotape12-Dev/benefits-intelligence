@@ -81,7 +81,12 @@ class TestM5Detector(unittest.TestCase):
         units = {unit.merchant_id: unit}
         target = date(2026, 11, 9)
         windows = [
-            _make_window(merchant_id=unit.merchant_id, day=target - timedelta(days=7 * w), approvals=25, tech_fail=0)
+            _make_window(
+                merchant_id=unit.merchant_id,
+                day=target - timedelta(days=7 * w),
+                approvals=25,
+                tech_fail=0,
+            )
             for w in range(1, 5)
         ]
         # Dia alvo: 40 recusas por saldo (personal_declines), 0 falhas técnicas!
@@ -105,7 +110,12 @@ class TestM5Detector(unittest.TestCase):
         units = {unit.merchant_id: unit}
         target = date(2026, 11, 9)
         windows = [
-            _make_window(merchant_id=unit.merchant_id, day=target - timedelta(days=7 * w), approvals=25, tech_fail=0)
+            _make_window(
+                merchant_id=unit.merchant_id,
+                day=target - timedelta(days=7 * w),
+                approvals=25,
+                tech_fail=0,
+            )
             for w in range(1, 5)
         ]
         windows.append(
@@ -123,7 +133,12 @@ class TestM5Detector(unittest.TestCase):
         units = {unit.merchant_id: unit}
         target = date(2026, 11, 9)
         windows = [
-            _make_window(merchant_id=unit.merchant_id, day=target - timedelta(days=7 * w), approvals=30, tech_fail=0)
+            _make_window(
+                merchant_id=unit.merchant_id,
+                day=target - timedelta(days=7 * w),
+                approvals=30,
+                tech_fail=0,
+            )
             for w in range(1, 5)
         ]
         windows.append(
@@ -142,7 +157,12 @@ class TestM5Detector(unittest.TestCase):
         units = {unit.merchant_id: unit}
         target = date(2026, 11, 9)
         windows = [
-            _make_window(merchant_id=unit.merchant_id, day=target - timedelta(days=7 * w), approvals=25, tech_fail=0)
+            _make_window(
+                merchant_id=unit.merchant_id,
+                day=target - timedelta(days=7 * w),
+                approvals=25,
+                tech_fail=0,
+            )
             for w in range(1, 5)
         ]
         windows.append(
@@ -157,8 +177,20 @@ class TestM5Detector(unittest.TestCase):
         daily = aggregate_daily_24h(windows, units)
         # Cópias idênticas do mesmo relato NÃO contam como 2 relatos distintos
         duplicate_reports = [
-            MerchantReport("r1", datetime(2026, 11, 9, 15, 0, tzinfo=UTC), unit.merchant_id, "Centro", "Categoria errada na carteira"),
-            MerchantReport("r2", datetime(2026, 11, 9, 16, 0, tzinfo=UTC), unit.merchant_id, "Centro", "Categoria errada na carteira"),
+            MerchantReport(
+                "r1",
+                datetime(2026, 11, 9, 15, 0, tzinfo=UTC),
+                unit.merchant_id,
+                "Centro",
+                "Categoria errada na carteira",
+            ),
+            MerchantReport(
+                "r2",
+                datetime(2026, 11, 9, 16, 0, tzinfo=UTC),
+                unit.merchant_id,
+                "Centro",
+                "Categoria errada na carteira",
+            ),
         ]
         no_alert = RuleAnomalyDetector().detect(
             units=units, daily=daily, reports=duplicate_reports, start_date=target, end_date=target
@@ -168,7 +200,13 @@ class TestM5Detector(unittest.TestCase):
         # Dois relatos distintos sobre categoria => dispara CATEGORY_MISMATCH_DRIFT
         distinct_reports = [
             duplicate_reports[0],
-            MerchantReport("r3", datetime(2026, 11, 9, 17, 0, tzinfo=UTC), unit.merchant_id, "Centro", "Recusou cartão alimentação por cadastro incorreto"),
+            MerchantReport(
+                "r3",
+                datetime(2026, 11, 9, 17, 0, tzinfo=UTC),
+                unit.merchant_id,
+                "Centro",
+                "Recusou cartão alimentação por cadastro incorreto",
+            ),
         ]
         alerts = RuleAnomalyDetector().detect(
             units=units, daily=daily, reports=distinct_reports, start_date=target, end_date=target
@@ -209,7 +247,7 @@ class TestM5Detector(unittest.TestCase):
     def test_m5_eval_episode_precision_ttd_window_close_and_half_open_end(self) -> None:
         unit = _make_unit()
         units = {unit.merchant_id: unit}
-        # M5-3: incidente [2026-11-10T03:00:00Z, 2026-11-11T03:00:00Z) = apenas dia local 2026-11-10 BRT
+        # M5-3: incidente [2026-11-10T03:00Z, 2026-11-11T03:00Z) = só dia local 2026-11-10 BRT
         inc = GroundTruthIncident(
             incident_id="INC-TEST-1",
             incident_type="TERMINAL_OUTAGE",

@@ -162,7 +162,7 @@ def _to_episode(batch: list[MerchantAlert]) -> ConsolidatedEpisodeAlert:
 
 
 def _alert_available_at_utc(alert: MerchantAlert) -> datetime:
-    """M5-2: instante em que o alerta da janela 24h realmente poderia existir (fechamento da janela)."""
+    """M5-2: instante em que o alerta da janela 24h realmente existe (fechamento da janela)."""
     return alert.detected_at_utc + timedelta(hours=24)
 
 
@@ -186,7 +186,10 @@ def _episode_matches_incident(ep: ConsolidatedEpisodeAlert, inc: GroundTruthInci
     if ep.merchant_id != inc.merchant_id:
         return False
     # Sobreposição de intervalos de datas locais [start, end_inclusive]
-    return ep.first_local_date <= inc.end_local_date_inclusive and ep.last_local_date >= inc.start_local_date
+    return (
+        ep.first_local_date <= inc.end_local_date_inclusive
+        and ep.last_local_date >= inc.start_local_date
+    )
 
 
 def evaluate_detector_split(
@@ -225,7 +228,7 @@ def evaluate_detector_split(
     top10_tp = 0
     top10_total = 0
     days_with_lt10 = 0
-    for day, day_alerts in sorted(by_day.items()):
+    for _day, day_alerts in sorted(by_day.items()):
         ranked = sorted(day_alerts, key=lambda x: (-x.severity_score, x.alert_id))[:10]
         if len(ranked) < 10:
             days_with_lt10 += 1
@@ -266,7 +269,9 @@ def evaluate_detector_split(
     true_episodes_count = len(matched_episode_idxs)
     false_episodes = [ep for idx, ep in enumerate(episodes) if idx not in matched_episode_idxs]
     episode_precision = (true_episodes_count / len(episodes)) if episodes else None
-    fp_per_100_unit_days = round((len(false_episodes) / unit_days) * 100.0, 4) if unit_days > 0 else None
+    fp_per_100_unit_days = (
+        round((len(false_episodes) / unit_days) * 100.0, 4) if unit_days > 0 else None
+    )
 
     # Falsos alertas especificamente sobre controles negativos (feriado / saldo)
     neg_control_fps = 0
@@ -277,8 +282,12 @@ def evaluate_detector_split(
                     neg_control_fps += 1
 
     # Breakdown por volumeTier e category
-    by_tier: dict[str, dict[str, int]] = defaultdict(lambda: {"positive": 0, "detected": 0, "falseEpisodes": 0})
-    by_cat: dict[str, dict[str, int]] = defaultdict(lambda: {"positive": 0, "detected": 0, "falseEpisodes": 0})
+    by_tier: dict[str, dict[str, int]] = defaultdict(
+        lambda: {"positive": 0, "detected": 0, "falseEpisodes": 0}
+    )
+    by_cat: dict[str, dict[str, int]] = defaultdict(
+        lambda: {"positive": 0, "detected": 0, "falseEpisodes": 0}
+    )
     for inc in pos_incidents:
         tier = units[inc.merchant_id].volume_tier if inc.merchant_id in units else "unknown"
         cat = inc.category or "unknown"
@@ -310,7 +319,10 @@ def evaluate_detector_split(
             "totalConsolidatedEpisodes": len(episodes),
         },
         "precisionAt10DailySecondaryRawAlerts": {
-            "note": "Métrica secundária sobre alertas diários brutos (mesmo episódio em vários dias gera múltiplos TPs).",
+            "note": (
+                "Métrica secundária sobre alertas diários brutos "
+                "(mesmo episódio em vários dias gera múltiplos TPs)."
+            ),
             "value": round(precision_at_10, 4) if precision_at_10 is not None else None,
             "truePositives": top10_tp,
             "totalAlertsEvaluated": top10_total,
@@ -321,7 +333,10 @@ def evaluate_detector_split(
         "falseAlertsPer100UnitDays": fp_per_100_unit_days,
         "negativeControlFalseAlerts": neg_control_fps,
         "timeToDetectionHours": {
-            "definition": "Horas desde startUtc do incidente até o fechamento da janela de 24h do 1º alerta compatível.",
+            "definition": (
+                "Horas desde startUtc do incidente até o fechamento "
+                "da janela de 24h do 1º alerta compatível."
+            ),
             "mean": round(statistics.mean(detection_hours), 2) if detection_hours else None,
             "median": round(statistics.median(detection_hours), 2) if detection_hours else None,
             "samples": detection_hours,
@@ -394,8 +409,8 @@ def main() -> int:
         results["recommendation"] = "ADOPT_ROBUST_MAD"
     else:
         results["recommendation"] = (
-            "KEEP_RULE (baseline auditável mantida: baixa potência estatística com n=4 positivos/split "
-            "e mesma cobertura de incidentes entre regra e Mediana/MAD)"
+            "KEEP_RULE (baseline auditável mantida: baixa potência estatística "
+            "com n=4 positivos/split e mesma cobertura entre regra e Mediana/MAD)"
         )
 
     rendered = json.dumps(results, indent=2, ensure_ascii=False)

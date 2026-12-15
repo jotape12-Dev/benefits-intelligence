@@ -210,7 +210,7 @@ def cluster_reports(
     similarity_threshold: float = 0.35,
     duplicate_threshold: float = 0.92,
 ) -> list[ReportCluster]:
-    """Agrupa relatos por unidade, período e similaridade textual; duplicatas NÃO elevam prioridade."""
+    """Agrupa relatos por unidade, período e similaridade; duplicatas NÃO elevam prioridade."""
     by_unit_class: dict[tuple[str, ReportClass], list[ClassifiedReport]] = defaultdict(list)
     for item in classified:
         if item.needs_unit_confirmation or item.resolved_merchant_id is None:

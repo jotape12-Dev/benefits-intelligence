@@ -60,7 +60,11 @@ class TestM6ReportsAndOpsExport(unittest.TestCase):
         cases = [
             ("Maquininha fora do ar no almoço em Cantina Aurora Sul", "terminal", "no almoço"),
             ("Recusou por categoria alimentação no terminal", "categoria", None),
-            ("Passei no fim da tarde mas estava com as portas fechadas", "cadastro", "fim da tarde"),
+            (
+                "Passei no fim da tarde mas estava com as portas fechadas",
+                "cadastro",
+                "fim da tarde",
+            ),
             ("Não consegui fazer login no app hoje", "acesso", "hoje"),
             ("O caixa disse que não aceita o benefício", "aceitacao", None),
             ("Atendimento demorado no balcão", "outros", None),

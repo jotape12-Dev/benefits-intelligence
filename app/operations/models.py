@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -33,7 +34,7 @@ class UnitProfile:
     timezone: str
     opened_at: date
     volume_tier: str
-    opening_hours: dict[str, OpeningWindow | None]
+    opening_hours: Mapping[str, OpeningWindow | None]
 
     def expected_open_hours(self, local_day: date) -> int:
         if local_day < self.opened_at:
@@ -83,7 +84,7 @@ class OperationalRate:
 
     @classmethod
     def compute(cls, *, approvals: int, confirmed_technical_failures: int) -> OperationalRate:
-        """Taxa de falha operacional (SPEC §8 M5.4): falhas técnicas / (aprovações + falhas técnicas).
+        """Taxa de falha operacional (SPEC §8 M5.4): falhas técnicas / (aprovações + falhas).
 
         Recusas por saldo, categoria, pendências/expiradas e causas desconhecidas ficam FORA.
         Sem denominador válido (`eligible == 0`) => `rate=None`, `insufficient_data=True`.

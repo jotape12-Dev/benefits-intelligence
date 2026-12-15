@@ -87,7 +87,7 @@ def _distinct_category_reports_in_window(
     reports: Sequence[MerchantReport],
     units: dict[str, UnitProfile],
 ) -> dict[tuple[str, date], set[str]]:
-    """Indexa textos normalizados distintos de relatos de categoria por (merchant_id, local_date)."""
+    """Indexa textos distintos de relatos de categoria por (merchant_id, local_date)."""
     by_day: dict[tuple[str, date], set[str]] = defaultdict(set)
     for rep in reports:
         if not rep.merchant_id or rep.merchant_id not in units:
@@ -109,7 +109,9 @@ def _count_convergent_category_reports(
 ) -> int:
     distinct_texts: set[str] = set()
     for offset in range(lookback_days + 1):
-        distinct_texts.update(report_index.get((merchant_id, local_day - timedelta(days=offset)), set()))
+        distinct_texts.update(
+            report_index.get((merchant_id, local_day - timedelta(days=offset)), set())
+        )
     return len(distinct_texts)
 
 
@@ -186,9 +188,7 @@ class RuleAnomalyDetector:
         end_date: date,
     ) -> list[MerchantAlert]:
         report_index = _distinct_category_reports_in_window(reports, units)
-        all_days = sorted(
-            {d for (_, d) in daily if start_date <= d <= end_date}
-        )
+        all_days = sorted({d for (_, d) in daily if start_date <= d <= end_date})
         city_ratios = {d: _city_median_volume_ratio(daily, d) for d in all_days}
 
         alerts: list[MerchantAlert] = []
@@ -245,11 +245,12 @@ class RuleAnomalyDetector:
                             )
                         )
 
-                # 2. Queda de volume SEPARADA (só com loja aberta, dados íntegros, sem feriado global)
+                # 2. Queda de volume SEPARADA (loja aberta, dados íntegros, sem feriado global)
                 valid_vol_refs = [
                     r
                     for r in refs
-                    if r.expected_open_hours > 0 and r.avg_data_coverage >= self._cfg.min_data_coverage
+                    if r.expected_open_hours > 0
+                    and r.avg_data_coverage >= self._cfg.min_data_coverage
                 ]
                 if (
                     cur.expected_open_hours > 0
@@ -257,7 +258,9 @@ class RuleAnomalyDetector:
                     and len(valid_vol_refs) >= 3
                     and city_ratios[local_day] >= self._cfg.city_holiday_ratio_floor
                 ):
-                    ref_vol = statistics.median(r.total_non_suppressed_events for r in valid_vol_refs)
+                    ref_vol = statistics.median(
+                        r.total_non_suppressed_events for r in valid_vol_refs
+                    )
                     if ref_vol >= self._cfg.min_volume_reference:
                         vol_ratio = cur.total_non_suppressed_events / ref_vol
                         if vol_ratio <= self._cfg.volume_drop_ratio_threshold:
@@ -517,8 +520,8 @@ class RobustMadAnomalyDetector:
                                 reference_rate=1.0,
                                 delta_pp=round((vol_ratio - 1.0) * 100.0, 2),
                                 explanation=(
-                                    f"Queda robusta de volume (z={z_vol:.1f}, razão={vol_ratio:.2f}) "
-                                    f"com cobertura normal."
+                                    f"Queda robusta de volume (z={z_vol:.1f}, "
+                                    f"razão={vol_ratio:.2f}) com cobertura normal."
                                 ),
                                 evidence={"robustZ": round(z_vol, 3)},
                             )
@@ -527,7 +530,9 @@ class RobustMadAnomalyDetector:
                 # 3. Categoria com evidência adicional de relatos distintos
                 cat_prof = self._cat_profiles.get(merchant_id)
                 cat_rate = cur.category_decline_rate
-                convergent = _count_convergent_category_reports(report_index, merchant_id, local_day)
+                convergent = _count_convergent_category_reports(
+                    report_index, merchant_id, local_day
+                )
                 if (
                     cat_prof is not None
                     and cat_rate is not None
