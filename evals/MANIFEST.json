@@ -1,9 +1,12 @@
 {
-  "datasetVersion": "1.0.0-draft",
+  "datasetVersion": "1.0.0",
   "testTrackVersion": "test-v1",
-  "status": "PENDING_INDEPENDENT_REVIEW",
-  "frozenTestAt": null,
-  "reviewedBy": [],
+  "status": "FROZEN",
+  "frozenTestAt": "2026-12-15T21:33:00Z",
+  "reviewedBy": [
+    "mira-code-reviewer"
+  ],
+  "reviewReference": "docs/review-cases.md (feat/spec-review @ 30782d3)",
   "casesFile": "cases.jsonl",
   "sha256": "9297044bf44144c02ab3b3d8867bad035bbef8e2577561d9ec6e7b9376b39ddc",
   "totalCases": 80,
@@ -79,7 +82,7 @@
     }
   },
   "macroF1StatisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); divulgar suporte por classe",
-  "frozenTestPolicy": "executar test-v1 uma única vez por versão; correção exige nova versão test-v2 com relatório de ambas",
+  "frozenTestPolicy": "roda uma única vez por versão; correção => test-v2 com relatório comparativo de ambas",
   "languageTraitsBySplit": {
     "dev": {
       "abbreviations": 16,
