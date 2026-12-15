@@ -250,6 +250,13 @@ def validate_single_record(obj: dict, idx_label: str) -> list[str]:
     if status == "DECLINED" and reason not in ALLOWED_REASON_CODES:
         errors.append(f"{case_id}: expectedStatus 'DECLINED' exige expectedReasonCode válido (obtido {reason!r}).")
 
+    # D11: estados não-DECLINED (PENDING_CONFIRMATION, EXPIRED, EXHAUSTED, APPROVED, REVERSED, UNKNOWN) -> STATUS_ONLY
+    if status in ("PENDING_CONFIRMATION", "EXPIRED", "EXHAUSTED", "APPROVED", "REVERSED", "UNKNOWN"):
+        if outcome != "STATUS_ONLY":
+            errors.append(
+                f"{case_id}: D11 exige expectedOutcome='STATUS_ONLY' para expectedStatus={status!r} (obtido {outcome!r})."
+            )
+
     avail = obj["expectedAvailableCentsAtDecision"]
     if avail is not None:
         if status != "DECLINED" or reason != "INSUFFICIENT_FUNDS":
