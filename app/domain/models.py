@@ -170,6 +170,11 @@ class ErrorResponse(Contract):
     message: str
 
 
+class ProgressEvent(Contract):
+    request_id: str = Field(min_length=1)
+    stage: Literal["CHECKING"]
+
+
 class AttemptsPage(Contract):
     as_of: AwareDatetime
     items: list[Candidate] = Field(max_length=50)

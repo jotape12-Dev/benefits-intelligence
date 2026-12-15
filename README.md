@@ -132,6 +132,15 @@ mesmos filtros com `cursor` igual a `candidatesNextCursor` enquanto
 correspondências. Se houver ambiguidade, confirme com o UUID em `attemptId`.
 Contradição de valor ou data reconhecida solicita confirmação sem explicar.
 
+`POST /v1/diagnoses/stream` (exige `ENABLE_STREAMING=true`; desligado responde 503)
+aceita o mesmo corpo e responde em SSE: `progress` (`requestId`, `stage=CHECKING`) e
+depois um único `result`, igual à resposta de `/v1/diagnoses`, ou `error`, igual ao
+erro estruturado. O stream só abre após a autorização pelo Java, o limite por usuário
+e a guarda de entrada; antes disso, falhas usam o status HTTP normal. Por isso
+`progress` não cobre a primeira leitura Java. Fim sem `result` nem `error` significa
+conexão interrompida. Desconectar cancela o trabalho pendente; só há leituras, e a
+solicitação continua contando no limite.
+
 `GET /v1/attempts` aceita `from` e `to` com fuso, janela de até 30 dias,
 `cursor` opaco e `limit` de 1 a 50 (padrão 20). A lista contém projeções
 mínimas sem motivo de confirmação. O diagnóstico detalhado de pendência

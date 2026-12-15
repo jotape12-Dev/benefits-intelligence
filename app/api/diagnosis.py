@@ -1,19 +1,27 @@
 import asyncio
+import logging
+from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime, timedelta
 from time import monotonic_ns
-from typing import Annotated
-from uuid import uuid4
+from typing import Annotated, Any
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import AwareDatetime
 
 from app.domain.input import SensitiveInput
 from app.domain.limits import JavaFailure, ReadBudget, ReadLimitExceeded, within_deadline
-from app.domain.models import AttemptsPage, DiagnosisRequest, DiagnosisResponse, ErrorResponse
+from app.domain.models import (
+    AttemptsPage,
+    DiagnosisRequest,
+    DiagnosisResponse,
+    ErrorResponse,
+    ProgressEvent,
+)
 from app.domain.orchestrator import diagnose as run_rules
 from app.integrations.java import JavaClient
 from app.telemetry.events import record
@@ -30,9 +38,13 @@ MESSAGES = {
 
 
 def error(
-    code: int, started_ns: int, warning: SensitiveInput | None = None, reads: int = 0
+    code: int,
+    started_ns: int,
+    warning: SensitiveInput | None = None,
+    reads: int = 0,
+    request_id: UUID | None = None,
 ) -> JSONResponse:
-    request_id = uuid4()
+    request_id = request_id or uuid4()
     body = ErrorResponse.model_validate(
         {
             "requestId": str(request_id),
@@ -47,33 +59,26 @@ def error(
 async def invalid_input(request: Request, exc: Exception) -> Response:
     if not isinstance(exc, RequestValidationError):
         raise exc
-    if request.url.path in {"/v1/diagnoses", "/v1/attempts"}:
+    if request.url.path in {"/v1/diagnoses", "/v1/diagnoses/stream", "/v1/attempts"}:
         return error(422, monotonic_ns())
     return await request_validation_exception_handler(request, exc)
 
 
-@router.post(
-    "/v1/diagnoses",
-    response_model=DiagnosisResponse,
-    responses={
-        code: {"model": ErrorResponse, "description": message} for code, message in MESSAGES.items()
-    },
-)
-async def diagnose(
+ERRORS: dict[int | str, dict[str, Any]] = {
+    code: {"model": ErrorResponse, "description": message} for code, message in MESSAGES.items()
+}
+Credentials = Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))]
+
+
+async def execute(
     request: Request,
     body: DiagnosisRequest,
-    credentials: Annotated[
-        HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))
-    ],
+    token: str,
+    java: JavaClient,
+    rid: UUID,
+    start: int,
+    on_authorized: Callable[[], None] | None = None,
 ) -> JSONResponse:
-    start = monotonic_ns()
-    if credentials is None:
-        return error(401, start)
-    java: JavaClient | None = request.app.state.java
-    if java is None:
-        return error(503, start)
-    token = credentials.credentials
-    rid = uuid4()
     reads = 0
 
     async def operation(budget: ReadBudget) -> DiagnosisResponse:
@@ -82,28 +87,116 @@ async def diagnose(
             return await run_rules(
                 body,
                 token,
-                java_client,
+                java,
                 budget,
                 request.app.state.limiter,
                 str(rid),
                 datetime.now(UTC),
                 request.app.state.sections,
+                on_authorized,
             )
         finally:
             reads = budget.used
 
-    java_client = java
     try:
         result = await within_deadline(operation, request.app.state.settings.diagnosis_timeout_ms)
     except SensitiveInput as exc:
-        return error(422, start, exc, reads)
+        return error(422, start, exc, reads, rid)
     except JavaFailure as exc:
         code = 422 if exc.status == 400 else exc.status
-        return error(code if code in MESSAGES else 503, start, reads=reads)
+        return error(code if code in MESSAGES else 503, start, reads=reads, request_id=rid)
     except ReadLimitExceeded, TimeoutError, ConnectionError:
-        return error(503, start, reads=reads)
+        return error(503, start, reads=reads, request_id=rid)
     record(rid, start, result.outcome, reads)
     return JSONResponse(result.model_dump(mode="json", by_alias=True))
+
+
+@router.post("/v1/diagnoses", response_model=DiagnosisResponse, responses=ERRORS)
+async def diagnose(
+    request: Request, body: DiagnosisRequest, credentials: Credentials
+) -> JSONResponse:
+    start = monotonic_ns()
+    if credentials is None:
+        return error(401, start)
+    java: JavaClient | None = request.app.state.java
+    if java is None:
+        return error(503, start)
+    return await execute(request, body, credentials.credentials, java, uuid4(), start)
+
+
+def sse(event: str, data: bytes) -> bytes:
+    return b"event: " + event.encode() + b"\ndata: " + data + b"\n\n"
+
+
+STREAM_DOC: dict[str, Any] = {
+    "description": (
+        "Eventos SSE: um `progress` genérico e depois exatamente um `result` "
+        "(DiagnosisResponse) ou `error` (ErrorResponse), com o mesmo requestId. "
+        "Falhas anteriores à autorização usam o status HTTP e corpo ErrorResponse. "
+        "Fim sem `result` nem `error` é conexão interrompida."
+    ),
+    "content": {
+        "text/event-stream": {
+            "schema": {"type": "string"},
+            "x-sse-events": {
+                "progress": ProgressEvent.model_json_schema(by_alias=True),
+                "result": {"$ref": "#/components/schemas/DiagnosisResponse"},
+                "error": {"$ref": "#/components/schemas/ErrorResponse"},
+            },
+        }
+    },
+}
+
+
+@router.post(
+    "/v1/diagnoses/stream",
+    response_class=StreamingResponse,
+    responses={200: STREAM_DOC, **ERRORS},
+)
+async def diagnose_stream(
+    request: Request, body: DiagnosisRequest, credentials: Credentials
+) -> Response:
+    start = monotonic_ns()
+    if credentials is None:
+        return error(401, start)
+    java: JavaClient | None = request.app.state.java
+    if java is None or not request.app.state.settings.enable_streaming:
+        return error(503, start)
+    rid = uuid4()
+    authorized = asyncio.Event()
+    work = asyncio.create_task(
+        execute(request, body, credentials.credentials, java, rid, start, authorized.set)
+    )
+    gate = asyncio.create_task(authorized.wait())
+    try:
+        await asyncio.wait({work, gate}, return_when=asyncio.FIRST_COMPLETED)
+    except asyncio.CancelledError:
+        work.cancel()
+        raise
+    finally:
+        gate.cancel()
+    if not authorized.is_set():
+        return work.result()
+
+    async def events() -> AsyncIterator[bytes]:
+        try:
+            progress = ProgressEvent.model_validate({"requestId": str(rid), "stage": "CHECKING"})
+            yield sse("progress", progress.model_dump_json(by_alias=True).encode())
+            try:
+                response = await work
+            except Exception as exc:
+                logging.getLogger(__name__).error("Falha no stream: %s", type(exc).__name__)
+                response = error(503, start, request_id=rid)
+            name = "result" if response.status_code == 200 else "error"
+            yield sse(name, bytes(response.body))
+        finally:
+            work.cancel()
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get(
