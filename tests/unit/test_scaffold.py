@@ -100,7 +100,7 @@ def test_doctor_ios_optional(
     from app import doctor
 
     monkeypatch.setenv("IOS_CLONE", str(tmp_path / "absent"))
-    monkeypatch.setenv("JAVA_CLONE", str(tmp_path))
+    monkeypatch.setenv("JAVA_API_CLONE", str(tmp_path))
     monkeypatch.setattr(doctor, "tool_version", lambda *args: "17.0.1")
     monkeypatch.setattr(doctor, "port_free", lambda port: True)
     assert doctor.main() == 1

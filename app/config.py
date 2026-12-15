@@ -10,6 +10,7 @@ class Settings(BaseSettings):
 
     app_env: str = "local"
     ai_mode: Literal["rules"] = "rules"
+    java_enabled: bool = False
     java_api_base_url: AnyHttpUrl = AnyHttpUrl("http://beneficios-api:8080")
     diagnosis_timeout_ms: PositiveInt = 8000
     max_model_calls: PositiveInt = 2
@@ -25,5 +26,6 @@ class Settings(BaseSettings):
     db_user: str = Field(default="intelligence", min_length=1)
     db_password_file: Path = Path("/run/secrets/db_password")
     api_port: int = Field(default=18000, ge=1, le=65535)
-    java_clone: Path = Path("../beneficios-api")
+    java_api_clone: Path = Path("../beneficios-api")
+    java_port: int = Field(default=18080, ge=1, le=65535)
     ios_clone: Path = Path("../beneficios-ios")

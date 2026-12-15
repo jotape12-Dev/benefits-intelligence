@@ -1,3 +1,6 @@
+export JAVA_DATASET ?= demo
+export JAVA_API_REF ?= f36ead7779e54a42a1e464703bddb5c0aef83d53
+export JAVA_API_CLONE ?= ../beneficios-api
 PY := .venv/bin/python
 COMPOSE := $(shell if docker compose version >/dev/null 2>&1; then echo docker compose; elif test -x .venv/bin/docker-compose; then echo .venv/bin/docker-compose; elif command -v docker-compose >/dev/null; then echo docker-compose; fi)
 PROJECT := intelligence-$(shell pwd | cksum | cut -d' ' -f1)
@@ -21,18 +24,29 @@ doctor:
 compose-check:
 	@test -n "$(COMPOSE)" || { echo "Instale Docker Compose v2 com --wait." >&2; exit 1; }
 
+.PHONY: up-python
+up-python: compose-check .local/db_password
+	$(STACK) up --build --wait --wait-timeout 90 db api
+
 up: compose-check .local/db_password
-	$(STACK) up --build --wait --wait-timeout 90
+	python3 -m scripts.build_java
+	STACK_JAVA_ENABLED=true $(STACK) up --build --wait --wait-timeout 90
 
 down: compose-check
 	$(STACK) down
 
 test:
-	$(PY) -m ruff format --check app tests
-	$(PY) -m ruff check app tests
-	$(PY) -m mypy app tests
+	$(PY) -m ruff format --check app scripts tests
+	$(PY) -m ruff check app scripts tests
+	$(PY) -m mypy app scripts tests
 	$(PY) -m pytest
 
-seed test-integration eval-offline eval-live demo:
+.PHONY: seed-financial test-confirmation
+seed seed-financial demo test-integration test-confirmation: compose-check
+	@test -x $(PY) || { echo "Execute make install." >&2; exit 1; }
+	@test "$$(docker inspect -f '{{index .Config.Labels "local.java-ref"}}/{{index .Config.Labels "local.dataset"}}' "$$($(STACK) ps -q beneficios-api)")" = "$$JAVA_API_REF/$$JAVA_DATASET" || { echo "Execute make up com o mesmo commit e dataset." >&2; exit 1; }
+	@$(PY) -m scripts.scenarios $@ "$$($(STACK) port beneficios-api 8080)" "$$($(STACK) port api 8000)"
+
+eval-offline eval-live:
 	@echo "$@ indisponível neste scaffold. Consulte README.md." >&2
 	@exit 1

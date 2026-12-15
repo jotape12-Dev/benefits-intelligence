@@ -1,42 +1,86 @@
-# Benefits Intelligence · domínio M2
+# Benefits Intelligence · diagnóstico local M2
 
-O serviço FastAPI expõe saúde e o contrato de diagnóstico. A porta de leitura Java em
-`app/integrations/java.py` é provisória e tem um fake para testes com dados
-fictícios. O contrato Java está aprovado. A integração com M1 está pendente.
+A API FastAPI consulta as tentativas autorizadas do colaborador no Java e
+explica a decisão registrada. O modo RULES usa mensagens fixas, sem provedor.
+Use somente usuários e valores fictícios nesta stack.
 
-## Execução local
+## Reprodução com M1
 
-Use Python 3.15 (testado com 3.15.3), Make, Docker e Compose v2 com suporte
-a `up --wait`. O Makefile prefere `docker compose` e aceita o binário
-`docker-compose` em `.venv/bin` ou no PATH. Com Compose disponível no sistema,
-`make up` funciona antes de `make install`. A primeira instalação precisa de rede.
+Requisitos para macOS ou Linux com Python 3.15, JDK 17, Git, Make, Docker,
+Compose v2 com `up --wait` e um clone local da API Java com o commit abaixo.
+O Makefile prefere `docker compose` e aceita `docker-compose` em `.venv/bin`
+ou no PATH. A primeira instalação precisa de rede. O Maven Wrapper roda
+em uma exportação temporária do commit, sem editar o clone ou usar seu JAR.
 
 ```sh
+export JAVA_API_CLONE=../beneficios-api
+export JAVA_API_REF=dbc956c
+export JAVA_DATASET=demo
 make install
-# Opcional em checkout novo, para personalizar a configuração
-cp -n .env.example .env
 make doctor
 make test
 make up
-curl -i http://127.0.0.1:18000/health/live
-curl -i http://127.0.0.1:18000/health/ready
+make seed
+make demo
 make down
 ```
 
-Execute `doctor` antes de iniciar. Ele exige a porta local `API_PORT` livre
-e verifica JDK 17 e `JAVA_CLONE`. A ausência de `IOS_CLONE` gera um aviso
-opcional para M7. Os testes unitários e a stack atual funcionam sem esses
-clones ou JDK. Ajuste a porta dos exemplos se mudar `API_PORT`. As variáveis
-do processo têm precedência sobre `.env`. Apenas `AI_MODE=rules` e orçamento
-externo zero são aceitos. Não há chamadas ao Java ou a provedores.
+Mantenha os três exports no mesmo shell, inclusive para desligar. Use o
+caminho do seu clone de M1. A referência aceita 7 a 40 dígitos hexadecimais
+e deve resolver para um commit local. A revisão M1 testada foi
+`dbc956cac57fbeabf421d65f5d1601acfbda42ca`. Sem os exports, o padrão é
+`../beneficios-api` em `f36ead7` (M0). Nessa base, `make seed-financial`
+exercita operações reais e `seed` e `demo` falham por ausência de tentativas.
 
-O projeto Compose deriva do caminho do checkout. O banco PostgreSQL 16 fica
-na rede interna, sem porta publicada. A senha aleatória em `.local/db_password`
-deve ser preservada junto com o volume. No primeiro boot do volume vazio,
-`migrations/001_vector.sql` habilita pgvector. Ainda não há migrações incrementais.
-O alvo `up` aguarda a prontidão da API. `live` indica processo ativo e `ready`
-executa uma consulta vetorial, com HTTP 503 em caso de indisponibilidade.
-`down` preserva o volume. Use os alvos Make para manter o mesmo projeto Compose.
+Execute `doctor` antes de subir. As portas locais padrão são 18000 (Python)
+e 18080 (Java). Ajuste `API_PORT` e `JAVA_PORT` no ambiente ou em `.env`.
+O clone iOS é opcional. Os dois PostgreSQL ficam em redes internas sem
+publicação de portas. O Java usa Flyway local. O PostgreSQL do Python
+habilita pgvector no primeiro boot. O Compose aguarda os quatro serviços.
+`GET /health/live` indica processo ativo e `GET /health/ready` verifica pgvector.
+`make up-python` sobe só Python e seu banco para a CI.
+
+O projeto Compose deriva do caminho do checkout. O volume financeiro é
+separado por projeto, referência e dataset. Preserve os arquivos de segredo
+em `.local/`. `make down` encerra os contêineres e preserva os volumes.
+
+## Cenários locais
+
+O seed usa os endpoints oficiais do Java e confere saldos e extrato.
+Só o script financeiro consulta o código sintético de confirmação. O serviço
+Python não tem essa rota em sua porta Java. O script deriva os destinos das
+portas de loopback do Compose e recusa URLs externas. Não imprime tokens,
+códigos, extratos, chaves de idempotência ou identificadores pessoais.
+
+| Caso | Prova local |
+|---|---|
+| A | Compra de R$ 82 na carteira de alimentação recusada por categoria |
+| B | R$ 24 na decisão, crédito posterior de R$ 100, motivo histórico preservado |
+| C/D | Pendência de R$ 200, replay 202, confirmação 201 da mesma tentativa e uma nova pendência para observar C |
+| E | Compra de R$ 50 seguida de estorno |
+| F | R$ 81 em duas tentativas no mesmo dia, com seleção obrigatória |
+| G | R$ 81,01 sem correspondência, com rascunho revisável |
+| L | Reenvio da compra de R$ 82 com a mesma chave, conflito 409 por alteração de valor e apenas um débito |
+
+F e G usam valores distintos para não misturar cenários no mesmo dia.
+`make demo` compara saldos, extrato completo e projeções das oito tentativas
+antes e depois de cada diagnóstico. Em vez da sequência seed/demo, execute
+`make test-integration` para incluir verificações de acesso (H), paginação
+e eventos de D e L. O limite padrão de dez leituras de negócio por usuário
+a cada minuto pode exigir esperar 60 segundos entre duas execuções da demo.
+
+Repetir `seed` na mesma base confere a assinatura do estado financeiro sem
+repetir créditos ou compras. Se a execução for interrompida, o estado divergir
+ou a pendência expirar (5 minutos), use outro `JAVA_DATASET` e repita
+`make up`. Para testar separadamente as duas falhas de confirmação de D10
+e a ausência de saldo histórico (J1), use um dataset vazio exclusivo.
+
+```sh
+export JAVA_DATASET=confirmacao1
+make up
+make test-confirmation
+make down
+```
 
 ## Verificação
 
@@ -54,8 +98,7 @@ Para executar o Python fora do Compose, ajuste `DB_HOST`, `DB_PORT`, `DB_NAME`,
 fica em arquivo local. O Compose mantém o banco isolado e os padrões internos.
 
 `make test` executa Ruff, mypy estrito e pytest. A CI local também descreve
-um teste de saúde com PostgreSQL. Os alvos `seed`, `test-integration` e `demo`
-falham explicitamente até existir o fluxo Java real. `eval-offline` aguarda
+um teste de saúde com PostgreSQL. `eval-offline` aguarda
 o conjunto de avaliação e o executor. `eval-live` permanece desabilitado.
 
 ## Contrato e limites do diagnóstico
@@ -65,8 +108,7 @@ O teste de contrato compara o arquivo com o esquema gerado e a operação regist
 `POST /v1/diagnoses` recebe `question`, `locale` (padrão pt-BR) e opcionalmente
 `attemptId` ou `filters` com `localDate` (também aceita `date`) em AAAA-MM-DD e `amountCents` inteiro positivo.
 Sem seletor, a pergunta ainda é válida. Sem adaptador injetado, a rota retorna 401 sem Bearer, 422 para entrada
-inválida e 503 quando seria necessário consultar Java. Com o fake injetado,
-a leitura autorizada precede a análise da pergunta e o bloqueio de segredos. Não use tokens reais.
+inválida e 503 quando seria necessário consultar Java. A leitura autorizada precede a análise da pergunta e o bloqueio de segredos. Não use tokens reais.
 
 As regras em `app/domain/rules.py` recebem somente fatos autorizados. Recusa
 confirmada sem motivo permite informar apenas o estado. Sem evento, instante
@@ -84,14 +126,16 @@ mesmos filtros com `cursor` igual a `candidatesNextCursor` enquanto
 correspondências. Se houver ambiguidade, confirme com o UUID em `attemptId`.
 Contradição de valor ou data reconhecida solicita confirmação sem explicar.
 
-Execute `.venv/bin/python -m pytest tests/unit/test_orchestrator.py -v` para
-os cenários A–L com o fake. A suíte verifica as projeções de leitura em RULES.
-I demonstra independência do modelo, sem exercitar fallback de provedor.
-K usa seções sintéticas injetadas com vigência e referência permitida.
-L recebe a projeção já deduplicada. Replay, débito, rollback e persistência
-no Java exigem testes M1 separados.
+`GET /v1/attempts` aceita `from` e `to` com fuso, janela de até 30 dias,
+`cursor` opaco e `limit` de 1 a 50 (padrão 20). A lista contém projeções
+mínimas sem motivo de confirmação. O diagnóstico detalhado de pendência
+usa apenas o último evento para informar falha, sem citar valor de saldo.
 
-## Adaptador HTTP Java (desligado)
+Os testes I e K em `tests/integration/test_m3_boundary.py` exigem os módulos
+e o corpus da frente M3. Execute-os no checkout integrado com
+`.venv/bin/python -m pytest tests/integration/test_m3_boundary.py`.
+
+## Adaptador HTTP Java
 
 `HttpJavaClient(Settings())` implementa a porta sobre os dois GETs de
 `contracts/java-attempts.openapi.yaml` (cópia idêntica à aprovada em
@@ -101,5 +145,7 @@ local. A conexão ignora proxies do ambiente e não segue redirecionamentos.
 Somente após sucesso do Java, a aplicação lê o claim `uid` para aplicar o
 limite local. A autorização pertence ao Java.
 
-Os testes usam `httpx.MockTransport` e os exemplos do contrato. O adaptador
-não está registrado em `app.state.java`. A ativação aguarda a entrega do M1.
+`make up` habilita `HttpJavaClient` com a origem interna fixa
+`http://beneficios-api:8080`. Fora da stack, o adaptador permanece desligado
+por padrão. Os testes unitários usam o fake e `httpx.MockTransport` com os
+exemplos do contrato. A execução integrada usa o Java local.
