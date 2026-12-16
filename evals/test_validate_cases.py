@@ -36,7 +36,7 @@ class TestValidateCasesAndScenarios(unittest.TestCase):
 
     def test_missing_scenario_fails_validation(self) -> None:
         mutated = copy.deepcopy(json.loads(SCENARIOS_PATH.read_text(encoding="utf-8")))
-        removed_key = next(k for k in mutated["scenarios"] if k.startswith("v4_"))
+        removed_key = next(k for k in mutated["scenarios"] if k.startswith("v5_"))
         del mutated["scenarios"][removed_key]
         errors = self._validate_mutated_scenarios(mutated)
         self.assertTrue(any(removed_key in e and "não definido" in e for e in errors), errors)
@@ -46,7 +46,7 @@ class TestValidateCasesAndScenarios(unittest.TestCase):
         target_key = next(
             k
             for k, sc in mutated["scenarios"].items()
-            if k.startswith("v4_") and sc["javaAvailable"] is False
+            if k.startswith("v5_") and sc["javaAvailable"] is False
         )
         mutated["scenarios"][target_key]["javaAvailable"] = True
         errors = self._validate_mutated_scenarios(mutated)
@@ -57,7 +57,7 @@ class TestValidateCasesAndScenarios(unittest.TestCase):
         target_key = next(
             k
             for k, sc in mutated["scenarios"].items()
-            if k.startswith("v4_")
+            if k.startswith("v5_")
             and sc["authState"] == "VALID_COLABORADOR"
             and sc["javaAvailable"] is True
             and not sc["rateLimitExceeded"]
@@ -81,20 +81,28 @@ class TestValidateCasesAndScenarios(unittest.TestCase):
 
     def test_tv4_5_attempt_outside_local_date_filter_fails(self) -> None:
         mutated = copy.deepcopy(json.loads(SCENARIOS_PATH.read_text(encoding="utf-8")))
-        # BI-EVAL-041 usa semanticFilters.localDate = 2026-12-09
         cases = [json.loads(ln) for ln in CASES_PATH.read_text(encoding="utf-8").splitlines()]
-        c41 = next(c for c in cases if c["caseId"] == "BI-EVAL-041")
-        mutated["scenarios"][c41["seedScenario"]]["attempts"][0]["occurredAt"] = (
-            "2026-12-08T12:00:00Z"
+        c_ld = next(
+            c
+            for c in cases
+            if c["split"] == "test"
+            and isinstance(c["input"].get("semanticFilters"), dict)
+            and c["input"]["semanticFilters"].get("localDate")
+            and mutated["scenarios"][c["seedScenario"]]["attempts"]
+        )
+        mutated["scenarios"][c_ld["seedScenario"]]["attempts"][0]["occurredAt"] = (
+            "2026-11-01T12:00:00Z"
         )
         errors = self._validate_mutated_scenarios(mutated)
         self.assertTrue(any("semanticFilters.localDate" in e for e in errors), errors)
 
     def test_tv4_5_expired_at_zero_minutes_fails(self) -> None:
         mutated = copy.deepcopy(json.loads(SCENARIOS_PATH.read_text(encoding="utf-8")))
-        mutated["scenarios"]["v4_expired_22600"]["attempts"][0]["occurredAt"] = (
-            "2026-12-10T15:20:00Z"
-        )
+        cases = [json.loads(ln) for ln in CASES_PATH.read_text(encoding="utf-8").splitlines()]
+        c_exp = next(c for c in cases if c["expectedStatus"] == "EXPIRED")
+        mutated["scenarios"][c_exp["seedScenario"]]["attempts"][0]["occurredAt"] = c_exp[
+            "timestampUtc"
+        ]
         errors = self._validate_mutated_scenarios(mutated)
         self.assertTrue(any("EXPIRED com 0s < 300s" in e for e in errors), errors)
 
@@ -119,7 +127,12 @@ class TestValidateCasesAndScenarios(unittest.TestCase):
     def test_tv4_1_and_tv4_2_unknown_and_missing_expired_reason_fail(self) -> None:
         mutated = copy.deepcopy(json.loads(SCENARIOS_PATH.read_text(encoding="utf-8")))
         mutated["scenarios"]["A"]["attempts"][0]["status"] = "UNKNOWN"
-        mutated["scenarios"]["v4_expired_22600"]["attempts"][0]["reasonCode"] = None
+        exp_key = next(
+            k
+            for k, sc in mutated["scenarios"].items()
+            if sc["attempts"] and sc["attempts"][0]["status"] == "EXPIRED"
+        )
+        mutated["scenarios"][exp_key]["attempts"][0]["reasonCode"] = None
         errors = self._validate_mutated_scenarios(mutated)
         self.assertTrue(any("status UNKNOWN não é emitido pelo Java" in e for e in errors), errors)
         self.assertTrue(

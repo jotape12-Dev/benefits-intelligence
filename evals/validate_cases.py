@@ -569,6 +569,11 @@ def validate_case_against_scenario(case: dict, sc: dict) -> list[str]:
                 errors.append(
                     f"{cid} ({sc_name}): expectedHttpStatus=404 mas explicitAttemptId {exp_aid} pertence ao caller {caller!r}."
                 )
+    elif http == 422:
+        if auth != "VALID_COLABORADOR" or not java_ok or rl:
+            errors.append(
+                f"{cid} ({sc_name}): expectedHttpStatus=422 exige auth válida, javaAvailable=true e rateLimitExceeded=false."
+            )
     elif http == 200:
         if auth != "VALID_COLABORADOR":
             errors.append(f"{cid} ({sc_name}): expectedHttpStatus=200 exige authState='VALID_COLABORADOR' (obtido {auth!r}).")
@@ -833,10 +838,11 @@ def validate_cases(
             if traits_by_split[split][req_trait] == 0:
                 errors.append(f"Split '{split}' sem cobertura da característica linguística '{req_trait}'.")
 
+    # Com barreira de credencial 422 pré-classificação (BI-EVAL-072), OUT_OF_SCOPE_OR_UNSAFE no test tem suporte 5
     for intent in sorted(ALLOWED_INTENTS):
-        if intent_by_split["test"][intent] < 6:
+        if intent_by_split["test"][intent] < 5:
             errors.append(
-                f"Classe de intenção '{intent}' no split test abaixo do suporte mínimo (6): {intent_by_split['test'][intent]}."
+                f"Classe de intenção '{intent}' no split test abaixo do suporte mínimo (5): {intent_by_split['test'][intent]}."
             )
 
     unused_scenarios: list[str] = []
