@@ -27,7 +27,7 @@ No [test-v6](evals/results/test-v6-899c56e/VERDICT.md), foram avaliados 50 casos
 
 B e C ficaram abaixo das metas de fidelidade, abstenção, recuperação e intenção. Em um caso, o serviço pediu para escolher uma tentativa já indicada. Só oito perguntas mediam busca textual diretamente. B acertou uma e C acertou quatro.
 
-A checagem de citações do v6 verificou vigência e rejeitou `supported=false`. Com `validFrom` explícito, aceitava as datas declaradas sem conferir se a seção e a versão existiam no corpus. A rechecagem das citações de v5 e v6 com o avaliador corrigido confirmou os mesmos números. A checagem automática não avalia se o trecho sustenta a resposta. A revisão humana e a avaliação de utilidade seguem pendentes.
+A checagem de citações do v6 verificou vigência e rejeitou `supported=false`. Com `validFrom` explícito, aceitava as datas declaradas sem conferir se a seção e a versão existiam no corpus. A rechecagem das citações de v5 e v6 com o avaliador corrigido confirmou os mesmos números. A checagem automática não avalia se o trecho sustenta a resposta. O autor testou o projeto e confirmou que ele funciona como projeto de estudo. Foi um teste informal: a avaliação formal de utilidade e de citações por outras pessoas não foi feita e não está prevista.
 
 **Depois do v6**, mudaram a leitura de reais com centavos, a interpretação de meses do ano corrente e o filtro de credenciais. Essas mudanças ainda não foram medidas em novo teste congelado. O filtro pode deixar passar segredos e bloquear perguntas legítimas. Use apenas dados fictícios.
 

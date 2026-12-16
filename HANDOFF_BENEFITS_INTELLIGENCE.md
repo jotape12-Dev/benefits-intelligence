@@ -21,7 +21,7 @@ No [test-v6](evals/results/test-v6-899c56e/VERDICT.md), foram avaliados 50 casos
 
 B e C ficaram abaixo das metas de fidelidade, abstenção, recuperação e intenção. Em um caso, o serviço pediu para escolher uma tentativa já indicada. Só oito perguntas mediam busca textual diretamente. B acertou uma e C acertou quatro.
 
-A checagem de citações do v6 verificou vigência e rejeitou `supported=false`. Com `validFrom` explícito, aceitava as datas declaradas sem conferir se a seção e a versão existiam no corpus. A rechecagem das citações de v5 e v6 com o avaliador corrigido confirmou os mesmos números. A checagem automática não avalia se o trecho sustenta a resposta. A revisão humana e a avaliação de utilidade seguem pendentes.
+A checagem de citações do v6 verificou vigência e rejeitou `supported=false`. Com `validFrom` explícito, aceitava as datas declaradas sem conferir se a seção e a versão existiam no corpus. A rechecagem das citações de v5 e v6 com o avaliador corrigido confirmou os mesmos números. A checagem automática não avalia se o trecho sustenta a resposta. O autor testou o projeto e confirmou que ele funciona como projeto de estudo. Foi um teste informal: a avaliação formal de utilidade e de citações por outras pessoas não foi feita e não está prevista.
 
 C usou Ollama com `qwen2.5:7b-instruct` somente para intenção. As três rodadas coincidiram caso a caso. Houve contingência em 2/50 casos de falha simulada. O p95 de C foi de aproximadamente 885–958 ms sob carga, contra 0,83 ms em B. Custo externo zero, sem medição de tokens.
 
@@ -104,4 +104,4 @@ A execução anterior da CI passou no histórico original. Na cópia preparada p
 
 ## Pendências
 
-O M4 foi encerrado como **não aprovado** ([D25](docs/decisions-m0.md)), sem nova rodada de teste. Melhorar recuperação e interpretação é trabalho futuro e exigiria casos inéditos. Segue aberta a revisão de utilidade e citações por pessoas. A integração local com Java real e os testes em simulador não demonstram impacto comercial. Usuários, políticas, compras, lojas e incidentes são sintéticos. Alertas dependem de revisão humana e não alteram a elegibilidade.
+O M4 foi encerrado como **não aprovado** ([D25](docs/decisions-m0.md)), sem nova rodada de teste. Melhorar recuperação e interpretação é trabalho futuro e exigiria casos inéditos. A avaliação formal por pessoas não está prevista. A integração local com Java real e os testes em simulador não demonstram impacto comercial. Usuários, políticas, compras, lojas e incidentes são sintéticos. Alertas dependem de revisão humana e não alteram a elegibilidade.
