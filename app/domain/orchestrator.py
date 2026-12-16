@@ -23,7 +23,8 @@ OUTSIDE = re.compile(
 )
 MONEY = re.compile(
     r"(?:R\$\s*|\b(?=\d[\d.,]*\s*reais\b)|(?<=compra de )|(?<=tentativa de ))"
-    r"(\d+(?:\.\d{3})*)(?:,(\d{1,2}))?(?![\d.,]\d|\d)",
+    r"(\d+(?:\.\d{3})*)(?:,(\d{1,2}))?(?![\d.,]\d|\d)"
+    r"(?:\s+reais\s+e\s+(\d{1,2})\s+centavos?\b)?",
     re.I,
 )
 PURCHASE = re.compile(
@@ -102,7 +103,8 @@ def contradicts(text: str, d: Decision, now: datetime) -> bool:
             )
         ):
             continue
-        cents = int(match[1].replace(".", "")) * 100 + int((match[2] or "").ljust(2, "0"))
+        fraction = int(match[3]) if match[3] is not None else int((match[2] or "").ljust(2, "0"))
+        cents = int(match[1].replace(".", "")) * 100 + fraction
         if d.amount_cents is not None and cents != d.amount_cents:
             return True
     if d.occurred_at:

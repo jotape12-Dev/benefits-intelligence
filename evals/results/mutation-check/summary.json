@@ -1,4 +1,9 @@
 {
+  "baselineFloor": {
+    "financialFidelity": 1.0,
+    "requiredCitationCoverage": 1.0,
+    "sourceHitAt3": 1.0
+  },
   "casesRequiringMutatedSource": [
     "BI-EVAL-001",
     "BI-EVAL-002",
@@ -15,7 +20,7 @@
     "revertedEqualsBaseline": true,
     "sourceMutationDetected": true
   },
-  "codeCommit": "a800ca095937abb144b723a5a3bbc252e448d1a0",
+  "codeCommit": "a61d6e9fc1dbf179f9fc21ee72ed452ef9ca712e",
   "guardedFilesSha256": "bc26124b5d67c65d95668ea3504ec299e25992cb4e13621e0d59ebc5fe298201",
   "mutations": {
     "fixtureCategory": "cenário A: walletCategory := acceptedCategory, Java simulado registra APPROVED",
