@@ -55,3 +55,6 @@ GET /v1/merchants/nearby não expõe coordenadas: o mapa mostra só a área pesq
 O usuário escolheu melhorar antes de entregar. Regras: melhorias calibradas SÓ em dados de desenvolvimento; autores do produto não veem test-v5 nem casos do test-v4 além do 045 já diagnosticado (contaminação declarada); test-v5 novo, escrito pela QA e revisado antes; execução única; uma rodada apenas: se ficar abaixo da meta, publica-se como está, com v3, v4 e v5.
 Cronograma (America/Sao_Paulo, 16/12): congelar código 12:00; test-v5 14:00; handoff 20:00.
 Metas: fidelidade 100%, isolamento 0, abstenção 100%, Hit@3 >= 90%, Macro-F1 >= 0,85, citações 100%.
+
+## D18 (CTO, 15/12/2026) — test-v5 congelado sem alterações
+Aprovado pela Mira: branch feat/eval-test-v5 1c23b5f, cases 0e8a6cfe…, scenarios 256fb765…. Mantido como está (trocar caso após a revisão exigiria novo ciclo). Ressalvas a declarar no relatório: cobertura não mede um dos defeitos já conhecidos (verificar por teste de desenvolvimento); cegamento depende de disciplina (antes da execução, auditar se os autores acessaram o material); Hit@3 não comparável com v4 (composição diferente); uma proximidade com dev e um dado que o executor fornece e a API não recebe; RUN-1 continua.
