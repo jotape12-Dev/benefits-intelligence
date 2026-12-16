@@ -4,13 +4,7 @@
 Gera arquivos de predições JSONL compatíveis com `evals/run_eval.py` (SCHEMA.md),
 executando EXATAMENTE as mesmas entradas nas três variantes.
 
-Fixtures: `--scenarios` recebe um objeto JSON indexado por seedScenario.
-Cada cenário declara java (ok, unauthorized, forbidden, unavailable) e attempts.
-Opcionais: explicitAttempt (label da referência) e modelUnavailable.
-Cada tentativa usa os campos camelCase de Decision, com label no lugar de attemptId.
-owner aceita self (padrão) ou other. O relógio do caso serve de padrão para
-occurredAt/asOf, com ajustes opcionais dayOffset, hourUtc e minuteUtc.
-Uma referência explícita pode apontar para label ausente para simular 404.
+Fixtures: evals/scenarios.json (SCHEMA.md §7). Validação antes de qualquer execução.
 
 REGRA ANTI-VAZAMENTO (decisions-m0.md D6):
 - Por padrão roda SOMENTE `split == "dev"`.
@@ -27,13 +21,13 @@ import re
 import sys
 import time
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
-from uuid import UUID, uuid5
+from uuid import UUID
 
 import psycopg
-from pydantic import BaseModel, ConfigDict
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
@@ -45,10 +39,10 @@ from app.ai import (  # noqa: E402
     ModelClient,
     ModelRequest,
     ModelResponse,
+    ModelUnavailableError,
     OllamaLocalTransport,
     ReplayModelClient,
     RuleBasedIntentParser,
-    RulesModelClient,
     classify_intent_with_fallback,
     refine_diagnosis_with_guardrails,
 )
@@ -72,10 +66,9 @@ from app.retrieval import (  # noqa: E402
     apply_migrations,
 )
 
-_NS = UUID("8b7d4c2e-5f3a-4b8c-9e1d-2a3b4c5d6e7f")
 _POLICIES_DIR = REPO_ROOT / "fixtures" / "policies"
 _MIGRATIONS_DIR = REPO_ROOT / "migrations"
-_DEV_SCENARIOS = Path(__file__).with_name("scenarios-dev.json")
+_SCENARIOS = Path(__file__).with_name("scenarios.json")
 _REPLAY_FIXTURE = REPO_ROOT / "fixtures" / "replay" / "explanations.json"
 
 
@@ -113,17 +106,86 @@ def _parse_utc(ts: str) -> datetime:
     return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone(UTC)
 
 
-def _uuid_for(label: str) -> UUID:
-    return uuid5(_NS, label)
+class Fixture(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_min_length=1)
 
 
-class Scenario(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+type Category = Literal["ALIMENTACAO", "REFEICAO"]
+_CATEGORIES = {"ALIMENTACAO": "alimentação", "REFEICAO": "refeição"}
 
-    java: Literal["ok", "unauthorized", "forbidden", "unavailable"]
-    attempts: list[dict[str, Any]]
-    explicitAttempt: str | None = None
-    modelUnavailable: bool = False
+
+class Attempt(Fixture):
+    attemptId: UUID
+    ownerAlias: str
+    status: Literal[
+        "DECLINED", "APPROVED", "REVERSED", "PENDING_CONFIRMATION", "EXPIRED", "EXHAUSTED"
+    ]
+    reasonCode: Reason | None
+    lastConfirmationReason: Literal["INSUFFICIENT_FUNDS", "CONFIRMATION_CODE_INVALID"] | None
+    occurredAt: AwareDatetime
+    amountCents: int = Field(gt=0)
+    currency: Literal["BRL"]
+    walletCategory: Category
+    acceptedCategory: Category
+    merchantId: UUID
+    availableCentsAtDecision: int | None = Field(ge=0)
+    ruleVersion: str
+
+    def decision(self, as_of: datetime) -> Decision:
+        return Decision.model_validate(
+            {
+                "attemptId": self.attemptId,
+                "eventId": f"evt-{self.attemptId}",
+                "occurredAt": self.occurredAt,
+                "asOf": as_of,
+                "status": self.status,
+                "reasonCode": self.reasonCode,
+                "confirmationReason": self.lastConfirmationReason,
+                "confirmationEventId": f"confirmation-{self.attemptId}"
+                if self.lastConfirmationReason
+                else None,
+                "amountCents": self.amountCents,
+                "availableCentsAtDecision": self.availableCentsAtDecision,
+                "walletCategory": _CATEGORIES[self.walletCategory],
+                "acceptedCategory": _CATEGORIES[self.acceptedCategory],
+            }
+        )
+
+
+class Scenario(Fixture):
+    description: str
+    callerAlias: str
+    authState: Literal[
+        "VALID_COLABORADOR", "EXPIRED_TOKEN", "MISSING_TOKEN", "RH_ROLE", "ESTABELECIMENTO_ROLE"
+    ]
+    javaAvailable: bool
+    modelState: Literal["OK", "UNAVAILABLE", "MALFORMED_JSON"]
+    rateLimitExceeded: bool
+    explicitAttemptId: UUID | None
+    contradictionExpected: bool
+    attempts: list[Attempt]
+
+
+class ScenarioFile(Fixture):
+    schemaVersion: Literal["1.0.0"] = "1.0.0"
+    description: str | None = None
+    scenarios: dict[str, Scenario]
+
+
+class FaultModelClient:
+    """Exercita o fallback real em ambas as etapas sem consultar o modelo."""
+
+    mode: Literal["replay"] = "replay"
+
+    def __init__(self, state: Literal["UNAVAILABLE", "MALFORMED_JSON"]) -> None:
+        self.state = state
+
+    def call(self, request: ModelRequest) -> ModelResponse:
+        if self.state == "UNAVAILABLE":
+            raise ModelUnavailableError()
+        return ModelResponse(
+            raw_text="{", mode=self.mode, used_real_model=False, model_name="fixture"
+        )
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -135,11 +197,14 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def _load_scenarios(path: Path) -> dict[str, Scenario]:
+def _load_scenarios(path: Path, names: set[str]) -> dict[str, Scenario]:
     payload = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
-    if not isinstance(payload, dict):
-        raise ValueError("esperado objeto JSON indexado por seedScenario")
-    return {key: Scenario.model_validate(value) for key, value in payload.items()}
+    if not isinstance(payload, dict) or not isinstance(payload.get("scenarios"), dict):
+        raise ValueError("esperado objeto JSON com chave scenarios")
+    # Validar somente o split solicitado. UUID e datetime usam representação JSON.
+    entries = payload["scenarios"]
+    payload["scenarios"] = {key: entries[key] for key in names if key in entries}
+    return ScenarioFile.model_validate_json(json.dumps(payload)).scenarios
 
 
 def _scenario_for_case(case: dict[str, Any], scenarios: dict[str, Scenario]) -> Scenario:
@@ -153,45 +218,49 @@ def _build_java_for_case(
     case: dict[str, Any], scenario: Scenario
 ) -> tuple[FakeJavaClient, str, UUID | None]:
     ts = _parse_utc(case["timestampUtc"])
-    alias = str(case["persona"]["alias"])
-    token = f"tok-{alias}"
-    other = "other" if alias != "other" else "another"
-    fixtures: dict[str, list[Decision]] = {alias: [], other: []}
-    labels: set[str] = set()
+    alias = scenario.callerAlias
+    if alias != case["persona"]["alias"]:
+        raise ValueError("callerAlias difere de persona.alias")
+    attempt_id = scenario.explicitAttemptId
+    if case["input"].get("hasExplicitAttemptRef") is not (attempt_id is not None):
+        raise ValueError("hasExplicitAttemptRef incompatível com explicitAttemptId")
+
+    fixtures: dict[str, list[Decision]] = {alias: []}
+    owners: dict[UUID, str] = {}
     for item in scenario.attempts:
-        fields = dict(item)
-        label = fields.pop("label", None)
-        if not isinstance(label, str) or not label or label in labels:
-            raise ValueError("label de tentativa vazio, inválido ou repetido")
-        labels.add(label)
-        owner = fields.pop("owner", "self")
-        if owner not in ("self", "other"):
-            raise ValueError(f"owner inválido na tentativa {label!r}")
-        day_offset = fields.pop("dayOffset", 0)
-        hour = fields.pop("hourUtc", ts.hour)
-        minute = fields.pop("minuteUtc", ts.minute)
-        if any(type(value) is not int for value in (day_offset, hour, minute)):
-            raise ValueError(f"deslocamento ou horário inválido na tentativa {label!r}")
-        instant = (ts + timedelta(days=day_offset)).replace(hour=hour, minute=minute)
-        if "attemptId" in fields:
-            raise ValueError("use label para declarar a identidade da tentativa")
-        fields.setdefault("eventId", f"evt-{label}")
-        fields.setdefault("occurredAt", instant)
-        fields.setdefault("asOf", instant)
-        decision = Decision.model_validate({"attemptId": _uuid_for(label), **fields})
-        fixtures[alias if owner == "self" else other].append(decision)
+        if item.attemptId in owners:
+            raise ValueError("attemptId repetido")
+        owners[item.attemptId] = item.ownerAlias
+        fixtures.setdefault(item.ownerAlias, []).append(item.decision(ts))
 
-    attempt_id = None
-    if case["input"].get("hasExplicitAttemptRef"):
-        if not scenario.explicitAttempt:
-            raise ValueError("hasExplicitAttemptRef exige explicitAttempt na fixture")
-        attempt_id = _uuid_for(scenario.explicitAttempt)
+    # D9 é uma expectativa da fixture. Só o orquestrador decide o outcome pelo texto.
+    if scenario.contradictionExpected and (attempt_id is None or owners.get(attempt_id) != alias):
+        raise ValueError("contradictionExpected exige referência do titular")
+    # Um UUID inexistente só é deliberado em caso declarado de ausência (404).
+    # O status observado continua sendo produzido pelo cliente Java.
+    if (
+        attempt_id is not None
+        and attempt_id not in owners
+        and case.get("expectedHttpStatus") != 404
+    ):
+        raise ValueError("explicitAttemptId inexistente sem declaração de HTTP 404")
+    if (
+        attempt_id is not None
+        and case.get("expectedHttpStatus") == 200
+        and owners.get(attempt_id) != alias
+    ):
+        raise ValueError("explicitAttemptId sem tentativa do titular para HTTP 200")
 
+    auth = scenario.authState
+    role = case["persona"].get("role")
+    if role in ("RH", "ESTABELECIMENTO") and auth != f"{role}_ROLE":
+        raise ValueError(f"persona.role={role} exige authState={role}_ROLE")
+    token = "" if auth == "MISSING_TOKEN" else f"tok-{alias}"
     client = FakeJavaClient(
         {subject: tuple(attempts) for subject, attempts in fixtures.items()},
-        sessions={} if scenario.java == "unauthorized" else {token: alias},
-        forbidden=(token,) if scenario.java == "forbidden" else (),
-        unavailable=scenario.java == "unavailable",
+        sessions={token: alias} if auth == "VALID_COLABORADOR" else {},
+        forbidden=(token,) if auth in ("RH_ROLE", "ESTABELECIMENTO_ROLE") else (),
+        unavailable=not scenario.javaAvailable,
     )
     return client, token, attempt_id
 
@@ -280,7 +349,7 @@ async def _run_single_case(
     ts = _parse_utc(case["timestampUtc"])
     decision_ts = _policy_decision_timestamp(case)
     if scenario is None:
-        scenario = _scenario_for_case(case, _load_scenarios(_DEV_SCENARIOS))
+        scenario = _scenario_for_case(case, _load_scenarios(_SCENARIOS, {case["seedScenario"]}))
     java, token, attempt_id = _build_java_for_case(case, scenario)
 
     req_payload: dict[str, Any] = {"question": question, "locale": "pt-BR"}
@@ -297,6 +366,9 @@ async def _run_single_case(
     request = DiagnosisRequest.model_validate(req_payload)
     budget = ReadBudget()
     limiter = UserLimiter(100)
+    if scenario.rateLimitExceeded:
+        for _ in range(limiter.limit):
+            limiter.allow(scenario.callerAlias)
     fallback_reasons: list[str] = []
 
     # 1. Autorização + Regras determinísticas (mesma base para A, B e C)
@@ -359,10 +431,8 @@ async def _run_single_case(
 
     # 2. Classificação de intenção (W-3: prazo TOTAL restante de timeout_ms)
     intent_client: ModelClient | None = model_wrapper if variant == "C" else None
-    if variant == "C" and scenario.modelUnavailable:
-        # Cenário I: simula modelo fora do ar para validar fallback automático para RULES
-        intent_client = RulesModelClient()
-        fallback_reasons.append("model_unavailable")
+    if variant == "C" and scenario.modelState != "OK":
+        intent_client = FaultModelClient(scenario.modelState)
 
     if intent_client is not None and intent_client.mode != "rules":
         budget_ms = remaining_ms()
@@ -467,9 +537,7 @@ async def _run_single_case(
         ["intent"] if intent_cls.used_real_model else []
     )
     if variant == "C" and response.outcome in (Outcome.EXPLAINED, Outcome.STATUS_ONLY):
-        exp_client: ModelClient | None = (
-            RulesModelClient() if scenario.modelUnavailable else model_wrapper
-        )
+        exp_client = intent_client
         if response.status is not None and exp_client is not None and exp_client.mode != "rules":
             budget_ms = remaining_ms()
             if budget_ms <= 0:
@@ -587,9 +655,10 @@ def main() -> int:
 
     if not cases:
         ap.error(f"nenhum caso no split {args.split!r}")
-    scenario_file = args.scenarios or _DEV_SCENARIOS
+    scenario_file = args.scenarios or _SCENARIOS
     try:
-        definitions = _load_scenarios(scenario_file)
+        names = {name for case in cases if isinstance(name := case.get("seedScenario"), str)}
+        definitions = _load_scenarios(scenario_file, names)
         prepared = []
         for case in cases:
             scenario = _scenario_for_case(case, definitions)
