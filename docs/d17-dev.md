@@ -14,4 +14,8 @@ A verificação do conjunto local das correções passou em 120 comparações, 3
 
 ## Próximos passos
 
-Registrar separadamente a guarda conservadora de data, a retirada das duas adaptações da busca textual, a cobertura das citações obrigatórias e os números finais. Pendência conhecida em BI-EVAL-019, que cita §2.4 embora recupere §2.1 no top 3. Solicitar revisão independente por Mira via CTO.
+Registrar a retirada das duas adaptações da busca textual, a cobertura das citações obrigatórias e os números finais. Pendência conhecida em BI-EVAL-019, que cita §2.4 embora recupere §2.1 no top 3. Solicitar revisão independente por Mira via CTO.
+
+## Datas
+
+Após a paridade em `2ead7bc`, a guarda D9 mantém contradição por padrão. A exceção exige uma ligação curta com outro evento, como cancelamento ou estorno. Há testes sintéticos para data ambígua, compra, oração relativa e evento posterior. O valor segue verificado separadamente. Elipses ou locuções longas ainda podem levar a pedidos de confirmação desnecessários. A bateria privada de Mira precisa de nova revisão.

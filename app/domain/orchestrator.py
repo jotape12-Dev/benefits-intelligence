@@ -40,50 +40,44 @@ BALANCE = re.compile(
 
 # Datas de eventos posteriores não identificam o instante da compra (D9).
 _DATE = re.compile(r"\b(hoje|ontem|\d{4}-\d{2}-\d{2})\b", re.I)
-_EVENT = re.compile(
-    r"\b(?P<purchase>compras?|comprei|comprou|compramos|tentativa|transa[çc][ãa]o|pagamento|paguei|passei|"
-    r"passou|tentei|gastei|recus\w*|negad[ao])\b"
-    r"|\b(?:cancel\w*|estorn\w*|devol\w*|reembols\w*|solicitei|pedi|saldo|cr[eé]dito)\b",
-    re.I,
+_OTHER_EVENT = re.compile(
+    r"\b(?:cancel\w*|estorn\w*|devol\w*|reembols\w*|creditad[ao]|dep[oó]sito|"
+    r"recebi (?:um )?cr[eé]dito)\b"
+)
+_PURCHASE_DATE = re.compile(
+    r"\b(?:compras?|tentativa|transa[çc][ãa]o|pagamento)\s+(?:feit[ao]\s+|realizad[ao]\s+|de\s+)"
+    r"$|\b(?:comprei|paguei|passei|passou|tentei|gastei|recus\w*|negad[ao])\s*$"
 )
 
 
 def _purchase_dates(text: str) -> list[str]:
-    """Vincula cada data ao evento anterior da oração ou ao seguinte se vier no início."""
-    dates: list[str] = []
+    """Na dúvida, pedir confirmação. Excluir só datas ligadas a outro evento."""
+    dates = []
     for clause in re.split(r"[;!?]|\.(?!\d)|\b(?:mas|porém|e)\b", text.lower()):
-        events = list(_EVENT.finditer(clause))
         for match in _DATE.finditer(clause):
-            previous = [event for event in events if event.end() <= match.start()]
-            event = previous[-1] if previous else next(iter(events), None)
-            if event is None:
-                # Preserva a checagem de datas explícitas mesmo sem verbo de compra.
-                if match[0] != "ontem":
-                    dates.append(match[0])
+            before, after = clause[: match.start()], clause[match.end() :]
+            if _PURCHASE_DATE.search(before):
+                dates.append(match[0])
                 continue
-            # Em uma oração relativa com data antecipada, o próximo verbo rege a data.
-            following = events[len(previous) :]
-            if (
-                following
-                and not following[0]["purchase"]
-                and re.search(r"\b(?:que|q)\s*$", clause[: match.start()])
+            # A data pode vir depois do evento ou antes de seu verbo.
+            prefix = _DATE.split(before)[-1]
+            suffix = _DATE.split(after)[0]
+            # Só uma ligação curta e explícita permite descartar a data.
+            events = list(_OTHER_EVENT.finditer(prefix))
+            if events and re.fullmatch(
+                r"\s*(?:(?:a|o|da|do|minha|meu) (?:compra|transa[çc][ãa]o|pagamento) )?"
+                r"(?:(?:caiu|chegou|foi feit[ao]|ocorreu) )?",
+                prefix[events[-1].end() :],
             ):
                 continue
-            if not previous and len(events) > 1 and not events[1]["purchase"]:
-                # Data inicial seguida de sujeito e verbo de estorno na voz passiva.
-                if re.match(r"\s+(?:foi|era|estava)\s+", clause[event.end() :]):
+            if not before.strip() or re.search(r"\b(?:que|q|foi)\s+$", before):
+                event = _OTHER_EVENT.search(suffix)
+                if event and re.fullmatch(
+                    r"[ ,]*(?:(?:a loja|a compra|o pagamento|a transa[çc][ãa]o|eu) )?"
+                    r"(?:(?:foi|pedi|solicitei|recebi) )?(?:(?:o|a|um|para|pra) )?",
+                    suffix[: event.start()],
+                ):
                     continue
-            if not event["purchase"]:
-                continue
-            # Em "cancelou a compra ontem" a data modifica o cancelamento.
-            # "cancelou a compra de ontem" identifica a compra.
-            if (
-                len(previous) > 1
-                and not previous[-2]["purchase"]
-                and event[0] in ("compra", "tentativa", "pagamento", "transação", "transacao")
-                and not clause[event.end() : match.start()].strip()
-            ):
-                continue
             dates.append(match[0])
     return dates
 
