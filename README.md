@@ -62,7 +62,7 @@ Consulte uma tentativa como colaborador e confira `mode=LIVE` e `realModelStages
 
 No [test-v5](evals/results/test-v5-f48e0af/VERDICT.md), com Java simulado, **o modo padrão (`rules`) corresponde à coluna B**, com regras e busca textual. Ficou abaixo das metas de recuperação (Hit@3 de 76%, meta de 90%) e de intenção (Macro-F1 de 0,491, meta de 0,85). Com modelo local, C atingiu Macro-F1 de 0,860 e Hit@3 de 84%. A fidelidade financeira foi 21/21 em todas as variantes.
 
-A dificuldade com perguntas de política vai além do saldo. Em conferência independente da Mira, fora do test-v5, o modo padrão respondeu a 5/12 perguntas. Sobre saldo, pode pedir seleção indevida. Em live, pode citar a regra de categoria. Veja [QA-T1 e QA-T2](docs/qa/qa-m6-citacoes-trilho.md).
+A dificuldade com perguntas de política vai além do saldo. Na [conferência independente da Mira](docs/reviews/review-final-a384c38.md), fora do test-v5, o modo padrão respondeu a 5/12 perguntas. Sobre saldo, pode pedir seleção indevida. Em live, pode citar a regra de categoria. Veja [QA-T1 e QA-T2](docs/qa/qa-m6-citacoes-trilho.md).
 
 Na [classificação de relatos (D15)](docs/decisions-m0.md), o Macro-F1 foi 0,688 no teste (52/78 acertos) e 1,000 no desenvolvimento (66/66 acertos). As sugestões exigem revisão humana. Não há validação de impacto comercial. Veja os [limites da avaliação](docs/product-validation.md).
 
@@ -145,7 +145,7 @@ um teste de saúde com PostgreSQL.
 
 Após `make install`, com Docker ativo, execute `make eval-offline`. A primeira execução pode baixar a imagem de PostgreSQL com pgvector fixada no Compose. O alvo funciona sem a stack da demo, sem Java e sem Ollama.
 
-Os dois alvos usam **somente o split `dev`** e simulam o Java com cenários fictícios. Cada execução cria seu próprio PostgreSQL em memória, publica uma porta temporária em loopback e remove o contêiner ao terminar. A aplica regras, B acrescenta busca textual real no banco e C acrescenta o adaptador de modelo.
+Os dois alvos usam **somente o split `dev`** e simulam o Java com cenários fictícios. Cada execução cria seu próprio PostgreSQL em memória, publica uma porta temporária em loopback e remove o contêiner ao terminar, inclusive ao receber SIGTERM, SIGHUP ou Ctrl-C. SIGKILL impede a limpeza automática. A aplica regras, B acrescenta busca textual real no banco e C acrescenta o adaptador de modelo.
 
 | Comando | Variante C | Diretório de saída |
 |---|---|---|
@@ -154,7 +154,9 @@ Os dois alvos usam **somente o split `dev`** e simulam o Java com cenários fict
 
 O alvo live vem desativado. Para autorizá-lo, use o comando da tabela com `qwen2.5:7b-instruct` instalado e Ollama acessível em `http://127.0.0.1:11434`. O executor roda no host. Se nenhuma inferência real for bem-sucedida, o comando falha. Alguns cenários simulam falhas do modelo deliberadamente.
 
-Cada diretório recebe `summary.json` e `report.md`, substituídos na próxima avaliação desse modo. Consulte o recorte por modo efetivo para distinguir contingência e inferência. O relatório offline omite horário de geração e latência para permitir comparação determinística. Replay verifica o contrato de integração. Para resultados do teste congelado, consulte os [vereditos e limitações](docs/product-validation.md).
+Cada diretório recebe `summary.json` e `report.md`, substituídos na próxima avaliação desse modo. Consulte o recorte por modo efetivo para distinguir contingência e inferência. O relatório offline omite horário de geração e latência para permitir comparação determinística.
+
+**O replay offline não mede a qualidade do modelo.** Na [revisão de `fef0711`](docs/reviews/review-docs-final-bc19436.md), C entrou em contingência em 26/30 casos de desenvolvimento. Os resultados de qualidade de C repetiram os de B. Use o replay para verificar a integração e o modo live para avaliar a contribuição do modelo. Para resultados do teste congelado, consulte os [vereditos e limitações](docs/product-validation.md).
 
 ## Contrato e limites do diagnóstico
 

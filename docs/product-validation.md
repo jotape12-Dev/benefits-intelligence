@@ -20,6 +20,10 @@ Resultados do [veredito test-v5](../evals/results/test-v5-f48e0af/VERDICT.md), c
 
 O bloqueio de entrega foi liberado. O padrão B ficou abaixo das duas metas, com Hit@3 de 76% frente a 90% e Macro-F1 de intenção de 0,491 frente a 0,85. C atingiu a meta de intenção, mas seu Hit@3 de 84% também ficou abaixo da meta. O custo externo foi zero. A avaliação automática verifica as citações emitidas. A cobertura também considera os casos em que faltou fonte. Ainda faltam revisão humana das citações e avaliação de utilidade.
 
+### Limite do replay em desenvolvimento
+
+A [revisão da execução offline](reviews/review-docs-final-bc19436.md) registrou contingência em 26/30 casos da variante C. As métricas de qualidade de C coincidiram com as de B. Esse replay usa respostas sintéticas e não mede o desempenho de um modelo real. A comparação do test-v5 acima usou Ollama local.
+
 ## Como interpretar as versões
 
 - [v3](../evals/results/test-v3-b096fb6/VERDICT.md) é inválida para o produto. O executor substituiu cenários de teste por uma tentativa padrão.
@@ -31,7 +35,7 @@ O bloqueio de entrega foi liberado. O padrão B ficou abaixo das duas metas, com
 
 O [QA da stack local](qa/qa-m6-citacoes-trilho.md) exercitou o Java real com dados fictícios, conferiu ausência de alterações financeiras pelo diagnóstico e revisou um alerta por teclado. A revisão persistiu ao reiniciar e manteve a elegibilidade. O detector usa a regra diária com MAD apenas para comparação. Incidentes, relatos e catálogo são simulados.
 
-A limitação do modo padrão vai além das perguntas sobre saldo. Na conferência independente da Mira (`feat/spec-review`, `docs/review-final-a384c38.md`), o modo regras respondeu a 5/12 perguntas de política, com o mesmo resultado para diferentes quantidades de compras. Essa amostra exploratória é separada do test-v5.
+A limitação do modo padrão vai além das perguntas sobre saldo. Na [conferência independente da Mira](reviews/review-final-a384c38.md), o modo regras respondeu a 5/12 perguntas de política, com o mesmo resultado para diferentes quantidades de compras. Essa amostra exploratória é separada do test-v5.
 
 - **QA-T1**. Ao perguntar se há débito parcial quando falta saldo, o modo padrão pode pedir seleção ou declarar evidência insuficiente.
 - **QA-T2**. Em live, uma pergunta sobre insuficiência de saldo recebeu resposta sobre categoria com fonte válida para outro assunto. Os dois defeitos permanecem no JSON e no fluxo progressivo.
