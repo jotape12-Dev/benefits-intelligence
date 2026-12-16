@@ -22,6 +22,7 @@ make test
 make up
 make seed
 make demo
+make demo-full
 make down
 ```
 
@@ -70,7 +71,13 @@ códigos, extratos, chaves de idempotência ou identificadores pessoais.
 
 F e G usam valores distintos para não misturar cenários no mesmo dia.
 `make demo` compara saldos, extrato completo e projeções das oito tentativas
-antes e depois de cada diagnóstico. Em vez da sequência seed/demo, execute
+antes e depois de cada diagnóstico. Para a demo completa, execute `make demo-full`.
+O alvo sobe a mesma stack e configura explicitamente `ENABLE_MERCHANTS=true`,
+`ENABLE_STREAMING=true` e `OPS_ALERTS_FILE=/ops-input/m6.jsonl` para a API.
+Ele executa seed, cenários de diagnóstico e verificações de operações, inclusive
+alternativas por bairro e busca sem GPS. `ENABLE_MERCHANTS=false` e
+`ENABLE_STREAMING=false` continuam como padrões do Compose. O alvo gera e valida a fila M6 antes de subir os serviços. Requer o checkout
+local de referência do detector M5 indicado em `scripts/prepare_ops.sh`. Em vez da sequência seed/demo, execute
 `make test-integration` para incluir verificações de acesso (H), paginação
 e eventos de D e L. O limite padrão de dez leituras de negócio por usuário
 a cada minuto pode exigir esperar 60 segundos entre duas execuções da demo.

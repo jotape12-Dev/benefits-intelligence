@@ -51,6 +51,16 @@ eval-offline eval-live:
 	@echo "$@ indisponível neste scaffold. Consulte README.md." >&2
 	@exit 1
 
+.PHONY: demo-full
+demo-full: compose-check .local/db_password .local/ops_token
+	@test -x $(PY) || { echo "Execute make install." >&2; exit 1; }
+	sh scripts/prepare_ops.sh
+	python3 -m scripts.build_java
+	ENABLE_MERCHANTS=true ENABLE_STREAMING=true OPS_ALERTS_FILE=/ops-input/m6.jsonl STACK_JAVA_ENABLED=true $(STACK) up --build --wait --wait-timeout 90
+	@$(PY) -m scripts.scenarios seed "$$($(STACK) port beneficios-api 8080)" "$$($(STACK) port api 8000)"
+	@$(PY) -m scripts.scenarios demo "$$($(STACK) port beneficios-api 8080)" "$$($(STACK) port api 8000)"
+	@$(PY) -m scripts.demo_ops before "$$($(STACK) port beneficios-api 8080)" "$$($(STACK) port api 8000)"
+
 .PHONY: demo-ops
 demo-ops: compose-check
 	@$(PY) -m scripts.demo_ops "$(PHASE)" "$$($(STACK) port beneficios-api 8080)" "$$($(STACK) port api 8000)"
