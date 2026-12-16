@@ -108,3 +108,11 @@ Hashes e correções da rodada 1 foram conferidos. Restava uma pendência ALTA: 
 Validador: 0 erros. Jaccard máximo: 0,40 com o dev, 0,44 com os testes v3–v5 e 0,31 com o dev-v2. Os cenários não mudaram. A versão da rodada 1 fica preservada no lacre como `build_v6.r2.py` (`17a5dec8…`).
 
 **Observação de produto (Mira), para a revisão humana de citações:** no caso 038, o produto pode citar uma seção que não trata do limite de pendências.
+
+## 11. Decisão D24, antes da execução
+
+O dono do produto decidiu em 16/12/2026, antes de executar: **as metas do §7 valem para a variante C**. A e B são contingência e serão publicadas ao lado, inclusive com o que não atingem. Os bloqueios (isolamento, fidelidade e efeito financeiro) valem para todas as variantes. No v5, C já era a melhor variante, e por isso a escolha fica registrada em `docs/decisions-m0.md` (D24).
+
+- **Código avaliado:** main `25da4d8`. Casos: os da §2, aprovados pela Mira na rodada 3.
+- **Execução:** única, nas condições da §6. Nada será ajustado depois de ver o resultado.
+- **Relatório:** Hit@3 no total (24 casos) e só nos 8 POLICY_INQUIRY com fonte (os que medem a busca); cobertura de fonte emitida; todas as metas do §7 por variante; `VERDICT.md`.

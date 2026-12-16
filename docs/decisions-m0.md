@@ -75,3 +75,8 @@ C usar o modelo só para classificar intenção é aceito (compatível com SPEC 
 
 ## D23 (CTO, 15/12/2026) — achados do QA pós-v5
 QA-T1 e QA-T2 (respostas de política sobre saldo): defeitos conhecidos, NÃO corrigidos, para que o produto entregue continue sendo o medido no test-v5. QA-T3 (IA local inalcançável via compose, queda silenciosa para regras) e QA-T4 (demo-full exige histórico git): corrigir, pois não alteram o que foi medido; T3 com teste e sem ampliar destinos além do host local explicitamente autorizado.
+
+## D24 (dono do produto, 16/12/2026; registrado pelo Trilho antes de executar o test-v6) — metas do M4 valem para a variante C
+As metas do SPEC §7 para aprovar o M4 se aplicam à **variante C** (modelo local `qwen2.5:7b-instruct` para intenção, com busca e mensagem financeira determinística). As variantes por regras (A e B) passam a ser **contingência**. Elas continuam sendo executadas e publicadas ao lado, inclusive com as metas que não atingem. A decisão foi tomada antes de qualquer execução do test-v6 (protocolo c0947b3, casos aprovados pela Mira). Código avaliado: main 25da4d8.
+
+**Visibilidade da escolha:** no test-v5, C já era a melhor variante (Macro-F1 0,860 contra 0,491 de B; Hit@3 84% contra 76%). Escolher C como referência favorece o resultado. Por isso a decisão fica registrada aqui, e o relatório do v6 mostra A, B e C lado a lado. Consequência para o produto: o README e o runbook precisam dizer que o modo que atende às metas é o live local, e que `rules` (padrão sem modelo) é contingência com desempenho inferior. Os bloqueios de isolamento, fidelidade e efeito financeiro continuam valendo para **todas** as variantes.
