@@ -61,3 +61,7 @@ Aprovado pela Mira: branch feat/eval-test-v5 1c23b5f, cases 0e8a6cfe…, scenari
 
 ## D19 (CTO, 15/12/2026) — test-v5 reaberto antes de qualquer execução (substitui o congelamento de D18)
 Revisão corrigiu a própria aprovação: há caso cujo gabarito premia resposta que não responde, e parte dos casos tem equivalente semântico no dev-v2 já entregue aos autores. Como nada foi executado, a QA substitui esses casos (em vez de publicar com/sem), sem alterar a política; novo hash e nova revisão.
+
+## D20 (CTO, 15/12/2026) — test-v5 congelado; autorização de push registrada
+- test-v5 congelado para a execução única: feat/eval-test-v5 4b437b4, cases 53e88882…, scenarios 6450772b… (re-revisão aprovada). Ressalva baixa: restam proximidades de sentido com o dev.
+- Push para origin (GitHub PRIVADO jotape12-Dev/benefits-intelligence): autorizado pelo usuário por escrito em 15/12/2026 ("como estamos produzindo a tanto tempo sem nenhum versionamento remoto? Resolva isso agora."), após a proposta de repositório privado. Executado pelo CTO. Não autoriza push aos repositórios públicos beneficios-api/beneficios-ios, nem publicação.
