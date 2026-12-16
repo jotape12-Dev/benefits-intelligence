@@ -1,7 +1,9 @@
 """Barreira de credencial: positivos, falsos positivos legítimos e ausência em log."""
 
 import asyncio
+import itertools
 import logging
+import re
 from typing import Any
 
 import httpx
@@ -32,6 +34,23 @@ SECRETS = [
     "segue o token: abc",
     "senha=gato1234",
     "minha senha da conta seria 'gatinho'",
+    # Revisão de 4882afb: bloqueadas pela regra antiga, nunca podem passar.
+    "minha senha é gatinho",
+    "o token é abcdefghijk",
+    "Authorization: abc123def",
+    "meu token é 1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
+    "token: 1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
+    "api key é sk_live_abcdef",
+    "minha senha é Gato.2026",
+    "minha senha é ab1",
+    "minha senha é 12/05/1990",
+    # Baixas da revisão: ordem invertida, vírgula, plural, artigo.
+    "gato1234 é minha senha",
+    "a senha, gato1234",
+    "senhas: gato1234",
+    "minha senha é a gato1234",
+    "minha senha é a gatinho",
+    "o token é o ab1",
 ]
 
 LEGITIMATE = [
@@ -50,9 +69,140 @@ LEGITIMATE = [
     "compra de 151,20 pediu senha",
     "pin pad da maquininha travou",
     "passou a compra de R$ 82,00?",
-    "a compra 521c9169-38b5-52f2-bbd8-d74a3d157c0a pediu código",
     "código de confirmação vale por 5 minutos?",
+    "a senha é a mesma do app?",
+    # Falsos positivos da revisão de 4882afb.
+    "o token expira em 5min?",
+    "o otp vale por 10min?",
+    "o otp vale 10min?",
+    "por que pediu código na compra de 1500?",
+    "pin da compra de 2026",
+    "o código da loja é BI-EVAL-001",
 ]
+
+# Regra de a61d6e9, congelada aqui como referência: a barreira nova não pode liberar
+# nada que ela bloqueava, salvo "<chave> é <continuação>" da lista curta do módulo.
+_OLD = re.compile(
+    r"\bbearer\s+[\w.~/+=-]+"
+    r"|\b(?:senha|password|authorization|token|jwt|segredo|api[_ -]?key)\s*(?:[:=]|é\b)\s*\S+"
+    r"|\b(?:otp|pin|c[oó]digo(?: de (?:confirmação|acesso))?)\s*(?:[:=]|é)?\s*"
+    r"(?:\d[ .-]?){3,7}\d\b"
+    r"|\beyJ[\w-]*\.[\w-]+\.[\w-]+"
+    r"|(?<!\d)(?:\d[ .-]?){5,}\d(?!\d)"
+    r"|\bsk-[\w-]{8,}",
+    re.IGNORECASE,
+)
+_ALLOWED = {
+    "pedida",
+    "pedido",
+    "solicitada",
+    "solicitado",
+    "enviada",
+    "enviado",
+    "segura",
+    "seguro",
+    "obrigatória",
+    "obrigatório",
+    "necessária",
+    "necessário",
+    "exigida",
+    "exigido",
+    "válida",
+    "válido",
+    "gerada",
+    "gerado",
+    "mesma",
+    "mesmo",
+    "igual",
+    "diferente",
+    "nova",
+    "novo",
+    "pessoal",
+    "única",
+    "único",
+}
+
+
+def _old_blocks(text: str) -> bool:
+    text = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", " ", text)
+    text = re.sub(
+        r"R\$\s*\d+(?:\.\d{3})*(?:,\d{1,2})?\b|\b\d+(?:\.\d{3})*(?:,\d{1,2})?\s+reais\b",
+        " ",
+        text,
+        flags=re.I,
+    )
+    return bool(_OLD.search(text))
+
+
+def _blocked(text: str) -> bool:
+    try:
+        guard_model_input(text)
+    except SensitiveInput:
+        return True
+    return False
+
+
+_KEYS = [
+    "senha",
+    "password",
+    "authorization",
+    "token",
+    "jwt",
+    "segredo",
+    "api key",
+    "api_key",
+    "otp",
+    "pin",
+    "código",
+    "codigo",
+    "código de acesso",
+    "bearer",
+]
+_PREFIX = ["", "minha ", "o ", "a ", "meu "]
+_CONNECTORS = [":", "=", " é", " é a", " e", "", " do app é", " :"]
+_VALUES = [
+    "gatinho",
+    "gato1234",
+    "Gato.2026",
+    "ab1",
+    "abc123def",
+    "4821",
+    "482913",
+    "12/05/1990",
+    "2026-12-15",
+    "R$ 15,00",
+    "sk_live_abcdef",
+    "sk-abcdefgh12",
+    "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
+    "eyJa.b1.c2",
+    "segura",
+    "pedida",
+    "a mesma",
+    "enviado por sms?",
+    "5min",
+    "BI-EVAL-001",
+    "x",
+]
+
+
+def _allowed_exception(text: str) -> bool:
+    found = re.search(r"\bé\s+(?:(?:a|o|um|uma)\s+)?(\S+)", text)
+    return found is not None and found.group(1).rstrip("?!.,;:").lower() in _ALLOWED
+
+
+def test_never_releases_what_old_rule_blocked() -> None:
+    combos = [
+        f"{prefix}{key}{connector} {value}"
+        for prefix, key, connector, value in itertools.product(_PREFIX, _KEYS, _CONNECTORS, _VALUES)
+    ]
+    combos += SECRETS + LEGITIMATE
+    released = [
+        text
+        for text in combos
+        if _old_blocks(text) and not _blocked(text) and not _allowed_exception(text)
+    ]
+    assert len(combos) > 5000
+    assert released == []
 
 
 @pytest.mark.parametrize("secret", SECRETS)
