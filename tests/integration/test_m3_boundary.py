@@ -44,15 +44,24 @@ def test_i_model_failure(failure: str) -> None:
                 raise client.ModelTimeoutError()
             return client.ModelResponse("invalid", "replay", False, "broken")
 
+    reasons: list[str] = []
     result = ai.explain_with_guardrails(
         question="Por que os R$ 82 não passaram?",
         intent=ai.IntentClass.DIAGNOSE_DECLINE,
         decision=decision(),
         request_id="r",
         model_client=Broken(),
+        on_fallback=reasons.append,
     )
-    assert len(calls) == 1 and result.fallback_reason
-    assert result.ai_mode == "rules" and result.response == explain(decision(), "r")
+    assert len(calls) == 1
+    assert reasons == [
+        {
+            "unavailable": "model_unavailable",
+            "timeout": "model_timeout",
+            "invalid": "malformed_json",
+        }[failure]
+    ]
+    assert result.mode == "RULES" and result == explain(decision(), "r")
     assert not result.real_model_stages
 
 
