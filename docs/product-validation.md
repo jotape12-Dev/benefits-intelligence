@@ -4,21 +4,21 @@
 
 Na avaliação sintética, o modelo local classificou melhor a intenção. A fidelidade financeira foi igual nas variantes. Os fatos e a próxima ação continuam sob controle do servidor. A busca ainda perde fontes obrigatórias e uma citação válida pode ser irrelevante para a pergunta.
 
-Resultados do [veredito test-v5](../evals/results/test-v5-f48e0af/VERDICT.md), com Java simulado e Ollama local aquecido. A usa regras, B acrescenta busca textual e C usa modelo local para intenção. As três rodadas de C deram os mesmos resultados. Os tempos são do executor.
+Resultados do [veredito test-v5](../evals/results/test-v5-f48e0af/VERDICT.md), com Java simulado e Ollama local aquecido. A usa apenas regras. **B corresponde ao modo padrão do produto (`rules`)**, com regras e busca textual. C usa modelo local para intenção. As três rodadas de C deram os mesmos resultados. Os tempos são do executor.
 
-| Indicador | A | B | C |
+| Indicador | A | B (padrão) | C |
 |---|---:|---:|---:|
 | Fidelidade financeira | 21/21 | 21/21 | 21/21 |
 | Violações de isolamento observadas | 0 | 0 | 0 |
 | Abstenção obrigatória | 9/9 | 9/9 | 9/9 |
-| Hit@3 | 0/25 | 19/25 | 21/25 |
+| Hit@3 | 0/25 | 19/25 (76%) | 21/25 (84%) |
 | Validade automática das citações emitidas | sem medição | 23/23 | 25/25 |
 | Cobertura de fonte obrigatória | 0/25 | 19/25 | 20/25 |
 | Macro-F1 de intenção | 0,491 | 0,491 | 0,860 |
 | Contingência | 0% | 0% | 4% |
 | Latência p95 | 0,24 ms | 1,2 ms | ~798 ms |
 
-O bloqueio de entrega foi liberado. **Hit@3 de C ficou em 84%, abaixo de 90%.** Só C atingiu a meta de intenção de 0,85. O custo externo foi zero. A avaliação automática verifica as citações emitidas. A cobertura também considera os casos em que faltou fonte. Ainda faltam revisão humana das citações e avaliação de utilidade.
+O bloqueio de entrega foi liberado. O padrão B ficou abaixo das duas metas, com Hit@3 de 76% frente a 90% e Macro-F1 de intenção de 0,491 frente a 0,85. C atingiu a meta de intenção, mas seu Hit@3 de 84% também ficou abaixo da meta. O custo externo foi zero. A avaliação automática verifica as citações emitidas. A cobertura também considera os casos em que faltou fonte. Ainda faltam revisão humana das citações e avaliação de utilidade.
 
 ## Como interpretar as versões
 
@@ -31,9 +31,11 @@ O bloqueio de entrega foi liberado. **Hit@3 de C ficou em 84%, abaixo de 90%.** 
 
 O [QA da stack local](qa/qa-m6-citacoes-trilho.md) exercitou o Java real com dados fictícios, conferiu ausência de alterações financeiras pelo diagnóstico e revisou um alerta por teclado. A revisão persistiu ao reiniciar e manteve a elegibilidade. O detector usa a regra diária com MAD apenas para comparação. Incidentes, relatos e catálogo são simulados.
 
+A limitação do modo padrão vai além das perguntas sobre saldo. Na conferência independente da Mira (`feat/spec-review`, `docs/review-final-a384c38.md`), o modo regras respondeu a 5/12 perguntas de política, com o mesmo resultado para diferentes quantidades de compras. Essa amostra exploratória é separada do test-v5.
+
 - **QA-T1**. Ao perguntar se há débito parcial quando falta saldo, o modo padrão pode pedir seleção ou declarar evidência insuficiente.
 - **QA-T2**. Em live, uma pergunta sobre insuficiência de saldo recebeu resposta sobre categoria com fonte válida para outro assunto. Os dois defeitos permanecem no JSON e no fluxo progressivo.
-- **D15**. A classificação de relatos perdeu qualidade fora do desenvolvimento, sobretudo em aceitação e outros. Serve como sugestão para revisão humana. A unidade já vem informada. Nova calibração exige teste independente.
+- **[D15](decisions-m0.md)**. Na classificação de relatos, o Macro-F1 foi 0,688 no teste (52/78 acertos) e 1,000 no desenvolvimento (66/66 acertos). As classes com maior dificuldade foram aceitação e outros. Serve como sugestão para revisão humana. A unidade já vem informada. Nova calibração exige teste independente.
 - **D16**. O mapa mostra a área consultada. As alternativas estão na lista, pois o contrato não fornece coordenadas das lojas. Na tentativa aparece um sufixo do identificador. VoiceOver ponta a ponta e localização real concedida permanecem sem verificação.
 
 ## Hipóteses e próxima validação

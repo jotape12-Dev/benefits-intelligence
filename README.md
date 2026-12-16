@@ -46,7 +46,11 @@ Consulte uma tentativa como colaborador e confira `mode=LIVE` e `realModelStages
 
 ## Evidência e limites
 
-No [test-v5](evals/results/test-v5-f48e0af/VERDICT.md), com Java simulado, o Macro-F1 de intenção passou de 0,491 em A para 0,860 em C. A fidelidade foi 21/21 nas variantes. Hit@3 de C ficou em 84%, abaixo da meta de 90%. Não há validação de impacto comercial. Perguntas gerais sobre saldo podem pedir seleção indevida ou citar a regra de categoria. Veja [QA-T1 e QA-T2](docs/qa/qa-m6-citacoes-trilho.md) e as [limitações de relatos, mapa e avaliação](docs/product-validation.md).
+No [test-v5](evals/results/test-v5-f48e0af/VERDICT.md), com Java simulado, **o modo padrão (`rules`) corresponde à coluna B**, com regras e busca textual. Ficou abaixo das metas de recuperação (Hit@3 de 76%, meta de 90%) e de intenção (Macro-F1 de 0,491, meta de 0,85). Com modelo local, C atingiu Macro-F1 de 0,860 e Hit@3 de 84%. A fidelidade financeira foi 21/21 em todas as variantes.
+
+A dificuldade com perguntas de política vai além do saldo. Em conferência independente da Mira, fora do test-v5, o modo padrão respondeu a 5/12 perguntas. Sobre saldo, pode pedir seleção indevida. Em live, pode citar a regra de categoria. Veja [QA-T1 e QA-T2](docs/qa/qa-m6-citacoes-trilho.md).
+
+Na [classificação de relatos (D15)](docs/decisions-m0.md), o Macro-F1 foi 0,688 no teste (52/78 acertos) e 1,000 no desenvolvimento (66/66 acertos). As sugestões exigem revisão humana. Não há validação de impacto comercial. Veja os [limites da avaliação](docs/product-validation.md).
 
 Execute `doctor` antes de subir. As portas locais padrão são 18000 (Python)
 e 18080 (Java). Ajuste `API_PORT` e `JAVA_PORT` no ambiente ou em `.env`.
