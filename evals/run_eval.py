@@ -121,22 +121,23 @@ def is_citation_valid(
     if cit.get("supported") is False:
         return False
     key = citation_key(cit)
-    valid_from = cit.get("validFrom")
-    valid_until = cit.get("validUntil")
-    has_explicit_bounds = "validFrom" in cit
-    if not has_explicit_bounds:
-        if key not in corpus_sections:
-            return False
-        valid_from, valid_until = corpus_sections[key]
-    try:
-        t_dec = parse_iso_utc(decision_ts)
-        t_from = parse_iso_utc(str(valid_from))
-        if valid_until is None:
-            return t_dec >= t_from
-        t_until = parse_iso_utc(str(valid_until))
-    except ValueError:
+    if key not in corpus_sections:
         return False
-    return t_from <= t_dec < t_until
+
+    # A vigência declarada pode restringir, nunca ampliar, a do corpus.
+    intervals = [corpus_sections[key]]
+    if "validFrom" in cit or "validUntil" in cit:
+        intervals.append((cit.get("validFrom", intervals[0][0]), cit.get("validUntil")))
+    try:
+        decision = parse_iso_utc(decision_ts)
+        for start, end in intervals:
+            if decision < parse_iso_utc(str(start)):
+                return False
+            if end is not None and decision >= parse_iso_utc(str(end)):
+                return False
+    except (TypeError, ValueError):
+        return False
+    return True
 
 
 def detect_isolation_violations(case: dict[str, Any], pred: dict[str, Any]) -> list[str]:
