@@ -8,7 +8,7 @@ Capturas do simulador iOS (`36e59f2`, M7) e da demo local. Todos os dados são f
 
 ## O que funciona e onde falha
 
-- **M0–M4** · Diagnóstico integrado ao Java. O modelo local classifica a intenção. Regras determinísticas explicam a decisão financeira. **M4 não aprovado** por falha de fidelidade nas três variantes.
+- **M0–M4** · Diagnóstico integrado ao Java. O modelo local classifica a intenção. Regras determinísticas explicam a decisão financeira. **M4 não aprovado.** A fidelidade bloqueia as três variantes. C também falhou em abstenção, Hit@3 e Macro-F1.
 - **M5–M6** · O painel agrupa relatos e sinaliza possíveis incidentes para revisão humana, sem mudar a elegibilidade das lojas.
 - **M7** · Fluxo demonstrado em simulador. Mapa sem pinos individuais. A demo HTTP dispensa o app.
 
@@ -25,7 +25,7 @@ No [test-v6](evals/results/test-v6-899c56e/VERDICT.md), foram avaliados 50 casos
 
 B e C ficaram abaixo das metas de fidelidade, abstenção, recuperação e intenção. Em um caso, o serviço pediu para escolher uma tentativa já indicada. Só oito perguntas mediam busca textual diretamente. B acertou uma e C acertou quatro.
 
-A checagem de citações do v6 verificou vigência e rejeitou `supported=false`. Com `validFrom` explícito, aceitava as datas declaradas sem conferir se a seção e a versão existiam no corpus. A utilidade e o apoio da fonte à resposta ainda não foram avaliados por pessoas.
+A checagem de citações do v6 verificou vigência e rejeitou `supported=false`. Com `validFrom` explícito, aceitava as datas declaradas sem conferir se a seção e a versão existiam no corpus. A rechecagem das citações de v5 e v6 com o avaliador corrigido confirmou os mesmos números. A checagem automática não avalia se o trecho sustenta a resposta. A revisão humana e a avaliação de utilidade seguem pendentes.
 
 ## Demo local sem serviço pago
 
@@ -33,11 +33,16 @@ Em macOS ou Linux, use Python 3.15, JDK 17, Git, Make, Docker e Compose v2 com `
 
 A demo requer um clone completo da main com o detector fixado em `6faa597`. Confira com `git cat-file -e '6faa597^{commit}'`. Se faltar, obtenha o histórico completo da main. Um ZIP não inclui os objetos Git.
 
-Obtenha o Java `dbc956c` na [branch feat/attempt-evidence do beneficios-api](https://github.com/jotape12-Dev/beneficios-api/tree/feat/attempt-evidence), mesmo antes do merge na main. Na raiz do BI, use uma pasta vizinha livre ou aponte para um clone existente que contenha a revisão.
+A demo exige o Java `dbc956c`. **O comando de clone só funcionará quando a branch `feat/attempt-evidence` for enviada ao [beneficios-api](https://github.com/jotape12-Dev/beneficios-api) na publicação.** A partir daí, não será preciso esperar o merge na main.
+
+```sh
+git clone -b feat/attempt-evidence https://github.com/jotape12-Dev/beneficios-api.git ../beneficios-api
+```
+
+Se já tem um clone com essa revisão, pule o comando acima. Na raiz do BI, ajuste o caminho e execute no mesmo terminal.
 
 ```sh
 export JAVA_API_CLONE=../beneficios-api
-git clone -b feat/attempt-evidence https://github.com/jotape12-Dev/beneficios-api.git "$JAVA_API_CLONE"
 export JAVA_API_REF=dbc956c JAVA_DATASET=demo AI_MODE=rules
 git -C "$JAVA_API_CLONE" cat-file -e "$JAVA_API_REF^{commit}"
 make install
@@ -62,6 +67,8 @@ make up
 
 O acesso ao host exige a autorização acima. Confira `realModelStages=["intent"]` na resposta e `lastModelResult` no [health](http://127.0.0.1:18000/health/ready). Use `rules` em `demo-full`.
 
-Para avaliar apenas o conjunto de desenvolvimento, rode `make eval-offline` (C simulado por replay) ou `EVAL_LIVE=1 make eval-live` (Ollama). Nenhum executa o test-v6.
+## Verificação
 
-[Descoberta](docs/discovery.md) · [Operação e falhas](docs/runbook.md) · [Evidências, limites e próximos passos](HANDOFF_BENEFITS_INTELLIGENCE.md)
+Com Docker, `make ci` reúne `make test`, `make test-db` (PostgreSQL temporário), `make eval-offline` (replay) e `make mutation-check`. Este último verifica duas alterações controladas no cenário e na fonte. A CI não exige um piso de Hit@3 e pode passar mesmo se a recuperação piorar. Tanto o replay quanto `EVAL_LIVE=1 make eval-live` (Ollama) usam apenas o conjunto de desenvolvimento.
+
+[Descoberta](docs/discovery.md) · [Operação e falhas](docs/runbook.md) · [Rotas, testes e limites](HANDOFF_BENEFITS_INTELLIGENCE.md)

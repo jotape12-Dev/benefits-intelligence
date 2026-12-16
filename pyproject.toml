@@ -19,5 +19,5 @@ strict = true
 python_version = "3.15"
 
 [tool.pytest.ini_options]
-testpaths = ["tests/unit"]
+testpaths = ["tests/unit", "tests/m5", "tests/m6", "evals"]
 addopts = "-q --strict-markers"

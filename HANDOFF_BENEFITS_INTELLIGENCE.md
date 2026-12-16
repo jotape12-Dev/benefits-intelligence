@@ -21,7 +21,7 @@ No [test-v6](evals/results/test-v6-899c56e/VERDICT.md), foram avaliados 50 casos
 
 B e C ficaram abaixo das metas de fidelidade, abstenção, recuperação e intenção. Em um caso, o serviço pediu para escolher uma tentativa já indicada. Só oito perguntas mediam busca textual diretamente. B acertou uma e C acertou quatro.
 
-A checagem de citações do v6 verificou vigência e rejeitou `supported=false`. Com `validFrom` explícito, aceitava as datas declaradas sem conferir se a seção e a versão existiam no corpus. A utilidade e o apoio da fonte à resposta ainda não foram avaliados por pessoas.
+A checagem de citações do v6 verificou vigência e rejeitou `supported=false`. Com `validFrom` explícito, aceitava as datas declaradas sem conferir se a seção e a versão existiam no corpus. A rechecagem das citações de v5 e v6 com o avaliador corrigido confirmou os mesmos números. A checagem automática não avalia se o trecho sustenta a resposta. A revisão humana e a avaliação de utilidade seguem pendentes.
 
 C usou Ollama com `qwen2.5:7b-instruct` somente para intenção. As três rodadas coincidiram caso a caso. Houve contingência em 2/50 casos de falha simulada. O p95 de C foi de aproximadamente 885–958 ms sob carga, contra 0,83 ms em B. Custo externo zero, sem medição de tokens.
 
@@ -33,18 +33,50 @@ Os casos e cenários do [protocolo v6](docs/eval-protocol-test-v6.md) continuam 
 
 ## Integração e reprodução
 
-- **Java M1** · Use `dbc956c` da [feat/attempt-evidence](https://github.com/jotape12-Dev/beneficios-api/tree/feat/attempt-evidence) sobre `f36ead7`, inclusive antes do merge. O Maven Wrapper compila uma exportação temporária.
+- **Java M1** · A revisão `dbc956c` parte de `f36ead7`. Até o envio de `feat/attempt-evidence` ao [beneficios-api](https://github.com/jotape12-Dev/beneficios-api) na publicação, use um clone local com essa revisão. Depois do envio, o clone indicado no README funciona mesmo antes do merge. O Maven Wrapper compila uma exportação temporária.
 - **iOS M7** · A cópia local para publicação usa a base pública `19bb8e2` e a branch `feat/intelligence` reaplicada sobre ela. O cliente é opcional. Os testes históricos abaixo antecedem essa reaplicação.
 - **BI** · Siga o [README](README.md) e o [runbook](docs/runbook.md). `make demo-full` requer o detector `6faa597` no histórico Git. Com 10 requisições por minuto, um HTTP 429 pode causar espera automática de 60 segundos.
 - **Avaliação local** · `make eval-offline` e `EVAL_LIVE=1 make eval-live` usam só desenvolvimento e Java simulado. No replay offline, 26/30 casos de C repetem B por contingência. Isso não mede o modelo. SIGKILL pode deixar o PostgreSQL temporário ativo.
 
-## Verificações anteriores no histórico original
+## Rotas e testes locais
 
-A CI passou no histórico original em `be7e1c2`. Não há evidência de CI na revisão reescrita para publicação.
+### Tentativas e diagnóstico
 
-| Verificação | Resultado | Onde |
+O Java autentica o colaborador. Use dados fictícios e consulte o [contrato de diagnóstico](contracts/diagnosis.openapi.json).
+
+- `GET /v1/attempts` lista tentativas em uma janela de até 30 dias. Informe `from` e `to` com fuso. Use `cursor` e `limit` (1 a 50, padrão 20) para paginar.
+- `POST /v1/diagnoses` recebe `question`, `locale` (padrão pt-BR) e, opcionalmente, `attemptId` ou `filters` com `localDate` e `amountCents`. Se `candidatesHasMore` for verdadeiro, reenvie os mesmos filtros com `cursor` igual a `candidatesNextCursor`. Para confirmar a escolha, use o UUID em `attemptId`.
+- `POST /v1/diagnoses/stream` aceita o mesmo corpo com `ENABLE_STREAMING=true`. Desligado, retorna 503. Antes de abrir o fluxo, autorização, limite de uso e validação podem retornar erros HTTP. O fluxo SSE envia `progress` com `stage=CHECKING` após a primeira leitura Java, seguido de um único `result` ou `error`. O resultado equivale ao diagnóstico comum. Fim sem evento terminal indica interrupção. Desconectar cancela o trabalho pendente e a chamada conta no limite.
+
+Para testar as duas falhas de confirmação (D10) e a ausência de saldo histórico (J1), use o clone Java configurado no README e um conjunto vazio exclusivo. Escolha um nome novo a cada execução.
+
+```sh
+export JAVA_DATASET=confirmacao1 AI_MODE=rules
+make up
+make test-confirmation
+make down
+```
+
+### Operação e revisão de relatos
+
+Ative `ENABLE_MERCHANTS=true` ou use `make demo-full`. As rotas de dados respondem 503 com o recurso desligado. O painel `/ops` e as rotas de operação usam o token sintético de `OPS_TOKEN_FILE`. Consulte o [contrato de operações](contracts/operations.openapi.json) e o [roteiro M6](docs/demo-m6.md).
+
+- `GET /v1/ops/alerts` lista alertas. `GET /v1/ops/alerts/{id}` mostra os detalhes. Envie `state`, `version` e `justification` a `POST /v1/ops/alerts/{id}/reviews`. Informativos sem transições permitidas são somente leitura (422).
+- `GET /v1/ops/reports` mostra a sugestão de classe, unidades candidatas e histórico. Envie `version`, `reviewedClass`, `merchantId` e `justification` a `POST /v1/ops/reports/{report_id}/reviews`. Use a unidade identificada ou uma candidata confirmada. Se houver ambiguidade, use `null` para manter a pendência. Sem candidatas, só cabe `null`.
+- Revisões acrescentam registros no SQLite de uma única instância. Versão desatualizada retorna 409. A revisão do relato preserva a sugestão original e o alerta.
+- `GET /v1/merchants/nearby?category=REFEICAO` exige o JWT do colaborador. Informe `neighborhood` ou `lat` e `lon` com raio opcional `radiusM` de 500 a 5000 metros. Mantenha o log de acesso desligado porque a posição vai na URL.
+
+## Verificações da integração
+
+Na integração da CI ampliada e da correção de citações, `make test` passou localmente com 402 testes aprovados e 9 pulados. O [fluxo configurado](.github/workflows/python.yml) também verifica a saúde da API com `make up-python`. Não há confirmação de execução desse fluxo ampliado no GitHub. O teste de mutação demonstra a detecção de duas mudanças específicas em desenvolvimento. A CI pode passar com queda de Hit@3 ou de cobertura de fontes.
+
+## Evidências históricas
+
+A execução anterior da CI passou no histórico original. Na cópia preparada para publicação, os identificadores da tabela apontam para revisões equivalentes após a reescrita. As execuções históricas ocorreram antes dessa reescrita.
+
+| Verificação | Resultado histórico | Revisão ou referência equivalente nesta cópia |
 |---|---|---|
-| `make test` (CTO) | 331 passaram; Ruff e mypy limpos | be7e1c2 |
+| CI anterior e `make test` local (CTO) | CI passou. Localmente, 331 testes passaram, Ruff e mypy limpos. | be7e1c2 |
 | `make eval-offline` (CTO; Mira) | relatório reprodutível, só dev, Java simulado; 26/30 do replay C em contingência (não mede modelo) | evals/results/dev-offline |
 | Java `mvnw clean verify` (Mira) | 139/139 | dbc956c |
 | `make demo-full` em clone limpo (Trilho) | A–G e L; estado financeiro inalterado | a7b0144 |
