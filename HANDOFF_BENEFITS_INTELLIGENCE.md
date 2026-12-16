@@ -6,7 +6,7 @@
 
 **M4 não aprovado. Entrega bloqueada em A, B e C.** O [test-v6](evals/results/test-v6-899c56e/VERDICT.md) avaliou o código `25da4d8`. A [D24](docs/decisions-m0.md) fixou as metas em C antes da execução. C já tinha sido a melhor variante no teste anterior, o que favorece a escolha. Fidelidade, isolamento e ausência de efeito financeiro são requisitos para todas as variantes.
 
-## Resultado atual
+## Último teste congelado (v6)
 
 No [test-v6](evals/results/test-v6-899c56e/VERDICT.md), foram avaliados 50 casos sintéticos com Java simulado. Pela [D24](docs/decisions-m0.md), as metas são de **C**. A e B são contingências. **B é o padrão** (`rules`, com busca). A usa só regras.
 
@@ -31,11 +31,17 @@ C usou Ollama com `qwen2.5:7b-instruct` somente para intenção. As três rodada
 
 Os casos e cenários do [protocolo v6](docs/eval-protocol-test-v6.md) continuam lacrados. As predições e os relatórios estão no diretório do veredito. O [test-v5](evals/results/test-v5-f48e0af/VERDICT.md) e a [validação de produto](docs/product-validation.md) são históricos. Os conjuntos diferem. Correções do produto exigem um novo teste (v7).
 
+## Mudanças após o v6
+
+O código atual inclui [ajustes na leitura de valores e datas](docs/vitral-money-period.md). O sistema passou a interpretar reais com centavos por extenso e expressões como “março deste ano” usando o ano UTC. Também mudou a barreira de credenciais. Essas correções têm testes locais, mas ainda não foram avaliadas em novo conjunto congelado. O resultado de 20/21 permanece o do v6. A rechecagem das citações usou predições já salvas.
+
+**Limites da barreira de credenciais.** O filtro é heurístico. Pode deixar passar segredos compostos apenas de letras em perguntas, declarações informais de senha e códigos curtos de cartão. Em modo local com modelo ativo, o texto pode chegar ao modelo. Também pode rejeitar com HTTP 422 perguntas legítimas sobre obrigatoriedade de senha, valores e versões do aplicativo. A revisão identificou novos bloqueios em perguntas com versões numéricas do app ou do token. Use somente dados sintéticos, inclusive nas demonstrações.
+
 ## Integração e reprodução
 
-- **Java M1** · A revisão `dbc956c` parte de `f36ead7`. Até o envio de `feat/attempt-evidence` ao [beneficios-api](https://github.com/jotape12-Dev/beneficios-api) na publicação, use um clone local com essa revisão. Depois do envio, o clone indicado no README funciona mesmo antes do merge. O Maven Wrapper compila uma exportação temporária.
-- **iOS M7** · A cópia local para publicação usa a base pública `19bb8e2` e a branch `feat/intelligence` reaplicada sobre ela. O cliente é opcional. Os testes históricos abaixo antecedem essa reaplicação.
-- **BI** · Siga o [README](README.md) e o [runbook](docs/runbook.md). `make demo-full` requer o detector `6faa597` no histórico Git. Com 10 requisições por minuto, um HTTP 429 pode causar espera automática de 60 segundos.
+- **Java M1** · O [PR #1 do Java](https://github.com/jotape12-Dev/beneficios-api/pull/1) usa `feat/attempt-evidence` sobre `f36ead7`. O Maven Wrapper compila uma exportação temporária de `dbc956c`.
+- **iOS M7** · O [PR #1 do iOS](https://github.com/jotape12-Dev/beneficios-ios/pull/1) usa `feat/intelligence` reaplicada sobre `19bb8e2`. O cliente é opcional. Os testes históricos abaixo antecedem essa reaplicação.
+- **BI** · Consulte o [repositório público](https://github.com/jotape12-Dev/benefits-intelligence), o [README](README.md) e o [runbook](docs/runbook.md). `make demo-full` requer o detector `6faa597` no histórico Git. Com 10 requisições por minuto, um HTTP 429 pode causar espera automática de 60 segundos.
 - **Avaliação local** · `make eval-offline` e `EVAL_LIVE=1 make eval-live` usam só desenvolvimento e Java simulado. No replay offline, 26/30 casos de C repetem B por contingência. Isso não mede o modelo. SIGKILL pode deixar o PostgreSQL temporário ativo.
 
 ## Rotas e testes locais
@@ -68,7 +74,9 @@ Ative `ENABLE_MERCHANTS=true` ou use `make demo-full`. As rotas de dados respond
 
 ## Verificações da integração
 
-Na integração da CI ampliada e da correção de citações, `make test` passou localmente com 402 testes aprovados e 9 pulados. O [fluxo configurado](.github/workflows/python.yml) também verifica a saúde da API com `make up-python`. Não há confirmação de execução desse fluxo ampliado no GitHub. O teste de mutação demonstra a detecção de duas mudanças específicas em desenvolvimento. A CI pode passar com queda de Hit@3 ou de cobertura de fontes.
+Na verificação local, `make test` teve 493 testes aprovados e 9 pulados. O [fluxo configurado](.github/workflows/python.yml) também verifica a saúde da API com `make up-python`. Não há confirmação de execução desse fluxo ampliado no GitHub.
+
+O `make mutation-check` exige 100% de fidelidade financeira, Hit@3 e cobertura de fonte na base de desenvolvimento de B. Se qualquer uma cair, o alvo e a CI falham. O teste também confere duas mutações controladas e a reprodução da base após a reversão. Esse piso não garante desempenho em casos inéditos nem aprovação de M4.
 
 ## Evidências históricas
 

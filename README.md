@@ -1,8 +1,10 @@
 # Benefits Intelligence
 
-**Por que meu cartão de benefícios foi recusado se a compra nem aparece no extrato?** O [Java](https://github.com/jotape12-Dev/beneficios-api) registra a tentativa. Este [serviço em FastAPI](https://github.com/jotape12-Dev/benefits-intelligence) consulta o evento como titular, explica a decisão e cita o regulamento. O [app iOS](https://github.com/jotape12-Dev/beneficios-ios) mostra a resposta e alternativas por bairro.
+**Por que meu cartão de benefícios foi recusado se a compra nem aparece no extrato?** O [Java](https://github.com/jotape12-Dev/beneficios-api) registra a tentativa. O serviço em FastAPI consulta o evento como titular, explica a decisão e cita o regulamento. O [app iOS](https://github.com/jotape12-Dev/beneficios-ios) mostra a resposta e alternativas por bairro.
 
 ![Recusa por saldo, seleção da tentativa e busca de alternativas no simulador iOS e na demo HTTP](docs/evidence/demo.gif)
+
+[Repositório público do BI](https://github.com/jotape12-Dev/benefits-intelligence) · [PR #1 do Java](https://github.com/jotape12-Dev/beneficios-api/pull/1) · [PR #1 do iOS](https://github.com/jotape12-Dev/beneficios-ios/pull/1)
 
 Capturas do simulador iOS (`36e59f2`, M7) e da demo local. Todos os dados são fictícios.
 
@@ -27,13 +29,15 @@ B e C ficaram abaixo das metas de fidelidade, abstenção, recuperação e inten
 
 A checagem de citações do v6 verificou vigência e rejeitou `supported=false`. Com `validFrom` explícito, aceitava as datas declaradas sem conferir se a seção e a versão existiam no corpus. A rechecagem das citações de v5 e v6 com o avaliador corrigido confirmou os mesmos números. A checagem automática não avalia se o trecho sustenta a resposta. A revisão humana e a avaliação de utilidade seguem pendentes.
 
+**Depois do v6**, mudaram a leitura de reais com centavos, a interpretação de meses do ano corrente e o filtro de credenciais. Essas mudanças ainda não foram medidas em novo teste congelado. O filtro pode deixar passar segredos e bloquear perguntas legítimas. Use apenas dados fictícios.
+
 ## Demo local sem serviço pago
 
 Em macOS ou Linux, use Python 3.15, JDK 17, Git, Make, Docker e Compose v2 com `up --wait`. A instalação inicial requer rede.
 
 A demo requer um clone completo da main com o detector fixado em `6faa597`. Confira com `git cat-file -e '6faa597^{commit}'`. Se faltar, obtenha o histórico completo da main. Um ZIP não inclui os objetos Git.
 
-A demo exige o Java `dbc956c`. **O comando de clone só funcionará quando a branch `feat/attempt-evidence` for enviada ao [beneficios-api](https://github.com/jotape12-Dev/beneficios-api) na publicação.** A partir daí, não será preciso esperar o merge na main.
+A demo exige o Java `dbc956c`. Use a branch do PR mesmo antes do merge na main.
 
 ```sh
 git clone -b feat/attempt-evidence https://github.com/jotape12-Dev/beneficios-api.git ../beneficios-api
@@ -69,7 +73,7 @@ O acesso ao host exige a autorização acima. Confira `realModelStages=["intent"
 
 ## Verificação
 
-Com Docker, `make ci` reúne `make test`, `make test-db` (PostgreSQL temporário), `make eval-offline` (replay) e `make mutation-check`.
+Na verificação local de `make test`, 493 testes passaram e 9 foram pulados. Com Docker, `make ci` reúne `make test`, `make test-db` (PostgreSQL temporário), `make eval-offline` (replay) e `make mutation-check`.
 
 `make mutation-check` exige **100% de fidelidade, Hit@3 e cobertura de fonte** na execução de referência de B em desenvolvimento. Uma queda nessas métricas reprova o alvo e a CI. O teste altera a categoria do cenário A e a versão da seção 2.1 em cópias, confere a detecção das duas mudanças e verifica se a reversão reproduz a base. O [resultado agregado](evals/results/mutation-check/summary.json) vale para esse conjunto. Tanto o replay quanto `EVAL_LIVE=1 make eval-live` (Ollama) usam apenas o conjunto de desenvolvimento.
 
