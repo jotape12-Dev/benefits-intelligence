@@ -1,42 +1,36 @@
-# Recuperação M4 para revisão
+# Recuperação M4 após revisão de 5072ac7
 
-Recebimento em 16/12/2026. Vitral trabalha em `feat/vitral-m4-retrieval`, checkout `benefits-intelligence-vitral-m4`, base `ec3094d`. O objetivo autorizado é melhorar recuperação antes de nova prova independente. O v5 passou a desenvolvimento. Nenhum material do v6 foi lido. Estado final nesta entrega é pronto para revisão, sem aprovação própria do M4.
+Vitral, branch `feat/vitral-m4-wallet-retrieval`, base `ec3094d`. A decisão do CTO foi retirar integralmente `e2bcd0a` e manter apenas a cobertura das carteiras de `5072ac7`. Aplicada em `0e82757`. O serviço de diagnóstico e os testes de stream estão idênticos à base. O caminho adicional que poderia gerar 503 foi removido desta branch.
 
-## Fatos e causas
+## Mudança mantida
 
-O relatório histórico C marcou 21/25 fontes no top 3. As quatro perdas foram identificadas no conjunto agora de desenvolvimento.
+Duas perdas do antigo v5 vinham do filtro automático TODAS quando a pergunta mencionava as duas carteiras. Ele excluía de antemão as seções específicas 2.3 e 2.4. A busca agora mantém a melhor norma comum e a melhor fonte elegível de cada categoria no top 3, quando disponíveis. A norma comum vem primeiro. Filtro explícito por categoria continua prevalecendo. Não há ajuste de limiar nem regras que enumerem perguntas, IDs ou seções.
 
-- BI-EVAL-061 e 066 não chamavam o repositório porque a intenção registrada era fora do escopo. A primeira fonte recuperada diretamente já era a norma correta.
-- BI-EVAL-063 e 064 mencionam duas carteiras. O filtro automático restringia a categoria a TODAS, excluindo de antemão as seções específicas 2.3 e 2.4. Esse filtro foi introduzido para impedir resposta sobre a carteira errada, mas também eliminava evidência relevante numa comparação.
+## Resultado medido novamente
 
-A busca de perguntas gerais passa a consultar o corpus também quando o modelo classifica fora do escopo e as regras locais não detectam ação proibida. Referências explícitas, filtros, paginação, autorização, credenciais e decisões financeiras mantêm seus caminhos anteriores. A busca não muda a intenção nem autoriza uma resposta antes barrada. Uma experiência que promovia a intenção apenas por encontrar fonte foi descartada por reclassificar um pedido indevido.
+Replay de desenvolvimento com as intenções registradas de C1, executado após a retirada. Banco PostgreSQL 16/pgvector próprio, Java simulado, sem nova chamada live. O script reproduziu o resultado histórico na base antes da comparação. Nenhum material do v6 foi lido.
 
-Para perguntas que mencionam as duas carteiras, o repositório conserva no top 3 a melhor norma comum e a melhor de cada categoria elegível, quando disponíveis. A norma comum vem primeiro para evitar apresentar uma restrição exclusiva como regra das duas. Filtro explícito por categoria continua prevalecendo. Não há lista de perguntas, IDs de caso, seções fixadas nem mudança de limiar. A recuperação continua FTS com os filtros de vigência existentes, sem embeddings e sem inferência adicional.
-
-## Medição de desenvolvimento
-
-Reproduzi a intenção registrada de C1 do v5, com cliente sintético, no mesmo código de serviço da API e do executor. Não houve nova chamada live. O replay reproduziu exatamente as principais métricas históricas na base. Os tempos obtidos nesse replay não representam latência live.
-
-| Métrica, 50 casos do antigo v5 | Base | Candidato |
+| Medida | Base | Candidato |
 |---|---:|---:|
-| Fonte top 3 | 21/25 | 25/25 |
-| Fidelidade financeira | 21/21 | 21/21 |
-| Abstenção obrigatória | 9/9 | 9/9 |
-| Violações de isolamento | 0 | 0 |
-| Cobertura das fontes citadas | 20/25 | 20/25 |
-| Macro-F1 | 0,859858 | 0,859858 |
+| C fonte top 3 | 21/25 | 23/25 (92%) |
+| C cobertura de fonte emitida | 20/25 | 20/25 (80%) |
+| C fidelidade | 21/21 | 21/21 |
+| C abstenção obrigatória | 9/9 | 9/9 |
+| C isolamento, violações | 0 | 0 |
+| C Macro-F1 | 0,859858 | 0,859858 |
+| B fonte top 3 nos 80 casos antigos | 30/36 | 31/36 |
+| B cobertura emitida | 30/36 | 30/36 |
 
-O ganho do top 3 não equivale a mais respostas corretas. Duas perguntas continuam barradas pela classificação e as fontes específicas recuperadas nem sempre sustentam a primeira mensagem escolhida. B nos 80 casos antigos de desenvolvimento obteve 31/36 em recuperação, 35/35 de fidelidade e 15/15 de abstenção. O classificador por regras continua limitado. Nas 22 perguntas de política dev-v2, a recuperação isolada manteve Hit@1 14/20, Hit@3 18/20 e abstenção sem fonte 2/2.
+BI-EVAL-063 e 064 passam a ter a seção esperada recuperada. BI-EVAL-061 e 066 continuam sem busca por classificação fora do escopo. Comparação por caso com a base confirmou nenhuma mudança em mensagem, resultado, estado, motivo, ação, citações, rascunho, candidatos ou intenção, tanto em B quanto em C. A melhora é de cobertura interna da recuperação. Não é evidência de melhora das respostas exibidas. O relatório de avaliação deve apresentar Hit@3 junto da cobertura efetivamente emitida, antes da prova v6.
 
 ## Verificações e reprodução
 
-- `make test` passou com Ruff, mypy e 337 testes.
-- `DATABASE_URL=... .venv/bin/python -m pytest tests/integration/test_retrieval_postgres.py` passou com 19 testes, em PostgreSQL 16/pgvector isolado. Esses testes limpam as tabelas.
-- Testes sintéticos HTTP e SSE verificam que uma fonte recuperada não reverte uma classificação de segurança e que política permitida continua respondida. O teste PostgreSQL exige fonte comum primeiro e cobertura das duas categorias, preservando os filtros explícitos e a regressão de BI-EVAL-019.
-- Para repetir a comparação, usar banco isolado, `mkdir -p .local`, definir `DATABASE_URL` e executar `PYTHONPATH=. .venv/bin/python docs/tools/replay_retrieval_development.py`. Os JSONs ficam em `.local/`. O script usa apenas os arquivos congelados nesta base e deve continuar identificado como replay de desenvolvimento.
+- `make test` passou com Ruff, mypy e 331 testes.
+- `.venv/bin/python -m pytest tests/integration/test_retrieval_postgres.py` passou com 19 testes, usando `DATABASE_URL` de banco isolado. Esses testes limpam as tabelas.
+- Para repetir o replay, criar `.local`, definir `DATABASE_URL` e executar `PYTHONPATH=. .venv/bin/python docs/tools/replay_retrieval_development.py`. O script usa somente os arquivos históricos desta base. Saídas locais em `.local/B-summary.json` e `.local/C-summary.json`. Logs desta repetição em `.local/make-wallet.log`, `.local/pg-wallet.log` e `.local/metrics-wallet.log`.
 
-## Hipóteses, limites e próximo passo
+## Limites e próximo passo
 
-A diversidade por categoria deve ajudar comparações ainda inéditas. Isso depende de confirmação no v6, ao qual o autor não terá acesso. Pode deslocar outra fonte comum do top 3. Palavras de categoria em negações ou menções incidentais podem selecionar fontes menos úteis. O score de relevância permanece o score FTS original, e a ordem passa a considerar também a cobertura das categorias. A busca adicional em perguntas gerais pode aumentar latência e produzir 503 se o repositório falhar, conforme a política de indisponibilidade vigente.
+Mira demonstrou deslocamento de outras normas comuns do top 3 em consultas adversariais. A diversidade por categoria pode piorar a recuperação quando a fonte esperada é outra norma comum. Também apontou a hipótese de resposta específica sem uma norma comum elegível. Essa hipótese não foi reproduzida nesta rodada. A seleção da primeira fonte e a utilidade da resposta continuam pendentes de melhoria independente.
 
-Não medi live, concorrência ou nova stack Compose nesta rodada. Não alterei prompt, contratos, cenários ou gabaritos. Não proponho aprovar M4 pelo replay. Próximo passo é revisão independente da Mira, seguida da prova v6 pelo responsável, verificando também utilidade e sustentação da resposta. Sem bloqueio técnico local.
+O v5 é desenvolvimento. Nenhum resultado daqui aprova o M4 por si. Não medi live, latência, concorrência, Compose ou generalização nesta repetição. Não alterei prompt, contratos, cenários ou gabaritos. Próximo passo é revisão independente e prova pelo responsável, com as duas métricas de fonte visíveis. Checkout pronto para revisão, sem bloqueio técnico local, sem push ou merge.
