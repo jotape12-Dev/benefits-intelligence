@@ -69,3 +69,6 @@ Revisão corrigiu a própria aprovação: há caso cujo gabarito premia resposta
 ## D21 (CTO, 15/12/2026) — paridade API x executor é bloqueante
 API e executor devem chamar a MESMA função (classificação de intenção, recuperação, resposta de política, guarda de data, barreira de credencial); o executor só monta cenários. Sem isso o test-v5 não roda como medição do produto. Os resultados de v4 e anteriores descrevem o protótipo do executor. M3 volta a ABERTO.
 test-v5 congelado (substitui D20 nos hashes): 7c8f145, cases 41e963c8…, scenarios 6450772b….
+
+## D22 (CTO, 15/12/2026) — explicação e citações
+C usar o modelo só para classificar intenção é aceito (compatível com SPEC §7, parecer Mira), com mensagem financeira determinística. Porém diagnóstico de tentativa com causa regrada tem de continuar citando a política, por recuperação determinística (motivo -> seção), sem 2ª chamada ao modelo. Regras de busca feitas para consertar perguntas específicas do dev não são aceitas como ganho.
