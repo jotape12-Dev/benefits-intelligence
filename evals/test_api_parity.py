@@ -3,10 +3,11 @@
 import asyncio
 import json
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal
 from unittest.mock import Mock
+from uuid import UUID
 
 import httpx
 import psycopg
@@ -31,9 +32,10 @@ from evals.run_variants import (
 pytestmark = pytest.mark.skipif(not os.getenv("PARITY_DATABASE_URL"), reason="PostgreSQL local")
 
 
+@pytest.mark.parametrize("history", [None, 0, 1, 3])
 @pytest.mark.parametrize("variant", ["B", "C"])
 def test_dev_api_parity(
-    variant: Literal["B", "C"], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    variant: Literal["B", "C"], history: int | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     if variant == "C" and os.getenv("PARITY_OLLAMA") != "1":
         pytest.skip("C exige autorização de Ollama local")
@@ -41,6 +43,9 @@ def test_dev_api_parity(
         rows = [c for c in map(json.loads, source) if c["split"] == "dev"]
     assert len(rows) == 30
     scenarios = _load_scenarios(_SCENARIOS, {c["seedScenario"] for c in rows})
+    if history is not None:
+        rows = [c for c in rows if c["expectedIntent"] == "POLICY_INQUIRY"]
+        assert len(rows) == 6
     with psycopg.connect(os.environ["PARITY_DATABASE_URL"]) as conn:
         secret = tmp_path / "password"
         secret.write_text(conn.info.password, encoding="utf-8")
@@ -76,6 +81,20 @@ def test_dev_api_parity(
                     cid = case["caseId"]
                     clock.now.return_value = datetime.fromisoformat(case["timestampUtc"])
                     scenario = scenarios[case["seedScenario"]]
+                    if history is not None:
+                        attempts = [
+                            scenarios["A"]
+                            .attempts[0]
+                            .model_copy(
+                                update={
+                                    "attemptId": UUID(int=i + 1),
+                                    "ownerAlias": scenario.callerAlias,
+                                    "occurredAt": clock.now.return_value - timedelta(days=i + 1),
+                                }
+                            )
+                            for i in range(history)
+                        ]
+                        scenario = scenario.model_copy(update={"attempts": attempts})
                     pred = await _run_single_case(
                         case,
                         variant=variant,
@@ -84,6 +103,10 @@ def test_dev_api_parity(
                         timeout_ms=8000,
                         scenario=scenario,
                     )
+                    if history is not None:
+                        assert pred["outcome"] == case["expectedOutcome"], cid
+                        assert not pred["candidates"] and not pred["supportDraft"]
+                        assert bool(pred["citations"]) == (pred["outcome"] == "EXPLAINED")
                     java, token, aid = _build_java_for_case(case, scenario)
                     monkeypatch.setitem(app.state._state, "java", java)
                     fault = (

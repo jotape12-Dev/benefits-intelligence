@@ -71,3 +71,7 @@ python -m evals.compare_retrieval_dev --intent-dev .local/d17/dev_latest.jsonl
 python evals/run_variants.py --cases .local/d17/parity-dev.jsonl --scenarios .local/d17/dev.json --split dev --variants A B C --c-mode live --out-dir .local/d17/repro
 python evals/run_eval.py --cases .local/d17/parity-dev.jsonl --split dev --predictions .local/d17/repro/dev_variants_ABC.jsonl --output-dir .local/d17/repro
 ```
+
+## Revisão de Mira após 2bc544e
+
+Mira aprovou a paridade anterior. A correção seguinte trata política sem referência, filtros ou cursor independentemente do histórico. Autorização, limite e barreira de credenciais continuam anteriores à classificação. Nos seis casos de política dev, o executor B, HTTP e SSE concordam com o desfecho esperado com 0, 1 e 3 compras, sem candidatos ou rascunho. A paridade B dos 30 também passou. Pendentes nesta etapa a carteira, recuperação do banco e vigência.

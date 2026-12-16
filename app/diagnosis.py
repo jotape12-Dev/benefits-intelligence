@@ -104,6 +104,17 @@ def _evidence(source: PolicyCitation) -> PolicyEvidence:
     )
 
 
+def _general_request(baseline: DiagnosisResponse, body: DiagnosisRequest) -> bool:
+    # O histórico lido para autorizar a sessão não vincula uma pergunta a uma compra.
+    return (
+        baseline.outcome in (Outcome.INSUFFICIENT_EVIDENCE, Outcome.NEEDS_SELECTION)
+        and baseline.status is None
+        and body.attempt_id is None
+        and body.filters is None
+        and body.cursor is None
+    )
+
+
 def _with_policy(
     baseline: DiagnosisResponse,
     intent: IntentClass,
@@ -116,13 +127,7 @@ def _with_policy(
             return baseline
         return baseline.model_copy(update={"evidence": [*baseline.evidence, _evidence(source)]})
     response = baseline
-    if (
-        baseline.outcome == Outcome.INSUFFICIENT_EVIDENCE
-        and baseline.status is None
-        and intent == IntentClass.POLICY_INQUIRY
-        and body.attempt_id is None
-        and body.filters is None
-    ):
+    if _general_request(baseline, body) and intent == IntentClass.POLICY_INQUIRY:
         if citations:
             top = citations[0]
             response = DiagnosisResponse(
@@ -208,11 +213,7 @@ async def diagnose(
             fallbacks.append("retrieval_unavailable")
         return None
 
-    general = (
-        baseline.outcome == Outcome.INSUFFICIENT_EVIDENCE
-        and body.attempt_id is None
-        and body.filters is None
-    )
+    general = _general_request(baseline, body)
     decision_at = policy_date(question, now) if general else (occurred_at or now)
     citations: list[PolicyCitation] | None = None
     section = _financial_section(baseline)
@@ -246,7 +247,7 @@ async def diagnose(
     intent = classification.intent
     response = baseline
     if repo is not None:
-        if section is None and general and intent != IntentClass.OUT_OF_SCOPE_OR_UNSAFE:
+        if general and intent == IntentClass.POLICY_INQUIRY:
             citations = await retrieve(
                 lambda: repo.search_policy(question, decision_at=decision_at, limit=3)
             )
