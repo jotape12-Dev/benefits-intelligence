@@ -246,3 +246,26 @@ def test_unexpected_refinement_failure_returns_rules(
     assert "segredo-modelo" not in response.text + caplog.text
     assert DIRECT["question"] not in caplog.text
     assert "resposta por regras" in caplog.text
+
+
+def test_policy_failure_is_reported_without_secrets(
+    java: Java, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from unittest.mock import Mock
+
+    import psycopg
+
+    repo = Mock()
+    repo.search_policy.side_effect = psycopg.OperationalError("segredo-do-banco")
+    repo.search_section.side_effect = repo.search_policy.side_effect
+    monkeypatch.setitem(app.state._state, "policy_repo", repo)
+    monkeypatch.setattr(app.state.settings, "ai_mode", "rules")
+    question = {"question": "Qual a regra de confirmação por código?"}
+    plain = post(question, path="/v1/diagnoses")
+    assert plain.status_code == 503
+    (_, progress), (name, error) = events(post(question))
+    assert name == "error" and error["code"] == 503
+    assert progress["requestId"] == error["requestId"]
+    assert "retrieval_unavailable" in caplog.text
+    assert "segredo-do-banco" not in caplog.text + plain.text + str(error)
+    assert post(DIRECT, path="/v1/diagnoses").json()["reasonCode"] == "CATEGORY_MISMATCH"

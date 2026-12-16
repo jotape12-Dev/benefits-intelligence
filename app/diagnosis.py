@@ -211,6 +211,7 @@ async def diagnose(
             fallbacks.append("retrieval_timeout")
         except psycopg.Error, OSError:
             fallbacks.append("retrieval_unavailable")
+        logging.getLogger(__name__).warning("Falha de política: %s", fallbacks[-1])
         return None
 
     general = _general_request(baseline, body)
@@ -251,6 +252,8 @@ async def diagnose(
             citations = await retrieve(
                 lambda: repo.search_policy(question, decision_at=decision_at, limit=3)
             )
+            if citations is None:
+                raise ConnectionError("Política indisponível")
         if citations is not None:
             response = _with_policy(baseline, intent, body, citations)
 
