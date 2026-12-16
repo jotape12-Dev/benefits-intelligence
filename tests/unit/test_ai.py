@@ -790,7 +790,7 @@ def test_variant_c_shares_deadline_between_calls() -> None:
     case = {
         "caseId": "budget",
         "timestampUtc": "2026-12-15T12:00:00Z",
-        "persona": {"alias": "ana", "role": "COLABORADOR"},
+        "persona": {"alias": "colab-ana", "role": "COLABORADOR"},
         "input": {"question": "Por que não passou?", "hasExplicitAttemptRef": True},
         "seedScenario": "dev_confirm_insufficient",
     }
