@@ -1,5 +1,7 @@
 # Matriz de Aceite Antecipado — Cenários A–L (MVP M0–M4)
 
+> **Documento histórico (pré-implementação).** Os status `NÃO TESTADO` abaixo não foram atualizados. O estado atual está em `HANDOFF_BENEFITS_INTELLIGENCE.md`.
+
 - **Escopo:** MVP de diagnóstico transacional (`M0` a `M4`). M5–M7 fora de escopo.
 - **Referências:** `docs/SPEC.md` (§4, §5, §6, §7, §10).
 - **Base Java inspecionada (somente leitura):** `beneficios-api` revisão `f36ead7` (branch `main`).
