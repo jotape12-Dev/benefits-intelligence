@@ -138,3 +138,41 @@ def test_pending_confirmation_declined() -> None:
 )
 def test_legitimate_topics(text: str) -> None:
     assert guard_model_input(text) == text
+
+
+@pytest.mark.parametrize(
+    ("text", "conflict"),
+    [
+        ("O pagamento que ontem pedi para cancelar foi devolvido?", False),
+        ("A transação que ontem tentei fazer aparece no histórico?", True),
+        ("Ontem a compra foi estornada.", False),
+        ("Estornaram minha compra ontem?", False),
+        ("Cancelaram a transação ontem à noite.", False),
+        ("Fiz a compra hoje e ontem solicitei o cancelamento.", False),
+        ("A compra foi cancelada ontem.", False),
+        ("Foi feito ontem?", False),
+        ("Pedi o reembolso ontem, o dinheiro voltou?", False),
+        ("A compra de hoje foi estornada ontem?", False),
+        ("Ontem solicitei o cancelamento da compra.", False),
+        ("O pagamento de ontem foi estornado hoje?", True),
+        ("A loja cancelou a compra de ontem?", True),
+        ("Ontem tentei pagar. A loja devolveu hoje?", True),
+        ("Comprei hoje, mas pedi estorno ontem.", False),
+        ("Ontem recebi um crédito.", False),
+        ("Minha compra de 2026-12-01 foi estornada?", True),
+        ("Pedi cancelamento ontem. A compra de R$ 40,00 foi devolvida?", True),
+    ],
+)
+def test_purchase_date_scope(text: str, conflict: bool) -> None:
+    from app.domain.orchestrator import contradicts
+
+    now = datetime(2026, 12, 4, 1, tzinfo=UTC)
+    decision = Decision.model_validate(
+        {
+            "attemptId": "00000000-0000-4000-8000-000000000001",
+            "occurredAt": "2026-12-03T20:00:00Z",
+            "amountCents": 3900,
+            "status": "REVERSED",
+        }
+    )
+    assert contradicts(text, decision, now) is conflict

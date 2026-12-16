@@ -324,10 +324,12 @@ async def _run_single_case(
     model_wrapper: TelemetryModelClientWrapper | None,
     timeout_ms: int,
     scenario: Scenario | None = None,
+    refine: bool = False,
 ) -> dict[str, Any]:
     started = time.monotonic()
     # O cancelamento devolve controle no próximo ciclo do loop. Deixe até 50 ms
     # para o fallback e a montagem da resposta, sem censurar a latência medida.
+    timeout_ms = min(timeout_ms, 8000)
     reserve_ms = min(50, timeout_ms // 10)
     deadline = started + (timeout_ms - reserve_ms) / 1000
 
@@ -502,6 +504,7 @@ async def _run_single_case(
     response = baseline
     if (
         variant in ("B", "C")
+        and baseline.outcome == Outcome.INSUFFICIENT_EVIDENCE
         and baseline.status is None
         and intent_cls.intent == IntentClass.POLICY_INQUIRY
         and not case["input"].get("hasExplicitAttemptRef")
@@ -536,7 +539,7 @@ async def _run_single_case(
     prior_stages: list[Literal["intent", "explanation", "embedding", "retrieval"]] = (
         ["intent"] if intent_cls.used_real_model else []
     )
-    if variant == "C" and response.outcome in (Outcome.EXPLAINED, Outcome.STATUS_ONLY):
+    if refine and variant == "C" and response.outcome in (Outcome.EXPLAINED, Outcome.STATUS_ONLY):
         exp_client = intent_client
         if response.status is not None and exp_client is not None and exp_client.mode != "rules":
             budget_ms = remaining_ms()
@@ -629,6 +632,12 @@ def main() -> int:
     )
     ap.add_argument("--database-url", default=os.environ.get("DATABASE_URL"))
     ap.add_argument("--c-mode", choices=["live", "replay"], default="live")
+    ap.add_argument(
+        "--live-explanation",
+        action="store_true",
+        help="Em C live, habilita uma segunda chamada para escolher a mensagem financeira. "
+        "Por padrão a mensagem é determinística. Replay preserva ambas as etapas.",
+    )
     ap.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     ap.add_argument("--ollama-model", default="qwen2.5:7b-instruct")
     ap.add_argument("--timeout-ms", type=int, default=8000)
@@ -718,6 +727,7 @@ def main() -> int:
                                 model_wrapper=model_wrapper if variant == "C" else None,
                                 timeout_ms=args.timeout_ms,
                                 scenario=scenario,
+                                refine=args.c_mode == "replay" or args.live_explanation,
                             )
                         )
                         line = json.dumps(pred, ensure_ascii=False) + "\n"

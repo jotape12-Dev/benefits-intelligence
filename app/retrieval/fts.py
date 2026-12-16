@@ -233,12 +233,25 @@ _PT_STOPWORDS: frozenset[str] = frozenset(
 )
 
 
+# A vigência já é filtrada por decision_at. Meses não indicam o assunto da norma.
+_MONTHS = frozenset(
+    "janeiro fevereiro março marco abril maio junho julho agosto "
+    "setembro outubro novembro dezembro".split()
+)
+_EXTRA_AUTH = re.compile(
+    r"\b(?:valida[çc][ãa]o|verifica[çc][ãa]o|autentica[çc][ãa]o|confirma[çc][ãa]o)"
+    r"\s+(?:extra|adicional|em duas etapas)\b",
+    re.IGNORECASE,
+)
+
+
 def extract_search_terms(query: str) -> list[str]:
     """Extrai e normaliza termos significativos e seguros para `to_tsquery('portuguese', ...)`."""
     seen: set[str] = set()
     terms: list[str] = []
-    for raw_token in _TOKEN_RE.findall(query.lower()):
-        if raw_token.isdigit():
+    normalized_query = _EXTRA_AUTH.sub("confirmação adicional", query)
+    for raw_token in _TOKEN_RE.findall(normalized_query.lower()):
+        if raw_token.isdigit() or raw_token in _MONTHS:
             continue
         if raw_token in _PT_STOPWORDS:
             continue

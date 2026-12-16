@@ -242,3 +242,15 @@ Regra válida.
     )
     with pytest.raises(ValueError, match="Campo obrigatório"):
         load_policy_corpus(tmp_path)
+
+
+def test_fts_separates_calendar_and_additional_authentication() -> None:
+    from app.retrieval import extract_search_terms
+
+    assert extract_search_terms("Verificação adicional em setembro de 2025") == [
+        "confirmação",
+        "adicional",
+    ]
+    assert extract_search_terms("autenticacao em duas etapas") == ["confirmação", "adicional"]
+    assert "confirmação" not in extract_search_terms("validação da rede")
+    assert extract_search_terms("saldo em abril") == ["saldo"]

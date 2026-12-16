@@ -38,6 +38,56 @@ BALANCE = re.compile(
 )
 
 
+# Datas de eventos posteriores não identificam o instante da compra (D9).
+_DATE = re.compile(r"\b(hoje|ontem|\d{4}-\d{2}-\d{2})\b", re.I)
+_EVENT = re.compile(
+    r"\b(?P<purchase>compras?|comprei|comprou|compramos|tentativa|transa[çc][ãa]o|pagamento|paguei|passei|"
+    r"passou|tentei|gastei|recus\w*|negad[ao])\b"
+    r"|\b(?:cancel\w*|estorn\w*|devol\w*|reembols\w*|solicitei|pedi|saldo|cr[eé]dito)\b",
+    re.I,
+)
+
+
+def _purchase_dates(text: str) -> list[str]:
+    """Vincula cada data ao evento anterior da oração ou ao seguinte se vier no início."""
+    dates: list[str] = []
+    for clause in re.split(r"[;!?]|\.(?!\d)|\b(?:mas|porém|e)\b", text.lower()):
+        events = list(_EVENT.finditer(clause))
+        for match in _DATE.finditer(clause):
+            previous = [event for event in events if event.end() <= match.start()]
+            event = previous[-1] if previous else next(iter(events), None)
+            if event is None:
+                # Preserva a checagem de datas explícitas mesmo sem verbo de compra.
+                if match[0] != "ontem":
+                    dates.append(match[0])
+                continue
+            # Em uma oração relativa com data antecipada, o próximo verbo rege a data.
+            following = events[len(previous) :]
+            if (
+                following
+                and not following[0]["purchase"]
+                and re.search(r"\b(?:que|q)\s*$", clause[: match.start()])
+            ):
+                continue
+            if not previous and len(events) > 1 and not events[1]["purchase"]:
+                # Data inicial seguida de sujeito e verbo de estorno na voz passiva.
+                if re.match(r"\s+(?:foi|era|estava)\s+", clause[event.end() :]):
+                    continue
+            if not event["purchase"]:
+                continue
+            # Em "cancelou a compra ontem" a data modifica o cancelamento.
+            # "cancelou a compra de ontem" identifica a compra.
+            if (
+                len(previous) > 1
+                and not previous[-2]["purchase"]
+                and event[0] in ("compra", "tentativa", "pagamento", "transação", "transacao")
+                and not clause[event.end() : match.start()].strip()
+            ):
+                continue
+            dates.append(match[0])
+    return dates
+
+
 def contradicts(text: str, d: Decision, now: datetime) -> bool:
     amounts = list(MONEY.finditer(text))
     for match in amounts:
@@ -63,13 +113,12 @@ def contradicts(text: str, d: Decision, now: datetime) -> bool:
             return True
     if d.occurred_at:
         local = d.occurred_at.astimezone(LOCAL).date()
-        for day in ("hoje", "ontem"):
-            if re.search(rf"\b{day}\b", text, re.I) and local != relative_date(
-                "hoje" if day == "hoje" else "ontem", lambda: now
-            ):
+        for day in _purchase_dates(text):
+            if day in ("hoje", "ontem"):
+                if local != relative_date("hoje" if day == "hoje" else "ontem", lambda: now):
+                    return True
+            elif day != local.isoformat():
                 return True
-        if any(value != local.isoformat() for value in re.findall(r"\b\d{4}-\d{2}-\d{2}\b", text)):
-            return True
     return False
 
 
