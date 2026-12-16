@@ -15,33 +15,24 @@ from pydantic import AwareDatetime
 
 from app.ai import (
     ModelClient,
-    RuleBasedIntentParser,
     build_model_client,
-    refine_diagnosis_with_guardrails,
 )
+from app.diagnosis import MESSAGES as MESSAGES
+from app.diagnosis import diagnose as run_diagnosis
+from app.diagnosis import java_status
 from app.domain.input import SensitiveInput
-from app.domain.limits import JavaFailure, ReadBudget, ReadLimitExceeded, within_deadline
+from app.domain.limits import JavaFailure, ReadBudget, ReadLimitExceeded
 from app.domain.models import (
     AttemptsPage,
     DiagnosisRequest,
     DiagnosisResponse,
     ErrorResponse,
-    Outcome,
     ProgressEvent,
 )
-from app.domain.orchestrator import diagnose as run_rules
 from app.integrations.java import JavaClient
 from app.telemetry.events import record
 
 router = APIRouter()
-MESSAGES = {
-    401: "Sessão inválida.",
-    403: "Perfil sem permissão.",
-    404: "Tentativa indisponível.",
-    422: "Entrada inválida.",
-    429: "Limite de solicitações atingido.",
-    503: "Serviço temporariamente indisponível.",
-}
 
 
 def error(
@@ -104,74 +95,48 @@ async def execute(
     start: int,
     on_authorized: Callable[[], None] | None = None,
 ) -> JSONResponse:
-    reads = 0
+    settings = request.app.state.settings
+    budget = ReadBudget()
 
-    async def operation(budget: ReadBudget) -> DiagnosisResponse:
-        nonlocal reads
-        try:
-            return await run_rules(
-                body,
-                token,
-                java,
-                budget,
-                request.app.state.limiter,
-                str(rid),
-                datetime.now(UTC),
-                request.app.state.sections,
-                on_authorized,
-            )
-        finally:
-            reads = budget.used
+    def model_factory() -> ModelClient:
+        client: ModelClient | None = request.app.state.model_client
+        return client or build_model_client(settings)
 
     try:
-        result = await within_deadline(operation, request.app.state.settings.diagnosis_timeout_ms)
+        result = await run_diagnosis(
+            body,
+            token,
+            java,
+            budget,
+            request.app.state.limiter,
+            str(rid),
+            datetime.now(UTC),
+            repo=request.app.state.policy_repo,
+            model_factory=model_factory if settings.ai_mode != "rules" else None,
+            timeout_ms=settings.diagnosis_timeout_ms,
+            live_explanation=settings.live_explanation,
+            max_model_calls=settings.max_model_calls,
+            on_authorized=on_authorized,
+        )
     except SensitiveInput as exc:
-        return error(422, start, exc, reads, rid)
+        return error(422, start, exc, budget.used, rid)
     except JavaFailure as exc:
-        code = 422 if exc.status == 400 else exc.status
         return error(
-            code if code in MESSAGES else 503,
+            java_status(exc.status),
             start,
-            reads=reads,
+            reads=budget.used,
             request_id=rid,
             retry_after=exc.retry_after,
         )
     except ReadLimitExceeded, TimeoutError, ConnectionError:
-        return error(503, start, reads=reads, request_id=rid)
+        return error(503, start, reads=budget.used, request_id=rid)
     except Exception as exc:
         # Falha inesperada também sai estruturada, sem detalhe interno.
         logging.getLogger(__name__).error("Falha no diagnóstico: %s", type(exc).__name__)
-        return error(503, start, reads=reads, request_id=rid)
+        return error(503, start, reads=budget.used, request_id=rid)
 
-    settings = request.app.state.settings
-    if settings.ai_mode != "rules" and result.outcome in (Outcome.EXPLAINED, Outcome.STATUS_ONLY):
-        elapsed_ms = (monotonic_ns() - start) // 1_000_000
-        remaining_ms = max(settings.diagnosis_timeout_ms - elapsed_ms, 0)
-        if remaining_ms > 0:
-            try:
-                client: ModelClient = getattr(
-                    request.app.state, "model_client", None
-                ) or build_model_client(settings)
-                intent_res = RuleBasedIntentParser().classify(
-                    body.question,
-                    clock=lambda: datetime.now(UTC),
-                )
-                result = await asyncio.to_thread(
-                    refine_diagnosis_with_guardrails,
-                    baseline=result,
-                    question=body.question,
-                    intent=intent_res.intent,
-                    model_client=client,
-                    timeout_ms=int(remaining_ms),
-                )
-            except Exception:
-                # O resultado por regras já foi validado. Não registrar entrada ou exceção.
-                logging.getLogger(__name__).warning(
-                    "Refinamento indisponível; resposta por regras."
-                )
-
-    record(rid, start, result.outcome, reads)
-    return JSONResponse(result.model_dump(mode="json", by_alias=True))
+    record(rid, start, result.response.outcome, budget.used)
+    return JSONResponse(result.response.model_dump(mode="json", by_alias=True))
 
 
 @router.post("/v1/diagnoses", response_model=DiagnosisResponse, responses=ERRORS)
@@ -298,9 +263,8 @@ async def attempts(
                 )
             )
     except JavaFailure as exc:
-        code = 422 if exc.status == 400 else exc.status
         return error(
-            code if code in MESSAGES else 503,
+            java_status(exc.status),
             started,
             reads=budget.used,
             retry_after=exc.retry_after,

@@ -1,3 +1,7 @@
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 
@@ -9,11 +13,19 @@ from app.api.ops import router as ops_router
 from app.config import Settings
 from app.domain.limits import UserLimiter
 from app.integrations.java_http import HttpJavaClient
+from app.retrieval.database import DatabasePolicies
 
-app = FastAPI(title="Benefits Intelligence", version="0.1.0")
-app.state.sections = ()
+
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    await asyncio.to_thread(application.state.policy_repo.initialize)
+    yield
+
+
+app = FastAPI(title="Benefits Intelligence", version="0.1.0", lifespan=lifespan)
 app.state.model_client = None
 app.state.settings = Settings()
+app.state.policy_repo = DatabasePolicies(app.state.settings)
 app.state.java = HttpJavaClient(app.state.settings) if app.state.settings.java_enabled else None
 app.state.limiter = UserLimiter(app.state.settings.requests_per_user_per_minute)
 app.include_router(router)

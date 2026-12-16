@@ -144,6 +144,7 @@ async def diagnose(
     now: datetime,
     sections: tuple[PolicySection, ...] = (),
     on_authorized: Callable[[], None] | None = None,
+    on_decision: Callable[[datetime], None] | None = None,
 ) -> DiagnosisResponse:
     filters = body.filters
     end = now
@@ -257,6 +258,8 @@ async def diagnose(
                 )
             ],
         )
+    if on_decision and decision.occurred_at:
+        on_decision(decision.occurred_at)
     result = explain(decision, request_id)
     cite_category_rule(result, decision, sections)
     return result

@@ -187,7 +187,7 @@ def test_disconnect_midway(java: Java) -> None:
 def test_merged_refinement_runs_after_authorization(
     java: Java, monkeypatch: pytest.MonkeyPatch, path: str
 ) -> None:
-    from app.api import diagnosis
+    from app import diagnosis
     from app.domain.models import DiagnosisResponse
 
     calls = []
@@ -217,7 +217,8 @@ def test_unexpected_refinement_failure_returns_rules(
     path: str,
     stage: str,
 ) -> None:
-    from app.api import diagnosis
+    from app import diagnosis
+    from app.api import diagnosis as api_diagnosis
 
     monkeypatch.setattr(app.state.settings, "ai_mode", "rules")
     baseline = post(DIRECT, path="/v1/diagnoses").json()
@@ -227,7 +228,7 @@ def test_unexpected_refinement_failure_returns_rules(
         raise RuntimeError("segredo-modelo: " + DIRECT["question"])
 
     monkeypatch.setattr(
-        diagnosis,
+        api_diagnosis if stage == "client" else diagnosis,
         "build_model_client" if stage == "client" else "refine_diagnosis_with_guardrails",
         broken,
     )

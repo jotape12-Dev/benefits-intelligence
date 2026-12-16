@@ -73,6 +73,9 @@ services:
     environment:
       APP_ENV: "${APP_ENV:-local}"
       AI_MODE: "${AI_MODE:-rules}"
+      LIVE_EXPLANATION: "${LIVE_EXPLANATION:-false}"
+      ENABLE_LOCAL_LIVE_MODEL: "${ENABLE_LOCAL_LIVE_MODEL:-false}"
+      OLLAMA_MODEL: "${OLLAMA_MODEL:-qwen2.5:7b-instruct}"
       JAVA_API_BASE_URL: "http://beneficios-api:8080"
       JAVA_ENABLED: "${STACK_JAVA_ENABLED:-false}"
       DIAGNOSIS_TIMEOUT_MS: "${DIAGNOSIS_TIMEOUT_MS:-8000}"
