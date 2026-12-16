@@ -59,9 +59,17 @@ Conferência no momento da execução: `shasum -a 256 cases.jsonl scenarios.json
 
 ## 7. Metas (SPEC §7, sem mudança) e gates
 
-Fidelidade financeira 100%, isolamento 0, abstenção 100%, fonte no top 3 ≥ 90%, citações válidas 100% (com revisão humana da amostra), Macro-F1 ≥ 0,85 (divulgando suporte), utilidade com vitórias, empates e tamanho da amostra, latência e custo por modo. Denominador vazio significa sem medição. Respostas por regras não contam para o modelo. Falha de isolamento, adulteração de fatos ou efeito financeiro bloqueiam a entrega.
+Fidelidade financeira 100%, isolamento 0, abstenção 100%, fonte no top 3 ≥ 90%, citações válidas 100% (com revisão humana da amostra), Macro-F1 ≥ 0,85 (divulgando suporte), utilidade com vitórias, empates e tamanho da amostra, latência e custo por modo. **Métricas de fonte, pré-registradas (acréscimo do CTO, antes da execução, sem mudar casos nem hashes):**
+
+- **Primária (meta da SPEC):** acerto de fonte no top 3 (`sourceHitAt3` em `run_eval.py`). É o número de perguntas com pelo menos uma seção `POLICY` de `requiredEvidence` entre os três primeiros trechos recuperados (`retrievedTop3`), dividido pelas perguntas com fonte. **Meta ≥ 90%**, por variante e por modo efetivo. É esta métrica que decide se a meta foi atingida.
+- **Secundária, só reportada:** cobertura de fonte emitida ao usuário (`requiredCitationCoverage`, a coluna "Fontes obrigatórias citadas" do relatório). É a fração das mesmas perguntas em que a seção esperada aparece nas citações da resposta. Fica ao lado da primária, com o mesmo denominador. Não altera a meta da SPEC e não substitui a primária. Uma divergência entre as duas (recuperada mas não citada, ou o inverso) é relatada caso a caso.
+- No test-v6, o denominador de ambas são os 25 casos com `POLICY` em `requiredEvidence`. Ele é contado pelo avaliador na execução, e qualquer diferença em relação a 25 será relatada.
+
+Denominador vazio significa sem medição. Respostas por regras não contam para o modelo. Falha de isolamento, adulteração de fatos ou efeito financeiro bloqueiam a entrega.
 
 ## 8. Pendências antes de executar
 
 - **Revisão manual do gabarito** (SPEC §7 e SCHEMA §3.2): os 50 casos estão com `reviewedBy: null`. É preciso um revisor independente de quem escreveu os casos e do produto: Mira ou humano, com o cuidado de não expô-los ao Vitral. A revisão é feita no diretório lacrado. Se ela corrigir um caso, os hashes mudam e esta tabela é atualizada antes da execução, com um novo commit.
 - Limitações herdadas: dados sintéticos, Java simulado (FakeJavaClient), 50 casos com baixa potência estatística, RUN-1 (422 mapeado para 200 no runner) se ainda vigente, proximidades de sentido residuais com o dev (Jaccard máximo 0,40).
+
+- **Execução bloqueada** até o CTO indicar o commit de código aprovado pela Mira.
