@@ -22,7 +22,9 @@ def test_historical_policy_json_and_stream() -> None:
                 f"http://127.0.0.1:{api_port}/v1/diagnoses{suffix}",
                 headers={"Authorization": "Bearer " + token},
                 json={
-                    "question": "Qual era o limite de confirmação por código vigente em março de 2026?"
+                    "question": (
+                        "Qual era o limite de confirmação por código vigente em março de 2026?"
+                    )
                 },
             )
             assert response.status_code == 200
