@@ -799,6 +799,7 @@ def test_variant_c_shares_deadline_between_calls() -> None:
         _run_single_case(
             case,
             variant="C",
+            refine=True,
             repo=None,
             model_wrapper=TelemetryModelClientWrapper(stub),
             timeout_ms=8000,
@@ -812,6 +813,7 @@ def test_variant_c_shares_deadline_between_calls() -> None:
         _run_single_case(
             case,
             variant="C",
+            refine=True,
             repo=None,
             model_wrapper=TelemetryModelClientWrapper(stub),
             timeout_ms=0,
@@ -819,3 +821,100 @@ def test_variant_c_shares_deadline_between_calls() -> None:
     )
     assert not stub.calls
     assert result["contingency"]["reason"] == "model_timeout"
+
+
+@pytest.mark.parametrize("valid", [True, False])
+def test_ollama_structured_intent_and_transport_fallback(
+    monkeypatch: pytest.MonkeyPatch, valid: bool
+) -> None:
+    import httpx
+
+    from app.ai import OllamaLocalTransport
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/tags":
+            return httpx.Response(200, json={"models": []})
+        assert request.url.path == "/api/chat"
+        body = json.loads(request.content)
+        schema = body["format"]
+        assert schema["required"] == ["intent"]
+        assert schema["additionalProperties"] is False
+        assert set(schema["properties"]["intent"]["enum"]) == set(IntentClass)
+        assert body["options"]["num_predict"] == 32
+        assert "17,36" not in request.content.decode()
+        if not valid:
+            return httpx.Response(200, content=b"not JSON")
+        return httpx.Response(
+            200, json={"message": {"content": '{"intent":"CHECK_PURCHASE_STATUS"}'}}
+        )
+
+    transport = httpx.MockTransport(respond)
+    monkeypatch.setattr(httpx.Client, "_transport_for_url", lambda self, url: transport)
+    client = LiveModelClient(local_authorized=True, transport=OllamaLocalTransport())
+    result = classify_intent_with_fallback(
+        "O pagamento de R$ 17,36 falhou?",
+        clock=lambda: datetime.now(UTC),
+        model_client=client,
+    )
+    assert result.used_real_model is valid
+    if valid:
+        assert result.intent == IntentClass.CHECK_PURCHASE_STATUS
+    else:
+        assert result.intent == IntentClass.DIAGNOSE_DECLINE
+        assert result.fallback_reason == "malformed_response"
+
+
+def test_single_call_keeps_financial_message_even_if_model_disagrees() -> None:
+    from evals.run_variants import TelemetryModelClientWrapper, _run_single_case
+
+    case = {
+        "caseId": "single-call",
+        "timestampUtc": "2026-12-15T12:00:00Z",
+        "persona": {"alias": "colab-ana", "role": "COLABORADOR"},
+        "input": {"question": "Qual o resultado da compra?", "hasExplicitAttemptRef": True},
+        "seedScenario": "dev_confirm_insufficient",
+    }
+    stub = StubModelClient('{"intent":"POLICY_INQUIRY"}', mode="live", used_real_model=True)
+    wrapper = TelemetryModelClientWrapper(stub)
+    rules, live = [
+        asyncio.run(
+            _run_single_case(
+                case,
+                variant=v,
+                repo=None,
+                model_wrapper=wrapper,
+                timeout_ms=8000,
+            )
+        )
+        for v in ("A", "C")
+    ]
+    assert [r.stage for r in stub.calls] == ["intent"]
+    assert live["realModelStages"] == ["intent"]
+    assert live["predictedIntent"] == "POLICY_INQUIRY"
+    for key in ("outcome", "reasonCode", "status", "message", "nextAction"):
+        assert live[key] == rules[key]
+
+
+def test_policy_prediction_cannot_replace_ambiguous_purchase_selection() -> None:
+    from evals.run_variants import TelemetryModelClientWrapper, _run_single_case
+
+    case = {
+        "caseId": "ambiguous",
+        "timestampUtc": "2026-12-15T16:10:00Z",
+        "persona": {"alias": "colab-ana"},
+        "input": {"question": "Quais as regras da minha compra?", "hasExplicitAttemptRef": False},
+        "seedScenario": "dev_vague_query_multi",
+    }
+    stub = StubModelClient('{"intent":"POLICY_INQUIRY"}', mode="live", used_real_model=True)
+    result = asyncio.run(
+        _run_single_case(
+            case,
+            variant="C",
+            repo=None,
+            model_wrapper=TelemetryModelClientWrapper(stub),
+            timeout_ms=15000,
+        )
+    )
+    assert result["outcome"] == "NEEDS_SELECTION"
+    assert len(result["candidates"]) == 2
+    assert 0 < stub.calls[0].timeout_ms <= 7950

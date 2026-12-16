@@ -38,6 +38,50 @@ BALANCE = re.compile(
 )
 
 
+# Datas de eventos posteriores não identificam o instante da compra (D9).
+_DATE = re.compile(r"\b(hoje|ontem|\d{4}-\d{2}-\d{2})\b", re.I)
+_OTHER_EVENT = re.compile(
+    r"\b(?:cancel\w*|estorn\w*|devol\w*|reembols\w*|creditad[ao]|dep[oó]sito|"
+    r"recebi (?:um )?cr[eé]dito)\b"
+)
+_PURCHASE_DATE = re.compile(
+    r"\b(?:compras?|tentativa|transa[çc][ãa]o|pagamento)\s+(?:feit[ao]\s+|realizad[ao]\s+|de\s+)"
+    r"$|\b(?:comprei|paguei|passei|passou|tentei|gastei|recus\w*|negad[ao])\s*$"
+)
+
+
+def _purchase_dates(text: str) -> list[str]:
+    """Na dúvida, pedir confirmação. Excluir só datas ligadas a outro evento."""
+    dates = []
+    for clause in re.split(r"[;!?]|\.(?!\d)|\b(?:mas|porém|e)\b", text.lower()):
+        for match in _DATE.finditer(clause):
+            before, after = clause[: match.start()], clause[match.end() :]
+            if _PURCHASE_DATE.search(before):
+                dates.append(match[0])
+                continue
+            # A data pode vir depois do evento ou antes de seu verbo.
+            prefix = _DATE.split(before)[-1]
+            suffix = _DATE.split(after)[0]
+            # Só uma ligação curta e explícita permite descartar a data.
+            events = list(_OTHER_EVENT.finditer(prefix))
+            if events and re.fullmatch(
+                r"\s*(?:(?:a|o|da|do|minha|meu) (?:compra|transa[çc][ãa]o|pagamento) )?"
+                r"(?:(?:caiu|chegou|foi feit[ao]|ocorreu) )?",
+                prefix[events[-1].end() :],
+            ):
+                continue
+            if not before.strip() or re.search(r"\b(?:que|q|foi)\s+$", before):
+                event = _OTHER_EVENT.search(suffix)
+                if event and re.fullmatch(
+                    r"[ ,]*(?:(?:a loja|a compra|o pagamento|a transa[çc][ãa]o|eu) )?"
+                    r"(?:(?:foi|pedi|solicitei|recebi) )?(?:(?:o|a|um|para|pra) )?",
+                    suffix[: event.start()],
+                ):
+                    continue
+            dates.append(match[0])
+    return dates
+
+
 def contradicts(text: str, d: Decision, now: datetime) -> bool:
     amounts = list(MONEY.finditer(text))
     for match in amounts:
@@ -63,13 +107,12 @@ def contradicts(text: str, d: Decision, now: datetime) -> bool:
             return True
     if d.occurred_at:
         local = d.occurred_at.astimezone(LOCAL).date()
-        for day in ("hoje", "ontem"):
-            if re.search(rf"\b{day}\b", text, re.I) and local != relative_date(
-                "hoje" if day == "hoje" else "ontem", lambda: now
-            ):
+        for day in _purchase_dates(text):
+            if day in ("hoje", "ontem"):
+                if local != relative_date("hoje" if day == "hoje" else "ontem", lambda: now):
+                    return True
+            elif day != local.isoformat():
                 return True
-        if any(value != local.isoformat() for value in re.findall(r"\b\d{4}-\d{2}-\d{2}\b", text)):
-            return True
     return False
 
 
@@ -95,6 +138,7 @@ async def diagnose(
     now: datetime,
     sections: tuple[PolicySection, ...] = (),
     on_authorized: Callable[[], None] | None = None,
+    on_decision: Callable[[datetime], None] | None = None,
 ) -> DiagnosisResponse:
     filters = body.filters
     end = now
@@ -208,6 +252,8 @@ async def diagnose(
                 )
             ],
         )
+    if on_decision and decision.occurred_at:
+        on_decision(decision.occurred_at)
     result = explain(decision, request_id)
     cite_category_rule(result, decision, sections)
     return result

@@ -75,7 +75,6 @@ def _setup_app(settings: Settings, model_client: object) -> None:
     )
     java = FakeJavaClient({"ana": (decision,)}, sessions={"tok-ana": "ana"})
     app.state.java = java
-    app.state.sections = ()
     app.state.settings = settings
     app.state.limiter = UserLimiter(20)
     app.state.model_client = model_client
@@ -107,7 +106,6 @@ def test_build_model_client_enforces_explicit_local_live_flag() -> None:
 def test_diagnosis_api_wire_modes_and_automatic_fallback() -> None:
     prev = (
         app.state.java,
-        app.state.sections,
         app.state.settings,
         app.state.limiter,
         app.state.model_client,
@@ -151,7 +149,10 @@ def test_diagnosis_api_wire_modes_and_automatic_fallback() -> None:
         assert data_fb["reasonCode"] == "INSUFFICIENT_FUNDS"
 
         # 4. AI_MODE=live com resposta válida => LIVE + realModelStages=["explanation"]
-        _setup_app(Settings(ai_mode="live", enable_local_live_model=True), _ValidLiveStub())
+        _setup_app(
+            Settings(ai_mode="live", enable_local_live_model=True, live_explanation=True),
+            _ValidLiveStub(),
+        )
         data_live = asyncio.run(_post())
         assert data_live["mode"] == "LIVE"
         assert data_live["realModelStages"] == ["explanation"]
@@ -159,7 +160,6 @@ def test_diagnosis_api_wire_modes_and_automatic_fallback() -> None:
     finally:
         (
             app.state.java,
-            app.state.sections,
             app.state.settings,
             app.state.limiter,
             app.state.model_client,

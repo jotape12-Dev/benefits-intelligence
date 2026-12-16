@@ -540,10 +540,8 @@ def classify_intent_with_fallback(
             ModelRequest(
                 stage="intent",
                 prompt_key=prompt_key,
-                payload={
-                    "question": sanitized_question,
-                    "allowedIntents": [c.value for c in IntentClass],
-                },
+                payload={"question": sanitized_question},
+                max_output_tokens=32,
                 timeout_ms=timeout_ms,
             )
         )

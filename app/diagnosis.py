@@ -1,0 +1,309 @@
+"""Diagnóstico único usado pelas rotas HTTP, SSE e pelo executor de variantes."""
+
+import asyncio
+import logging
+import re
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Protocol
+
+import psycopg
+
+from app.ai import (
+    IntentClass,
+    ModelClient,
+    RuleBasedIntentParser,
+    classify_intent_with_fallback,
+    refine_diagnosis_with_guardrails,
+)
+from app.domain.limits import ReadBudget, UserLimiter
+from app.domain.models import (
+    Action,
+    DiagnosisRequest,
+    DiagnosisResponse,
+    Outcome,
+    PolicyEvidence,
+    Reason,
+    Status,
+)
+from app.domain.orchestrator import diagnose as run_rules
+from app.integrations.java import JavaClient
+from app.retrieval import PolicyCitation, PolicySearchResult
+
+MESSAGES = {
+    401: "Sessão inválida.",
+    403: "Perfil sem permissão.",
+    404: "Tentativa indisponível.",
+    422: "Entrada inválida.",
+    429: "Limite de solicitações atingido.",
+    503: "Serviço temporariamente indisponível.",
+}
+
+
+def java_status(status: int) -> int:
+    if status == 400:
+        return 422
+    return status if status in MESSAGES else 503
+
+
+class PolicySearch(Protocol):
+    def search_section(self, section: str, *, decision_at: datetime) -> PolicySearchResult: ...
+
+    def search_policy(
+        self, query: str, *, decision_at: datetime, limit: int
+    ) -> PolicySearchResult: ...
+
+
+@dataclass(frozen=True)
+class DiagnosisRun:
+    response: DiagnosisResponse
+    intent: IntentClass
+    decision_at: datetime
+    citations: list[PolicyCitation]
+    fallbacks: list[str]
+
+
+_MONTHS = (
+    "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro"
+).split()
+_POLICY_PERIOD = re.compile(
+    r"\b(?P<before>antes de\s+)?(?:"
+    r"(?P<br>\d{1,2}/\d{1,2}/\d{4})|(?P<iso>\d{4}-\d{2}-\d{2})|"
+    r"(?P<month>" + "|".join(_MONTHS) + r")\s+(?:de\s+)?(?P<year>\d{4})|"
+    r"(?(before)|(?:em|ano de|desde)\s+)(?P<annual>\d{4})(?![.,/-]\d|\s+reais)"
+    r")\b"
+)
+
+
+def policy_date(question: str, now: datetime) -> datetime:
+    """Primeiro instante UTC do período, ou instante anterior para 'antes de'."""
+    match = _POLICY_PERIOD.search(question.lower().replace("marco", "março"))
+    if not match:
+        return now
+    if match["br"]:
+        day, month, year = map(int, match["br"].split("/"))
+    elif match["iso"]:
+        year, month, day = map(int, match["iso"].split("-"))
+    else:
+        year = int(match["year"] or match["annual"])
+        month = _MONTHS.index(match["month"]) + 1 if match["month"] else 1
+        day = 1
+    try:
+        start = datetime(year, month, day, tzinfo=UTC)
+        return start - timedelta(microseconds=1) if match["before"] else start
+    except (ValueError, OverflowError) as exc:
+        raise InvalidPolicyDate("Data de vigência inválida.") from exc
+
+
+class InvalidPolicyDate(ValueError):
+    pass
+
+
+def _financial_section(response: DiagnosisResponse) -> str | None:
+    """A fonte da decisão vem do estado autorizado, nunca da intenção predita."""
+    if response.status in (Status.PENDING_CONFIRMATION, Status.EXPIRED, Status.EXHAUSTED):
+        return "3.1"
+    if response.status == Status.REVERSED:
+        return "4.1"
+    if response.status == Status.DECLINED and response.reason_code:
+        return {
+            Reason.CATEGORY_MISMATCH: "2.1",
+            Reason.INSUFFICIENT_FUNDS: "1.1",
+            Reason.PENDING_LIMIT_REACHED: "3.1",
+        }.get(response.reason_code)
+    return None
+
+
+def _evidence(source: PolicyCitation) -> PolicyEvidence:
+    return PolicyEvidence(
+        id=source.id, document=source.document, version=source.version, section=source.section
+    )
+
+
+def _general_request(baseline: DiagnosisResponse, body: DiagnosisRequest) -> bool:
+    # O histórico lido para autorizar a sessão não vincula uma pergunta a uma compra.
+    return (
+        baseline.outcome in (Outcome.INSUFFICIENT_EVIDENCE, Outcome.NEEDS_SELECTION)
+        and baseline.status is None
+        and body.attempt_id is None
+        and body.filters is None
+        and body.cursor is None
+    )
+
+
+def _with_policy(
+    baseline: DiagnosisResponse,
+    intent: IntentClass,
+    body: DiagnosisRequest,
+    citations: list[PolicyCitation],
+) -> DiagnosisResponse:
+    if baseline.status is not None:
+        source = next(iter(citations), None)
+        if source is None or any(ev.type == "POLICY" for ev in baseline.evidence):
+            return baseline
+        return baseline.model_copy(update={"evidence": [*baseline.evidence, _evidence(source)]})
+    response = baseline
+    if _general_request(baseline, body) and intent == IntentClass.POLICY_INQUIRY:
+        if citations:
+            top = citations[0]
+            response = DiagnosisResponse(
+                request_id=baseline.request_id,
+                outcome=Outcome.EXPLAINED,
+                next_action=Action.NONE,
+                message=f"Conforme {top.document} v{top.version} §{top.section}: {top.excerpt}",
+                evidence=[_evidence(top)],
+                mode="RULES",
+            )
+        else:
+            response = DiagnosisResponse(
+                request_id=baseline.request_id,
+                outcome=Outcome.INSUFFICIENT_EVIDENCE,
+                next_action=Action.NONE,
+                message="Não há regulamento vigente no corpus cobrindo essa pergunta.",
+                mode="RULES",
+            )
+
+    return response
+
+
+async def diagnose(
+    body: DiagnosisRequest,
+    token: str,
+    java: JavaClient,
+    budget: ReadBudget,
+    limiter: UserLimiter,
+    request_id: str,
+    now: datetime,
+    *,
+    repo: PolicySearch | None,
+    model_factory: Callable[[], ModelClient] | None,
+    timeout_ms: int,
+    live_explanation: bool = False,
+    max_model_calls: int = 2,
+    on_authorized: Callable[[], None] | None = None,
+) -> DiagnosisRun:
+    timeout_ms = min(timeout_ms, 8000)
+    deadline = time.monotonic() + (timeout_ms - min(50, timeout_ms // 10)) / 1000
+
+    def remaining_ms() -> int:
+        return max(int((deadline - time.monotonic()) * 1000), 0)
+
+    async def bounded[T](operation: Callable[[], T]) -> T:
+        seconds = deadline - time.monotonic()
+        if seconds <= 0:
+            raise TimeoutError
+        async with asyncio.timeout(seconds):
+            return await asyncio.to_thread(operation)
+
+    occurred_at: datetime | None = None
+
+    def record_date(instant: datetime) -> None:
+        nonlocal occurred_at
+        occurred_at = instant
+
+    async with asyncio.timeout(timeout_ms / 1000):
+        baseline = await run_rules(
+            body,
+            token,
+            java,
+            budget,
+            limiter,
+            request_id,
+            now,
+            on_authorized=on_authorized,
+            on_decision=record_date,
+        )
+
+    question = body.question
+    fallbacks: list[str] = []
+
+    async def retrieve(search: Callable[[], PolicySearchResult]) -> list[PolicyCitation] | None:
+        try:
+            result = await bounded(search)
+            if not result.conflict_detected:
+                return list(result.citations)
+            fallbacks.append("policy_conflict")
+        except TimeoutError:
+            fallbacks.append("retrieval_timeout")
+        except psycopg.Error, OSError:
+            fallbacks.append("retrieval_unavailable")
+        logging.getLogger(__name__).warning("Falha de política: %s", fallbacks[-1])
+        return None
+
+    general = _general_request(baseline, body)
+    decision_at = occurred_at or now
+    citations: list[PolicyCitation] | None = None
+    section = _financial_section(baseline)
+    # A prova da decisão tem prioridade mesmo quando a inferência esgota o prazo.
+    if section is not None and repo is not None and occurred_at is not None:
+        citations = await retrieve(lambda: repo.search_section(section, decision_at=decision_at))
+
+    client = None
+    classification = None
+    if model_factory is not None:
+        try:
+            client = model_factory()
+            budget_ms = remaining_ms()
+            if not budget_ms:
+                raise TimeoutError
+            classification = await bounded(
+                lambda: classify_intent_with_fallback(
+                    question, clock=lambda: now, model_client=client, timeout_ms=budget_ms
+                )
+            )
+            if classification.fallback_reason:
+                fallbacks.append(classification.fallback_reason)
+        except TimeoutError:
+            fallbacks.append("model_timeout")
+        except Exception:
+            logging.getLogger(__name__).warning("Modelo indisponível, resposta por regras.")
+            fallbacks.append("model_unavailable")
+            client = None
+    if classification is None:
+        classification = RuleBasedIntentParser().classify(question, clock=lambda: now)
+    intent = classification.intent
+    response = baseline
+    if repo is not None:
+        if general and intent == IntentClass.POLICY_INQUIRY:
+            decision_at = policy_date(question, now)
+            citations = await retrieve(
+                lambda: repo.search_policy(question, decision_at=decision_at, limit=3)
+            )
+            if citations is None:
+                raise ConnectionError("Política indisponível")
+        if citations is not None:
+            response = _with_policy(baseline, intent, body, citations)
+
+    if classification.used_real_model:
+        response = response.model_copy(update={"mode": "LIVE", "real_model_stages": ["intent"]})
+    if (
+        client is not None
+        and max_model_calls >= 2
+        and (client.mode == "replay" or live_explanation)
+        and response.status is not None
+        and response.outcome in (Outcome.EXPLAINED, Outcome.STATUS_ONLY)
+    ):
+        try:
+            budget_ms = remaining_ms()
+            if not budget_ms:
+                raise TimeoutError
+            response = await bounded(
+                lambda: refine_diagnosis_with_guardrails(
+                    baseline=response,
+                    question=question,
+                    intent=intent,
+                    model_client=client,
+                    policy_citations=(),
+                    timeout_ms=budget_ms,
+                    prior_real_stages=response.real_model_stages,
+                    on_fallback=fallbacks.append,
+                )
+            )
+        except TimeoutError:
+            fallbacks.append("model_timeout")
+        except Exception:
+            logging.getLogger(__name__).warning("Refinamento indisponível, resposta por regras.")
+            fallbacks.append("model_unavailable")
+    return DiagnosisRun(response, intent, decision_at, citations or [], fallbacks)

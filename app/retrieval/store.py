@@ -413,6 +413,26 @@ class PolicyRepository:
         docs = load_policy_corpus(directory, index_version=meta.index_version)
         return self.ingest_documents(docs, metadata=meta, embedding_provider=embedding_provider)
 
+    def search_section(self, section: str, *, decision_at: datetime) -> PolicySearchResult:
+        """D22. Recupera a regra da decisão sem depender das palavras da pergunta."""
+        rows = self._conn.execute(
+            """
+            SELECT chunk_id, document_id, version, section, title, valid_from, valid_until,
+                   category, content, content_hash, has_untrusted_instruction
+            FROM policy_chunks
+            WHERE index_version = %s AND document_id = 'beneficios-demo' AND section = %s
+              AND valid_from <= %s AND (valid_until IS NULL OR %s < valid_until)
+            ORDER BY version
+            """,
+            (DEFAULT_INDEX_VERSION, section, _ensure_utc(decision_at), decision_at),
+        ).fetchall()
+        return self._build_search_result(
+            [(self._row_to_document(row), 1.0) for row in rows],
+            limit=1,
+            index_version=DEFAULT_INDEX_VERSION,
+            search_mode="fts",
+        )
+
     def search_policy(
         self,
         query: str,
@@ -430,6 +450,13 @@ class PolicyRepository:
 
         decision_utc = _ensure_utc(decision_at)
         terms = extract_search_terms(query)
+        if category is None:
+            # Uma regra exclusiva de uma carteira não sustenta uma comparação entre elas.
+            wallets = {"alimentação", "refeição"}.intersection(terms)
+            if len(wallets) > 1:
+                category = "TODAS"
+            elif wallets:
+                category = "ALIMENTACAO" if "alimentação" in wallets else "REFEICAO"
         tsquery = build_portuguese_tsquery(query)
         if tsquery is None or not terms:
             return PolicySearchResult(

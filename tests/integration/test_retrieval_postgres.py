@@ -355,7 +355,14 @@ def test_r1_informal_dev_queries_retrieve_expected_sections(
         "cartao alimentacao passa em restaurante q so aceita refeicao?",
         decision_at=decision_at,
     )
-    assert any(c.version == "1" and c.section == "2.1" for c in q_cat.citations)
+    assert (q_cat.citations[0].version, q_cat.citations[0].section) == ("1", "2.1")
+    for text, wallet in (
+        ("Compatibilidade de VR com VA", "TODAS"),
+        ("Carteira alimentação em restaurantes", "ALIMENTACAO"),
+        ("Refeicao em supermercados", "REFEICAO"),
+    ):
+        sources = repo.search_policy(text, decision_at=decision_at).citations
+        assert sources and all(c.category in {"TODAS", wallet} for c in sources)
 
     # Abreviação 'va' normalizada para 'alimentação'
     q_va = repo.search_policy(
@@ -425,3 +432,27 @@ def test_r4_schema_migrations_is_idempotent(
         "002_policy_corpus.sql",
         "003_retrieval_index_and_migrations.sql",
     ]
+
+
+def test_policy_retry_after_startup_failure(
+    pg_conn: psycopg.Connection[tuple[object, ...]],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from app.config import Settings
+    from app.retrieval.database import DatabasePolicies
+
+    db = DatabasePolicies(Settings())
+
+    def offline() -> None:
+        raise psycopg.OperationalError("segredo-privado")
+
+    monkeypatch.setattr(db, "_connect", offline)
+    db.initialize()
+    assert "indisponível" in caplog.text and "segredo-privado" not in caplog.text
+    monkeypatch.setattr(db, "_connect", lambda: psycopg.connect(os.environ["DATABASE_URL"]))
+    result = db.search_policy(
+        "confirmação por código", decision_at=datetime(2026, 3, 1, tzinfo=UTC), limit=3
+    )
+    assert result.citations[0].version == "1"
+    assert pg_conn.execute("SELECT COUNT(*) FROM policy_chunks").fetchone() == (11,)

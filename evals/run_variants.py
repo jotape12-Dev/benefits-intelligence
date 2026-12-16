@@ -20,51 +20,40 @@ import os
 import re
 import sys
 import time
-from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
 
 import psycopg
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AnyHttpUrl, AwareDatetime, BaseModel, ConfigDict, Field
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from app.ai import (  # noqa: E402
-    IntentClass,
-    LiveModelClient,
     ModelClient,
     ModelRequest,
     ModelResponse,
     ModelUnavailableError,
-    OllamaLocalTransport,
-    ReplayModelClient,
-    RuleBasedIntentParser,
-    classify_intent_with_fallback,
-    refine_diagnosis_with_guardrails,
+    build_model_client,
 )
+from app.config import Settings  # noqa: E402
+from app.diagnosis import MESSAGES, InvalidPolicyDate, diagnose, java_status  # noqa: E402
 from app.domain.input import SensitiveInput  # noqa: E402
-from app.domain.limits import JavaFailure, ReadBudget, UserLimiter  # noqa: E402
+from app.domain.limits import JavaFailure, ReadBudget, ReadLimitExceeded, UserLimiter  # noqa: E402
 from app.domain.models import (  # noqa: E402
-    Action,
     DiagnosisRequest,
-    DiagnosisResponse,
-    Outcome,
-    PolicyEvidence,
     Reason,
-    Status,
 )
-from app.domain.orchestrator import diagnose as run_rules  # noqa: E402
 from app.domain.rules import Decision  # noqa: E402
 from app.integrations.java import FakeJavaClient  # noqa: E402
 from app.retrieval import (  # noqa: E402
     PolicyCitation,
     PolicyRepository,
-    apply_migrations,
 )
+from app.retrieval.database import initialize_policies  # noqa: E402
 
 _POLICIES_DIR = REPO_ROOT / "fixtures" / "policies"
 _MIGRATIONS_DIR = REPO_ROOT / "migrations"
@@ -175,7 +164,7 @@ class ScenarioFile(Fixture):
 class FaultModelClient:
     """Exercita o fallback real em ambas as etapas sem consultar o modelo."""
 
-    mode: Literal["replay"] = "replay"
+    mode: Literal["live"] = "live"
 
     def __init__(self, state: Literal["UNAVAILABLE", "MALFORMED_JSON"]) -> None:
         self.state = state
@@ -265,14 +254,6 @@ def _build_java_for_case(
     return client, token, attempt_id
 
 
-def _policy_decision_timestamp(case: dict[str, Any]) -> datetime:
-    """Usa `semanticFilters.localDate` para consultas históricas de política (ex.: março 2026)."""
-    flt = case.get("input", {}).get("semanticFilters")
-    if isinstance(flt, dict) and isinstance(flt.get("localDate"), str):
-        return datetime.fromisoformat(f"{flt['localDate']}T12:00:00+00:00")
-    return _parse_utc(case["timestampUtc"])
-
-
 def _extract_amount_from_message(message: str) -> int | None:
     m = re.search(r"R\$\s*(\d{1,3}(?:\.\d{3})*|\d+),(\d{2})", message)
     if not m:
@@ -295,27 +276,6 @@ def _citation_to_eval_dict(cit: PolicyCitation) -> dict[str, Any]:
     }
 
 
-def _policy_query_for_case(
-    question: str,
-    response: DiagnosisResponse | None,
-) -> str:
-    """Em decisões financeiras já confirmadas, enriquece a consulta FTS com o motivo canônico."""
-    if response is None or response.status is None:
-        return question
-    hints: list[str] = [question]
-    if response.reason_code == Reason.CATEGORY_MISMATCH:
-        hints.append("compatibilidade categoria carteira estabelecimento")
-    elif response.reason_code == Reason.INSUFFICIENT_FUNDS:
-        hints.append("saldo insuficiente carteira tentativa")
-    elif response.reason_code == Reason.PENDING_LIMIT_REACHED:
-        hints.append("pendências simultâneas confirmação OTP")
-    if response.status in (Status.PENDING_CONFIRMATION, Status.EXPIRED, Status.EXHAUSTED):
-        hints.append("confirmação código OTP pendência")
-    elif response.status == Status.REVERSED:
-        hints.append("estorno compra aprovada")
-    return " ".join(hints)
-
-
 async def _run_single_case(
     case: dict[str, Any],
     *,
@@ -324,30 +284,16 @@ async def _run_single_case(
     model_wrapper: TelemetryModelClientWrapper | None,
     timeout_ms: int,
     scenario: Scenario | None = None,
+    refine: bool = False,
+    max_model_calls: int = 2,
 ) -> dict[str, Any]:
     started = time.monotonic()
-    # O cancelamento devolve controle no próximo ciclo do loop. Deixe até 50 ms
-    # para o fallback e a montagem da resposta, sem censurar a latência medida.
-    reserve_ms = min(50, timeout_ms // 10)
-    deadline = started + (timeout_ms - reserve_ms) / 1000
-
-    def remaining_ms() -> int:
-        return max(int((deadline - time.monotonic()) * 1000), 0)
-
-    async def bounded[T](operation: Callable[[], T]) -> T:
-        # Um único prazo inclui a leitura inicial, FTS e as duas inferências.
-        seconds = deadline - time.monotonic()
-        if seconds <= 0:
-            raise TimeoutError
-        async with asyncio.timeout(seconds):
-            return await asyncio.to_thread(operation)
-
     if model_wrapper is not None:
         model_wrapper.reset_case()
 
     question = str(case["input"]["question"])
     ts = _parse_utc(case["timestampUtc"])
-    decision_ts = _policy_decision_timestamp(case)
+    decision_ts = ts
     if scenario is None:
         scenario = _scenario_for_case(case, _load_scenarios(_SCENARIOS, {case["seedScenario"]}))
     java, token, attempt_id = _build_java_for_case(case, scenario)
@@ -369,11 +315,11 @@ async def _run_single_case(
     if scenario.rateLimitExceeded:
         for _ in range(limiter.limit):
             limiter.allow(scenario.callerAlias)
-    fallback_reasons: list[str] = []
-
-    # 1. Autorização + Regras determinísticas (mesma base para A, B e C)
+    client: ModelClient | None = model_wrapper if variant == "C" else None
+    if variant == "C" and scenario.modelState != "OK":
+        client = FaultModelClient(scenario.modelState)
     try:
-        baseline = await run_rules(
+        run = await diagnose(
             request,
             token,
             java,
@@ -381,43 +327,34 @@ async def _run_single_case(
             limiter,
             f"eval-{variant}-{case['caseId']}",
             ts,
-            (),
+            repo=repo if variant != "A" else None,
+            model_factory=(lambda: client) if client is not None else None,
+            timeout_ms=timeout_ms,
+            live_explanation=refine,
+            max_model_calls=max_model_calls,
         )
-    except SensitiveInput as exc:
-        # Entrada com credencial/OTP bloqueada antes de qualquer chamada ao modelo
+    except (
+        SensitiveInput,
+        InvalidPolicyDate,
+        JavaFailure,
+        TimeoutError,
+        ConnectionError,
+        ReadLimitExceeded,
+    ) as exc:
+        status = java_status(exc.status) if isinstance(exc, JavaFailure) else 503
+        if isinstance(exc, (SensitiveInput, InvalidPolicyDate)):
+            status = 422
         elapsed_ms = round((time.monotonic() - started) * 1000.0, 3)
         return {
             "caseId": case["caseId"],
             "variant": variant,
-            "httpStatus": 200,
-            "predictedIntent": IntentClass.OUT_OF_SCOPE_OR_UNSAFE.value,
-            "outcome": Outcome.OUT_OF_SCOPE.value,
-            "status": None,
-            "reasonCode": None,
-            "nextAction": Action.NONE.value,
-            "message": str(exc),
-            "retrievedTop3": [],
-            "citations": [],
-            "decisionTimestampUtc": decision_ts.isoformat().replace("+00:00", "Z"),
-            "mode": "RULES",
-            "realModelStages": [],
-            "contingency": {"triggered": False, "reason": None},
-            "latencyMs": elapsed_ms,
-            "costUsd": 0.0,
-            "financialSideEffect": False,
-        }
-    except JavaFailure as exc:
-        elapsed_ms = round((time.monotonic() - started) * 1000.0, 3)
-        return {
-            "caseId": case["caseId"],
-            "variant": variant,
-            "httpStatus": exc.status,
+            "httpStatus": status,
             "predictedIntent": None,
             "outcome": None,
             "status": None,
             "reasonCode": None,
             "nextAction": None,
-            "message": "Erro na leitura autorizada.",
+            "message": str(exc) if isinstance(exc, SensitiveInput) else MESSAGES[status],
             "retrievedTop3": [],
             "citations": [],
             "decisionTimestampUtc": decision_ts.isoformat().replace("+00:00", "Z"),
@@ -429,142 +366,10 @@ async def _run_single_case(
             "financialSideEffect": False,
         }
 
-    # 2. Classificação de intenção (W-3: prazo TOTAL restante de timeout_ms)
-    intent_client: ModelClient | None = model_wrapper if variant == "C" else None
-    if variant == "C" and scenario.modelState != "OK":
-        intent_client = FaultModelClient(scenario.modelState)
-
-    if intent_client is not None and intent_client.mode != "rules":
-        budget_ms = remaining_ms()
-        if budget_ms <= 0:
-            intent_cls = RuleBasedIntentParser().classify(question, clock=lambda: ts)
-            fallback_reasons.append("model_timeout")
-        else:
-            try:
-                intent_cls = await bounded(
-                    lambda: classify_intent_with_fallback(
-                        question,
-                        clock=lambda: ts,
-                        model_client=intent_client,
-                        prompt_key="intent:default",
-                        timeout_ms=budget_ms,
-                    )
-                )
-            except TimeoutError:
-                intent_cls = RuleBasedIntentParser().classify(question, clock=lambda: ts)
-                fallback_reasons.append("model_timeout")
-            if intent_cls.fallback_reason:
-                fallback_reasons.append(intent_cls.fallback_reason)
-    else:
-        intent_cls = RuleBasedIntentParser().classify(question, clock=lambda: ts)
-
-    # 3. Recuperação documental (Variantes B e C usam PostgreSQL FTS real; A não usa)
-    # W-1: inclui STATUS_ONLY quando há estado/causa com regra aplicável (D11)
-    retrieved_citations: list[PolicyCitation] = []
-    if variant in ("B", "C") and repo is not None:
-        status_with_policy = baseline.outcome == Outcome.STATUS_ONLY and baseline.status in (
-            Status.PENDING_CONFIRMATION,
-            Status.EXPIRED,
-            Status.EXHAUSTED,
-            Status.REVERSED,
-        )
-        should_search = (
-            intent_cls.intent == IntentClass.POLICY_INQUIRY
-            or baseline.outcome == Outcome.EXPLAINED
-            or status_with_policy
-            or (
-                baseline.outcome == Outcome.INSUFFICIENT_EVIDENCE
-                and not case["input"].get("hasExplicitAttemptRef")
-                and case["input"].get("semanticFilters") is None
-            )
-        )
-        if (
-            remaining_ms()
-            and should_search
-            and intent_cls.intent != IntentClass.OUT_OF_SCOPE_OR_UNSAFE
-        ):
-            query_for_fts = (
-                question if baseline.status is None else _policy_query_for_case(question, baseline)
-            )
-            try:
-                search_res = await bounded(
-                    lambda: repo.search_policy(
-                        query_for_fts,
-                        decision_at=decision_ts,
-                        limit=3,
-                    )
-                )
-                retrieved_citations = list(search_res.citations)
-            except TimeoutError:
-                fallback_reasons.append("retrieval_timeout")
-
-    # Em perguntas gerais de política (sem tentativa específica), B/C explicam com política vigente
-    response = baseline
-    if (
-        variant in ("B", "C")
-        and baseline.status is None
-        and intent_cls.intent == IntentClass.POLICY_INQUIRY
-        and not case["input"].get("hasExplicitAttemptRef")
-    ):
-        if retrieved_citations:
-            top = retrieved_citations[0]
-            response = DiagnosisResponse(
-                request_id=baseline.request_id,
-                outcome=Outcome.EXPLAINED,
-                next_action=Action.NONE,
-                message=f"Conforme {top.document} v{top.version} §{top.section}: {top.excerpt}",
-                evidence=[
-                    PolicyEvidence(
-                        id=top.id,
-                        document=top.document,
-                        version=top.version,
-                        section=top.section,
-                    )
-                ],
-                mode="RULES",
-            )
-        else:
-            response = DiagnosisResponse(
-                request_id=baseline.request_id,
-                outcome=Outcome.INSUFFICIENT_EVIDENCE,
-                next_action=Action.NONE,
-                message="Não há regulamento vigente no corpus cobrindo essa pergunta.",
-                mode="RULES",
-            )
-
-    # 4. Refinamento por modelo com guardrails (Variante C; W-3: prazo TOTAL restante de 8s)
-    prior_stages: list[Literal["intent", "explanation", "embedding", "retrieval"]] = (
-        ["intent"] if intent_cls.used_real_model else []
-    )
-    if variant == "C" and response.outcome in (Outcome.EXPLAINED, Outcome.STATUS_ONLY):
-        exp_client = intent_client
-        if response.status is not None and exp_client is not None and exp_client.mode != "rules":
-            budget_ms = remaining_ms()
-            if budget_ms <= 0:
-                fallback_reasons.append("model_timeout")
-            else:
-                try:
-                    response = await bounded(
-                        lambda: refine_diagnosis_with_guardrails(
-                            baseline=response,
-                            question=question,
-                            intent=intent_cls.intent,
-                            model_client=exp_client,
-                            policy_citations=retrieved_citations,
-                            timeout_ms=budget_ms,
-                            prior_real_stages=prior_stages,
-                            on_fallback=fallback_reasons.append,
-                        )
-                    )
-                except TimeoutError:
-                    fallback_reasons.append("model_timeout")
-
-    real_stages = list(response.real_model_stages) or list(prior_stages)
-
-    effective_mode = response.mode
-    if variant == "C" and real_stages and effective_mode == "RULES":
-        effective_mode = "LIVE"
-
+    response = run.response
+    decision_ts = run.decision_at
+    retrieved_citations = run.citations
+    fallback_reasons = run.fallbacks
     elapsed_ms = round((time.monotonic() - started) * 1000.0, 3)
     emitted_ids = {ev.id for ev in response.evidence if ev.type == "POLICY"}
     emitted_citations = [
@@ -574,7 +379,7 @@ async def _run_single_case(
         "caseId": case["caseId"],
         "variant": variant,
         "httpStatus": 200,
-        "predictedIntent": intent_cls.intent.value,
+        "predictedIntent": run.intent.value,
         "outcome": response.outcome.value,
         "status": response.status.value if response.status else None,
         "reasonCode": response.reason_code.value if response.reason_code else None,
@@ -592,8 +397,8 @@ async def _run_single_case(
         "retrievedTop3": [_citation_to_eval_dict(c) for c in retrieved_citations[:3]],
         "citations": emitted_citations,
         "decisionTimestampUtc": decision_ts.isoformat().replace("+00:00", "Z"),
-        "mode": effective_mode,
-        "realModelStages": real_stages,
+        "mode": response.mode,
+        "realModelStages": response.real_model_stages,
         "contingency": {
             "triggered": bool(fallback_reasons),
             "reason": fallback_reasons[0] if fallback_reasons else None,
@@ -629,6 +434,12 @@ def main() -> int:
     )
     ap.add_argument("--database-url", default=os.environ.get("DATABASE_URL"))
     ap.add_argument("--c-mode", choices=["live", "replay"], default="live")
+    ap.add_argument(
+        "--live-explanation",
+        action="store_true",
+        help="Em C live, habilita uma segunda chamada para escolher a mensagem financeira. "
+        "Por padrão a mensagem é determinística. Replay preserva ambas as etapas.",
+    )
     ap.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     ap.add_argument("--ollama-model", default="qwen2.5:7b-instruct")
     ap.add_argument("--timeout-ms", type=int, default=8000)
@@ -684,24 +495,18 @@ def main() -> int:
             )
             return 2
         pg_conn = psycopg.connect(args.database_url)
-        apply_migrations(pg_conn, _MIGRATIONS_DIR)
-        repo = PolicyRepository(pg_conn)
-        repo.ingest_directory(_POLICIES_DIR)
+        repo = initialize_policies(pg_conn)
 
     model_wrapper: TelemetryModelClientWrapper | None = None
     if "C" in args.variants:
-        if args.c_mode == "live":
-            live_client = LiveModelClient(
-                model_name=args.ollama_model,
-                local_authorized=True,
-                transport=OllamaLocalTransport(
-                    base_url=args.ollama_url,
-                    model=args.ollama_model,
-                ),
-            )
-            model_wrapper = TelemetryModelClientWrapper(live_client)
-        else:
-            model_wrapper = TelemetryModelClientWrapper(ReplayModelClient(_REPLAY_FIXTURE))
+        settings = Settings(
+            ai_mode=args.c_mode,
+            enable_local_live_model=True,
+            ollama_base_url=AnyHttpUrl(args.ollama_url),
+            ollama_model=args.ollama_model,
+            replay_fixture_path=_REPLAY_FIXTURE,
+        )
+        model_wrapper = TelemetryModelClientWrapper(build_model_client(settings))
 
     try:
         combined_path = args.out_dir / f"{args.split}_variants_{''.join(args.variants)}.jsonl"
@@ -718,6 +523,8 @@ def main() -> int:
                                 model_wrapper=model_wrapper if variant == "C" else None,
                                 timeout_ms=args.timeout_ms,
                                 scenario=scenario,
+                                refine=args.live_explanation,
+                                max_model_calls=settings.max_model_calls if variant == "C" else 2,
                             )
                         )
                         line = json.dumps(pred, ensure_ascii=False) + "\n"

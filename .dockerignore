@@ -11,3 +11,10 @@ contracts/*
 fixtures/m5/*
 !fixtures/m5/units.json
 app/**/__pycache__
+
+!migrations/
+!migrations/*.sql
+!fixtures/policies/
+!fixtures/policies/*.md
+!fixtures/replay/
+!fixtures/replay/explanations.json
