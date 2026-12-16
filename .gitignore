@@ -7,4 +7,6 @@ __pycache__/
 *.py[cod]
 .*_cache/
 .coverage
+/evals/results/dev-offline/
+/evals/results/dev-live/
 /evals/human-review/gabarito.csv
