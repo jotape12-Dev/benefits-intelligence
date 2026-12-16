@@ -65,3 +65,7 @@ Revisão corrigiu a própria aprovação: há caso cujo gabarito premia resposta
 ## D20 (CTO, 15/12/2026) — test-v5 congelado; autorização de push registrada
 - test-v5 congelado para a execução única: feat/eval-test-v5 4b437b4, cases 53e88882…, scenarios 6450772b… (re-revisão aprovada). Ressalva baixa: restam proximidades de sentido com o dev.
 - Push para origin (GitHub PRIVADO jotape12-Dev/benefits-intelligence): autorizado pelo usuário por escrito em 15/12/2026 ("como estamos produzindo a tanto tempo sem nenhum versionamento remoto? Resolva isso agora."), após a proposta de repositório privado. Executado pelo CTO. Não autoriza push aos repositórios públicos beneficios-api/beneficios-ios, nem publicação.
+
+## D21 (CTO, 15/12/2026) — paridade API x executor é bloqueante
+API e executor devem chamar a MESMA função (classificação de intenção, recuperação, resposta de política, guarda de data, barreira de credencial); o executor só monta cenários. Sem isso o test-v5 não roda como medição do produto. Os resultados de v4 e anteriores descrevem o protótipo do executor. M3 volta a ABERTO.
+test-v5 congelado (substitui D20 nos hashes): 7c8f145, cases 41e963c8…, scenarios 6450772b….

@@ -15,3 +15,6 @@ Limitações: dados sintéticos, Java simulado, 50 casos, v4 é reescrita estrat
 
 ## Diagnóstico de BI-EVAL-045 (Vitral, 9dc674c; sem alteração)
 orchestrator.py compara "ontem" (07/12) com occurredAt (08/12) e pede seleção antes de explicar. occurredAt é a PRIMEIRA decisão, não o estorno; na fixture, o "pedido de cancelamento ontem" precede a própria compra. Gabarito questionável: pedir confirmação é defensável (D9/SPEC). Há também uma heurística ampla no produto (qualquer "ontem" é comparado à data da tentativa). O resultado NÃO foi recontado; a falha permanece publicada.
+
+## CORREÇÃO DE ESCOPO (Mira, revisão de 9349771): estes números são do EXECUTOR, não do produto
+A API não carrega as seções de política, não recupera políticas e não classifica intenção por modelo; evals/run_variants.py faz isso por conta própria. No dev (30 casos), 11 exigem POLICY e a API entrega citação em 0; API e executor B divergem em 6/30. Hit@3, citações, Macro-F1 e respostas de política de v3/v4 não descrevem a API.
