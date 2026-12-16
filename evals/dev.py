@@ -4,13 +4,15 @@ import argparse
 import json
 import os
 import secrets
+import signal
 import subprocess
 import sys
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import FrameType
 
 import httpx
 import psycopg
@@ -38,27 +40,62 @@ def require_live() -> None:
 
 
 @contextmanager
+def _container(image: str, password: str) -> Iterator[str]:
+    pending: int | None = None
+    active = False
+
+    def terminate(signum: int, frame: FrameType | None) -> None:
+        nonlocal pending
+        if active:
+            raise SystemExit(128 + signum)
+        # Aguarde o ID do docker run ou o fim da remoção antes de sair.
+        pending = signum
+
+    with ExitStack() as handlers:
+        for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            previous = signal.signal(sig, terminate)
+            handlers.callback(signal.signal, sig, previous)
+
+        container = subprocess.check_output(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "-d",
+                "--tmpfs",
+                "/var/lib/postgresql/data",
+                "-p",
+                "127.0.0.1::5432",
+                "-e",
+                "POSTGRES_PASSWORD",
+                image,
+            ],
+            env={**os.environ, "POSTGRES_PASSWORD": password},
+            text=True,
+            start_new_session=True,
+        ).strip()
+        try:
+            active = True
+            if pending is not None:
+                raise SystemExit(128 + pending)
+            yield container
+        finally:
+            active = False
+            subprocess.run(
+                ["docker", "rm", "-f", container],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        if pending is not None:
+            raise SystemExit(128 + pending)
+
+
+@contextmanager
 def postgres() -> Iterator[str]:
     image = yaml.safe_load(Path("compose.yaml").read_text())["services"]["db"]["image"]
     password = secrets.token_hex(24)
-    container = subprocess.check_output(
-        [
-            "docker",
-            "run",
-            "--rm",
-            "-d",
-            "--tmpfs",
-            "/var/lib/postgresql/data",
-            "-p",
-            "127.0.0.1::5432",
-            "-e",
-            "POSTGRES_PASSWORD",
-            image,
-        ],
-        env={**os.environ, "POSTGRES_PASSWORD": password},
-        text=True,
-    ).strip()
-    try:
+    with _container(image, password) as container:
         binding = subprocess.check_output(
             ["docker", "port", container, "5432/tcp"], text=True
         ).strip()
@@ -76,8 +113,6 @@ def postgres() -> Iterator[str]:
                     raise SystemExit("PostgreSQL temporário não ficou pronto.") from None
                 time.sleep(0.4)
         yield url
-    finally:
-        subprocess.run(["docker", "rm", "-f", container], check=True, stdout=subprocess.DEVNULL)
 
 
 def evaluate(work: Path, live: bool) -> int:
