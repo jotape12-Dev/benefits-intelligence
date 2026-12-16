@@ -104,4 +104,4 @@ A execução anterior da CI passou no histórico original. Na cópia preparada p
 
 ## Pendências
 
-Revisar utilidade e citações com pessoas, investigar as falhas de M4 e validar correções em conjunto inédito. A integração local com Java real e os testes em simulador não demonstram impacto comercial. Usuários, políticas, compras, lojas e incidentes são sintéticos. Alertas dependem de revisão humana e não alteram a elegibilidade.
+O M4 foi encerrado como **não aprovado** ([D25](docs/decisions-m0.md)), sem nova rodada de teste. Melhorar recuperação e interpretação é trabalho futuro e exigiria casos inéditos. Segue aberta a revisão de utilidade e citações por pessoas. A integração local com Java real e os testes em simulador não demonstram impacto comercial. Usuários, políticas, compras, lojas e incidentes são sintéticos. Alertas dependem de revisão humana e não alteram a elegibilidade.
