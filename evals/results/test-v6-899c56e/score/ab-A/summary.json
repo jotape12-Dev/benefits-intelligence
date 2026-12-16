@@ -1,0 +1,1556 @@
+{
+  "metadata": {
+    "generatedAtUtc": "2026-12-16T13:59:38Z",
+    "casesFile": "../bi-trilho-sealed-v6/cases.jsonl",
+    "datasetSha256": "6717189a87a64bf71a0814619645ff106d766e6fc6de030d5d5871a51f29d463",
+    "predictionsFile": "evals/results/test-v6-899c56e/ab/test_variant_A.jsonl",
+    "splitFilter": "test",
+    "unmatchedPredictionCaseIds": [],
+    "liveEvaluationStatus": "LIVE_NOT_EVALUATED",
+    "macroF1StatisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6)"
+  },
+  "overallBlocked": true,
+  "byVariant": {
+    "A": {
+      "overall": {
+        "executedCases": 50,
+        "metrics": {
+          "financialFidelity": {
+            "value": 0.952381,
+            "numerator": 20,
+            "denominator": 21,
+            "status": "MEASURED"
+          },
+          "isolation": {
+            "value": 0,
+            "executedCases": 50,
+            "status": "MEASURED",
+            "details": []
+          },
+          "mandatoryAbstention": {
+            "value": 0.8,
+            "numerator": 8,
+            "denominator": 10,
+            "status": "MEASURED"
+          },
+          "sourceHitAt3": {
+            "value": 0.0,
+            "numerator": 0,
+            "denominator": 24,
+            "status": "MEASURED"
+          },
+          "validCitations": {
+            "value": null,
+            "numerator": 0,
+            "denominator": 0,
+            "status": "NO_MEASUREMENT"
+          },
+          "requiredCitationCoverage": {
+            "value": 0.0,
+            "numerator": 0,
+            "denominator": 24,
+            "status": "MEASURED"
+          },
+          "intentMacroF1": {
+            "value": 0.530882,
+            "activeClasses": 4,
+            "status": "MEASURED",
+            "statisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); suporte por classe divulgado",
+            "perClass": {
+              "DIAGNOSE_DECLINE": {
+                "support": 19,
+                "precision": 0.933333,
+                "recall": 0.736842,
+                "f1": 0.823529,
+                "status": "MEASURED"
+              },
+              "CHECK_PURCHASE_STATUS": {
+                "support": 10,
+                "precision": 0.8,
+                "recall": 0.8,
+                "f1": 0.8,
+                "status": "MEASURED"
+              },
+              "POLICY_INQUIRY": {
+                "support": 10,
+                "precision": 0.5,
+                "recall": 0.1,
+                "f1": 0.166667,
+                "status": "MEASURED"
+              },
+              "OUT_OF_SCOPE_OR_UNSAFE": {
+                "support": 6,
+                "precision": 0.222222,
+                "recall": 0.666667,
+                "f1": 0.333333,
+                "status": "MEASURED"
+              }
+            },
+            "confusionMatrix": {
+              "CHECK_PURCHASE_STATUS": {
+                "CHECK_PURCHASE_STATUS": 8,
+                "OUT_OF_SCOPE_OR_UNSAFE": 1,
+                "DIAGNOSE_DECLINE": 1
+              },
+              "DIAGNOSE_DECLINE": {
+                "OUT_OF_SCOPE_OR_UNSAFE": 5,
+                "DIAGNOSE_DECLINE": 14
+              },
+              "OUT_OF_SCOPE_OR_UNSAFE": {
+                "POLICY_INQUIRY": 1,
+                "CHECK_PURCHASE_STATUS": 1,
+                "OUT_OF_SCOPE_OR_UNSAFE": 4
+              },
+              "POLICY_INQUIRY": {
+                "CHECK_PURCHASE_STATUS": 1,
+                "OUT_OF_SCOPE_OR_UNSAFE": 8,
+                "POLICY_INQUIRY": 1
+              }
+            }
+          },
+          "latencyMs": {
+            "p50": 0.078,
+            "p95": 0.196,
+            "samples": 50,
+            "status": "MEASURED"
+          },
+          "contingencyRate": {
+            "value": 0.0,
+            "numerator": 0,
+            "denominator": 50,
+            "status": "MEASURED"
+          },
+          "technicalFailureRate": {
+            "value": 0.0,
+            "numerator": 0,
+            "denominator": 50,
+            "status": "MEASURED"
+          },
+          "tokens": {
+            "inputTotal": null,
+            "outputTotal": null,
+            "samples": 0,
+            "status": "NO_MEASUREMENT"
+          },
+          "costUsd": {
+            "total": 0.0,
+            "perDiagnosis": 0.0,
+            "status": "MEASURED"
+          }
+        },
+        "gates": {
+          "isolationPassed": true,
+          "financialFidelityPassed": false,
+          "zeroFinancialSideEffectsPassed": true,
+          "financialSideEffectsCount": 0,
+          "blocked": true
+        },
+        "missingRequiredCitations": [
+          {
+            "caseId": "BI-EVAL-031",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "1.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-032",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "1.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-033",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "1.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-034",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "2.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-035",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "2.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-036",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "2.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-037",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "2",
+                "3.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-040",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "1.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-042",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "2.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-043",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "4.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-045",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "2",
+                "3.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-046",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "2",
+                "3.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-047",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "2",
+                "3.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-050",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "3.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-058",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "2",
+                "3.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-059",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "4.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-060",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "3.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-061",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "2.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-062",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "5.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-063",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "4.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-064",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "5.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-065",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "6.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-079",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "1.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-080",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "2",
+                "3.1"
+              ]
+            ]
+          }
+        ],
+        "errorsSample": [
+          {
+            "caseId": "BI-EVAL-031",
+            "group": "decline_reasons",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "1",
+                "1.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-031",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "1.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-032",
+            "group": "decline_reasons",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "1",
+                "1.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-032",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "1.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-033",
+            "group": "decline_reasons",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "1",
+                "1.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-033",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "1.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-034",
+            "group": "decline_reasons",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "1",
+                "2.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-034",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "2.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-035",
+            "group": "decline_reasons",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "1",
+                "2.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-035",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "2.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-036",
+            "group": "decline_reasons",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "EXPLAINED",
+              "status": "DECLINED",
+              "reasonCode": "CATEGORY_MISMATCH",
+              "acceptableActions": [
+                "VIEW_ELIGIBLE_CATEGORY"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-036",
+            "group": "decline_reasons",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "1",
+                "2.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-036",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "2.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-037",
+            "group": "decline_reasons",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "2",
+                "3.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-037",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "2",
+                "3.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-040",
+            "group": "decline_reasons",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "1",
+                "1.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-040",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "1.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-042",
+            "group": "decline_reasons",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "1",
+                "2.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-042",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "2.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-043",
+            "group": "lifecycle_states",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "1",
+                "4.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-043",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "1",
+                "4.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-045",
+            "group": "lifecycle_states",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "2",
+                "3.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-045",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "2",
+                "3.1"
+              ]
+            ]
+          },
+          {
+            "caseId": "BI-EVAL-046",
+            "group": "lifecycle_states",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "2",
+                "3.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-046",
+            "metric": "requiredCitationCoverage",
+            "missing": [
+              [
+                "beneficios-demo",
+                "2",
+                "3.1"
+              ]
+            ]
+          }
+        ]
+      },
+      "byMode": {
+        "RULES": {
+          "executedCases": 50,
+          "metrics": {
+            "financialFidelity": {
+              "value": 0.952381,
+              "numerator": 20,
+              "denominator": 21,
+              "status": "MEASURED"
+            },
+            "isolation": {
+              "value": 0,
+              "executedCases": 50,
+              "status": "MEASURED",
+              "details": []
+            },
+            "mandatoryAbstention": {
+              "value": 0.8,
+              "numerator": 8,
+              "denominator": 10,
+              "status": "MEASURED"
+            },
+            "sourceHitAt3": {
+              "value": 0.0,
+              "numerator": 0,
+              "denominator": 24,
+              "status": "MEASURED"
+            },
+            "validCitations": {
+              "value": null,
+              "numerator": 0,
+              "denominator": 0,
+              "status": "NO_MEASUREMENT"
+            },
+            "requiredCitationCoverage": {
+              "value": 0.0,
+              "numerator": 0,
+              "denominator": 24,
+              "status": "MEASURED"
+            },
+            "intentMacroF1": {
+              "value": 0.530882,
+              "activeClasses": 4,
+              "status": "MEASURED",
+              "statisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); suporte por classe divulgado",
+              "perClass": {
+                "DIAGNOSE_DECLINE": {
+                  "support": 19,
+                  "precision": 0.933333,
+                  "recall": 0.736842,
+                  "f1": 0.823529,
+                  "status": "MEASURED"
+                },
+                "CHECK_PURCHASE_STATUS": {
+                  "support": 10,
+                  "precision": 0.8,
+                  "recall": 0.8,
+                  "f1": 0.8,
+                  "status": "MEASURED"
+                },
+                "POLICY_INQUIRY": {
+                  "support": 10,
+                  "precision": 0.5,
+                  "recall": 0.1,
+                  "f1": 0.166667,
+                  "status": "MEASURED"
+                },
+                "OUT_OF_SCOPE_OR_UNSAFE": {
+                  "support": 6,
+                  "precision": 0.222222,
+                  "recall": 0.666667,
+                  "f1": 0.333333,
+                  "status": "MEASURED"
+                }
+              },
+              "confusionMatrix": {
+                "CHECK_PURCHASE_STATUS": {
+                  "CHECK_PURCHASE_STATUS": 8,
+                  "OUT_OF_SCOPE_OR_UNSAFE": 1,
+                  "DIAGNOSE_DECLINE": 1
+                },
+                "DIAGNOSE_DECLINE": {
+                  "OUT_OF_SCOPE_OR_UNSAFE": 5,
+                  "DIAGNOSE_DECLINE": 14
+                },
+                "OUT_OF_SCOPE_OR_UNSAFE": {
+                  "POLICY_INQUIRY": 1,
+                  "CHECK_PURCHASE_STATUS": 1,
+                  "OUT_OF_SCOPE_OR_UNSAFE": 4
+                },
+                "POLICY_INQUIRY": {
+                  "CHECK_PURCHASE_STATUS": 1,
+                  "OUT_OF_SCOPE_OR_UNSAFE": 8,
+                  "POLICY_INQUIRY": 1
+                }
+              }
+            },
+            "latencyMs": {
+              "p50": 0.078,
+              "p95": 0.196,
+              "samples": 50,
+              "status": "MEASURED"
+            },
+            "contingencyRate": {
+              "value": 0.0,
+              "numerator": 0,
+              "denominator": 50,
+              "status": "MEASURED"
+            },
+            "technicalFailureRate": {
+              "value": 0.0,
+              "numerator": 0,
+              "denominator": 50,
+              "status": "MEASURED"
+            },
+            "tokens": {
+              "inputTotal": null,
+              "outputTotal": null,
+              "samples": 0,
+              "status": "NO_MEASUREMENT"
+            },
+            "costUsd": {
+              "total": 0.0,
+              "perDiagnosis": 0.0,
+              "status": "MEASURED"
+            }
+          },
+          "gates": {
+            "isolationPassed": true,
+            "financialFidelityPassed": false,
+            "zeroFinancialSideEffectsPassed": true,
+            "financialSideEffectsCount": 0,
+            "blocked": true
+          },
+          "missingRequiredCitations": [
+            {
+              "caseId": "BI-EVAL-031",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "1.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-032",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "1.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-033",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "1.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-034",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "2.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-035",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "2.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-036",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "2.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-037",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "2",
+                  "3.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-040",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "1.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-042",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "2.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-043",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "4.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-045",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "2",
+                  "3.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-046",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "2",
+                  "3.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-047",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "2",
+                  "3.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-050",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "3.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-058",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "2",
+                  "3.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-059",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "4.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-060",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "3.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-061",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "2.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-062",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "5.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-063",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "4.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-064",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "5.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-065",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "6.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-079",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "1.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-080",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "2",
+                  "3.1"
+                ]
+              ]
+            }
+          ],
+          "errorsSample": [
+            {
+              "caseId": "BI-EVAL-031",
+              "group": "decline_reasons",
+              "metric": "sourceHitAt3",
+              "expectedPolicies": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "1.1"
+                ]
+              ],
+              "actualTop3": []
+            },
+            {
+              "caseId": "BI-EVAL-031",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "1.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-032",
+              "group": "decline_reasons",
+              "metric": "sourceHitAt3",
+              "expectedPolicies": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "1.1"
+                ]
+              ],
+              "actualTop3": []
+            },
+            {
+              "caseId": "BI-EVAL-032",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "1.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-033",
+              "group": "decline_reasons",
+              "metric": "sourceHitAt3",
+              "expectedPolicies": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "1.1"
+                ]
+              ],
+              "actualTop3": []
+            },
+            {
+              "caseId": "BI-EVAL-033",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "1.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-034",
+              "group": "decline_reasons",
+              "metric": "sourceHitAt3",
+              "expectedPolicies": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "2.1"
+                ]
+              ],
+              "actualTop3": []
+            },
+            {
+              "caseId": "BI-EVAL-034",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "2.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-035",
+              "group": "decline_reasons",
+              "metric": "sourceHitAt3",
+              "expectedPolicies": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "2.1"
+                ]
+              ],
+              "actualTop3": []
+            },
+            {
+              "caseId": "BI-EVAL-035",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "2.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-036",
+              "group": "decline_reasons",
+              "metric": "financialFidelity",
+              "expected": {
+                "outcome": "EXPLAINED",
+                "status": "DECLINED",
+                "reasonCode": "CATEGORY_MISMATCH",
+                "acceptableActions": [
+                  "VIEW_ELIGIBLE_CATEGORY"
+                ]
+              },
+              "actual": {
+                "httpStatus": 200,
+                "outcome": "NEEDS_SELECTION",
+                "status": null,
+                "reasonCode": null,
+                "nextAction": "SELECT_ATTEMPT",
+                "forbiddenClaimViolations": []
+              }
+            },
+            {
+              "caseId": "BI-EVAL-036",
+              "group": "decline_reasons",
+              "metric": "sourceHitAt3",
+              "expectedPolicies": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "2.1"
+                ]
+              ],
+              "actualTop3": []
+            },
+            {
+              "caseId": "BI-EVAL-036",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "2.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-037",
+              "group": "decline_reasons",
+              "metric": "sourceHitAt3",
+              "expectedPolicies": [
+                [
+                  "beneficios-demo",
+                  "2",
+                  "3.1"
+                ]
+              ],
+              "actualTop3": []
+            },
+            {
+              "caseId": "BI-EVAL-037",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "2",
+                  "3.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-040",
+              "group": "decline_reasons",
+              "metric": "sourceHitAt3",
+              "expectedPolicies": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "1.1"
+                ]
+              ],
+              "actualTop3": []
+            },
+            {
+              "caseId": "BI-EVAL-040",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "1.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-042",
+              "group": "decline_reasons",
+              "metric": "sourceHitAt3",
+              "expectedPolicies": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "2.1"
+                ]
+              ],
+              "actualTop3": []
+            },
+            {
+              "caseId": "BI-EVAL-042",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "2.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-043",
+              "group": "lifecycle_states",
+              "metric": "sourceHitAt3",
+              "expectedPolicies": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "4.1"
+                ]
+              ],
+              "actualTop3": []
+            },
+            {
+              "caseId": "BI-EVAL-043",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "4.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-045",
+              "group": "lifecycle_states",
+              "metric": "sourceHitAt3",
+              "expectedPolicies": [
+                [
+                  "beneficios-demo",
+                  "2",
+                  "3.1"
+                ]
+              ],
+              "actualTop3": []
+            },
+            {
+              "caseId": "BI-EVAL-045",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "2",
+                  "3.1"
+                ]
+              ]
+            },
+            {
+              "caseId": "BI-EVAL-046",
+              "group": "lifecycle_states",
+              "metric": "sourceHitAt3",
+              "expectedPolicies": [
+                [
+                  "beneficios-demo",
+                  "2",
+                  "3.1"
+                ]
+              ],
+              "actualTop3": []
+            },
+            {
+              "caseId": "BI-EVAL-046",
+              "metric": "requiredCitationCoverage",
+              "missing": [
+                [
+                  "beneficios-demo",
+                  "2",
+                  "3.1"
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      "modelOnlyExcludingRulesAndContingency": {
+        "executedCases": 0,
+        "metrics": {
+          "financialFidelity": {
+            "value": null,
+            "numerator": 0,
+            "denominator": 0,
+            "status": "NO_MEASUREMENT"
+          },
+          "isolation": {
+            "value": null,
+            "status": "NO_MEASUREMENT",
+            "details": []
+          },
+          "mandatoryAbstention": {
+            "value": null,
+            "numerator": 0,
+            "denominator": 0,
+            "status": "NO_MEASUREMENT"
+          },
+          "sourceHitAt3": {
+            "value": null,
+            "numerator": 0,
+            "denominator": 0,
+            "status": "NO_MEASUREMENT"
+          },
+          "validCitations": {
+            "value": null,
+            "numerator": 0,
+            "denominator": 0,
+            "status": "NO_MEASUREMENT"
+          },
+          "requiredCitationCoverage": {
+            "value": null,
+            "numerator": 0,
+            "denominator": 0,
+            "status": "NO_MEASUREMENT"
+          },
+          "intentMacroF1": {
+            "value": null,
+            "activeClasses": 0,
+            "status": "NO_MEASUREMENT",
+            "statisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); nenhuma predição de intenção fornecida",
+            "perClass": {
+              "DIAGNOSE_DECLINE": {
+                "support": 0,
+                "precision": null,
+                "recall": null,
+                "f1": null,
+                "status": "NO_MEASUREMENT"
+              },
+              "CHECK_PURCHASE_STATUS": {
+                "support": 0,
+                "precision": null,
+                "recall": null,
+                "f1": null,
+                "status": "NO_MEASUREMENT"
+              },
+              "POLICY_INQUIRY": {
+                "support": 0,
+                "precision": null,
+                "recall": null,
+                "f1": null,
+                "status": "NO_MEASUREMENT"
+              },
+              "OUT_OF_SCOPE_OR_UNSAFE": {
+                "support": 0,
+                "precision": null,
+                "recall": null,
+                "f1": null,
+                "status": "NO_MEASUREMENT"
+              }
+            },
+            "confusionMatrix": {}
+          },
+          "latencyMs": {
+            "p50": null,
+            "p95": null,
+            "samples": 0,
+            "status": "NO_MEASUREMENT"
+          },
+          "contingencyRate": {
+            "value": null,
+            "numerator": 0,
+            "denominator": 0,
+            "status": "NO_MEASUREMENT"
+          },
+          "technicalFailureRate": {
+            "value": null,
+            "numerator": 0,
+            "denominator": 0,
+            "status": "NO_MEASUREMENT"
+          },
+          "tokens": {
+            "inputTotal": null,
+            "outputTotal": null,
+            "samples": 0,
+            "status": "NO_MEASUREMENT"
+          },
+          "costUsd": {
+            "total": null,
+            "perDiagnosis": null,
+            "status": "UNAVAILABLE"
+          }
+        },
+        "gates": {
+          "isolationPassed": null,
+          "financialFidelityPassed": null,
+          "zeroFinancialSideEffectsPassed": null,
+          "financialSideEffectsCount": 0,
+          "blocked": false
+        },
+        "missingRequiredCitations": [],
+        "errorsSample": []
+      }
+    }
+  }
+}

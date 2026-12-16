@@ -1,0 +1,21 @@
+2026-12-16T13:57:52.502960+00:00
+25da4d886163a0113b98d05f2a61683771fd64f1
+6717189a87a64bf71a0814619645ff106d766e6fc6de030d5d5871a51f29d463  cases.jsonl (lacrado)
+e3b57f76addde6f2b0cccd64ddd570d5dff5951ba11fa11c91cf23c10feed2b8  scenarios.json (lacrado)
+28d58323af55ba22fd83d6b3487e31189a6e6bc27f56022faeaf1c7df6aeb314  build_v6.py (lacrado)
+NAME                   ID              SIZE      MODIFIED     
+embeddinggemma:300m    85462619ee72    621 MB    13 hours ago    
+qwen2.5:7b-instruct    845dbda0ea48    4.7 GB    16 hours ago    
+
+Mac16,1
+25769803776
+Apple M4
+
+macOS-27.2.1-arm64-arm-64bit-Mach-O
+10:57  up 5 days,  1:36, 1 user, load averages: 4.47 13.97 14.31
+
+Parâmetros: --split test --allow-frozen-test; A,B 1x; C --c-mode live (sem --live-explanation) 3x; timeout 8000 ms; qwen2.5:7b-instruct; Ollama 127.0.0.1:11434; custo externo 0.
+Aquecimento: 1 geração curta antes de C1. {"models":[{"name":"qwen2.5:7b-instruct","model":"qwen2.5:7b-instruct","size":4647592917,"digest":"845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e","details":{"parent_model":"","format":"gguf","family":"qwen2","families":["qwen2"],"parameter_size":"7.6B","quantization_level":"Q4_K_M"},"expires_at":"2026-12-16T11:02:57.305417-03:00","size_vram":4647592917,"context_length":4096,"runner":"llamacpp"}]}
+2026-12-16T13:59:38.479287+00:00
+10:59  up 5 days,  1:38, 1 user, load averages: 3.41 10.70 12.99
+

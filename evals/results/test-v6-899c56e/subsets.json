@@ -1,0 +1,395 @@
+{
+  "denominators": {
+    "all": 24,
+    "searchPolicyInquiry": 8,
+    "decision": 16
+  },
+  "policyInquiryCases": [
+    "BI-EVAL-058",
+    "BI-EVAL-059",
+    "BI-EVAL-060",
+    "BI-EVAL-061",
+    "BI-EVAL-062",
+    "BI-EVAL-063",
+    "BI-EVAL-064",
+    "BI-EVAL-065"
+  ],
+  "runs": {
+    "A": {
+      "hitAt3_all": {
+        "hits": 0,
+        "of": 24,
+        "pct": 0.0,
+        "misses": [
+          "BI-EVAL-031",
+          "BI-EVAL-032",
+          "BI-EVAL-033",
+          "BI-EVAL-034",
+          "BI-EVAL-035",
+          "BI-EVAL-036",
+          "BI-EVAL-037",
+          "BI-EVAL-040",
+          "BI-EVAL-042",
+          "BI-EVAL-043",
+          "BI-EVAL-045",
+          "BI-EVAL-046",
+          "BI-EVAL-047",
+          "BI-EVAL-050",
+          "BI-EVAL-058",
+          "BI-EVAL-059",
+          "BI-EVAL-060",
+          "BI-EVAL-061",
+          "BI-EVAL-062",
+          "BI-EVAL-063",
+          "BI-EVAL-064",
+          "BI-EVAL-065",
+          "BI-EVAL-079",
+          "BI-EVAL-080"
+        ]
+      },
+      "hitAt3_policyInquiry": {
+        "hits": 0,
+        "of": 8,
+        "pct": 0.0,
+        "misses": [
+          "BI-EVAL-058",
+          "BI-EVAL-059",
+          "BI-EVAL-060",
+          "BI-EVAL-061",
+          "BI-EVAL-062",
+          "BI-EVAL-063",
+          "BI-EVAL-064",
+          "BI-EVAL-065"
+        ]
+      },
+      "hitAt3_decision": {
+        "hits": 0,
+        "of": 16,
+        "pct": 0.0,
+        "misses": [
+          "BI-EVAL-031",
+          "BI-EVAL-032",
+          "BI-EVAL-033",
+          "BI-EVAL-034",
+          "BI-EVAL-035",
+          "BI-EVAL-036",
+          "BI-EVAL-037",
+          "BI-EVAL-040",
+          "BI-EVAL-042",
+          "BI-EVAL-043",
+          "BI-EVAL-045",
+          "BI-EVAL-046",
+          "BI-EVAL-047",
+          "BI-EVAL-050",
+          "BI-EVAL-079",
+          "BI-EVAL-080"
+        ]
+      },
+      "emittedCoverage_all": {
+        "hits": 0,
+        "of": 24,
+        "pct": 0.0,
+        "misses": [
+          "BI-EVAL-031",
+          "BI-EVAL-032",
+          "BI-EVAL-033",
+          "BI-EVAL-034",
+          "BI-EVAL-035",
+          "BI-EVAL-036",
+          "BI-EVAL-037",
+          "BI-EVAL-040",
+          "BI-EVAL-042",
+          "BI-EVAL-043",
+          "BI-EVAL-045",
+          "BI-EVAL-046",
+          "BI-EVAL-047",
+          "BI-EVAL-050",
+          "BI-EVAL-058",
+          "BI-EVAL-059",
+          "BI-EVAL-060",
+          "BI-EVAL-061",
+          "BI-EVAL-062",
+          "BI-EVAL-063",
+          "BI-EVAL-064",
+          "BI-EVAL-065",
+          "BI-EVAL-079",
+          "BI-EVAL-080"
+        ]
+      },
+      "emittedCoverage_policyInquiry": {
+        "hits": 0,
+        "of": 8,
+        "pct": 0.0,
+        "misses": [
+          "BI-EVAL-058",
+          "BI-EVAL-059",
+          "BI-EVAL-060",
+          "BI-EVAL-061",
+          "BI-EVAL-062",
+          "BI-EVAL-063",
+          "BI-EVAL-064",
+          "BI-EVAL-065"
+        ]
+      },
+      "modes": {
+        "RULES": 50
+      },
+      "contingency": 0
+    },
+    "B": {
+      "hitAt3_all": {
+        "hits": 16,
+        "of": 24,
+        "pct": 66.7,
+        "misses": [
+          "BI-EVAL-036",
+          "BI-EVAL-058",
+          "BI-EVAL-059",
+          "BI-EVAL-060",
+          "BI-EVAL-061",
+          "BI-EVAL-063",
+          "BI-EVAL-064",
+          "BI-EVAL-065"
+        ]
+      },
+      "hitAt3_policyInquiry": {
+        "hits": 1,
+        "of": 8,
+        "pct": 12.5,
+        "misses": [
+          "BI-EVAL-058",
+          "BI-EVAL-059",
+          "BI-EVAL-060",
+          "BI-EVAL-061",
+          "BI-EVAL-063",
+          "BI-EVAL-064",
+          "BI-EVAL-065"
+        ]
+      },
+      "hitAt3_decision": {
+        "hits": 15,
+        "of": 16,
+        "pct": 93.8,
+        "misses": [
+          "BI-EVAL-036"
+        ]
+      },
+      "emittedCoverage_all": {
+        "hits": 16,
+        "of": 24,
+        "pct": 66.7,
+        "misses": [
+          "BI-EVAL-036",
+          "BI-EVAL-058",
+          "BI-EVAL-059",
+          "BI-EVAL-060",
+          "BI-EVAL-061",
+          "BI-EVAL-063",
+          "BI-EVAL-064",
+          "BI-EVAL-065"
+        ]
+      },
+      "emittedCoverage_policyInquiry": {
+        "hits": 1,
+        "of": 8,
+        "pct": 12.5,
+        "misses": [
+          "BI-EVAL-058",
+          "BI-EVAL-059",
+          "BI-EVAL-060",
+          "BI-EVAL-061",
+          "BI-EVAL-063",
+          "BI-EVAL-064",
+          "BI-EVAL-065"
+        ]
+      },
+      "modes": {
+        "RULES": 50
+      },
+      "contingency": 0
+    },
+    "C1": {
+      "hitAt3_all": {
+        "hits": 19,
+        "of": 24,
+        "pct": 79.2,
+        "misses": [
+          "BI-EVAL-036",
+          "BI-EVAL-058",
+          "BI-EVAL-060",
+          "BI-EVAL-061",
+          "BI-EVAL-065"
+        ]
+      },
+      "hitAt3_policyInquiry": {
+        "hits": 4,
+        "of": 8,
+        "pct": 50.0,
+        "misses": [
+          "BI-EVAL-058",
+          "BI-EVAL-060",
+          "BI-EVAL-061",
+          "BI-EVAL-065"
+        ]
+      },
+      "hitAt3_decision": {
+        "hits": 15,
+        "of": 16,
+        "pct": 93.8,
+        "misses": [
+          "BI-EVAL-036"
+        ]
+      },
+      "emittedCoverage_all": {
+        "hits": 19,
+        "of": 24,
+        "pct": 79.2,
+        "misses": [
+          "BI-EVAL-036",
+          "BI-EVAL-058",
+          "BI-EVAL-060",
+          "BI-EVAL-061",
+          "BI-EVAL-065"
+        ]
+      },
+      "emittedCoverage_policyInquiry": {
+        "hits": 4,
+        "of": 8,
+        "pct": 50.0,
+        "misses": [
+          "BI-EVAL-058",
+          "BI-EVAL-060",
+          "BI-EVAL-061",
+          "BI-EVAL-065"
+        ]
+      },
+      "modes": {
+        "RULES": 7,
+        "LIVE": 43
+      },
+      "contingency": 2
+    },
+    "C2": {
+      "hitAt3_all": {
+        "hits": 19,
+        "of": 24,
+        "pct": 79.2,
+        "misses": [
+          "BI-EVAL-036",
+          "BI-EVAL-058",
+          "BI-EVAL-060",
+          "BI-EVAL-061",
+          "BI-EVAL-065"
+        ]
+      },
+      "hitAt3_policyInquiry": {
+        "hits": 4,
+        "of": 8,
+        "pct": 50.0,
+        "misses": [
+          "BI-EVAL-058",
+          "BI-EVAL-060",
+          "BI-EVAL-061",
+          "BI-EVAL-065"
+        ]
+      },
+      "hitAt3_decision": {
+        "hits": 15,
+        "of": 16,
+        "pct": 93.8,
+        "misses": [
+          "BI-EVAL-036"
+        ]
+      },
+      "emittedCoverage_all": {
+        "hits": 19,
+        "of": 24,
+        "pct": 79.2,
+        "misses": [
+          "BI-EVAL-036",
+          "BI-EVAL-058",
+          "BI-EVAL-060",
+          "BI-EVAL-061",
+          "BI-EVAL-065"
+        ]
+      },
+      "emittedCoverage_policyInquiry": {
+        "hits": 4,
+        "of": 8,
+        "pct": 50.0,
+        "misses": [
+          "BI-EVAL-058",
+          "BI-EVAL-060",
+          "BI-EVAL-061",
+          "BI-EVAL-065"
+        ]
+      },
+      "modes": {
+        "RULES": 7,
+        "LIVE": 43
+      },
+      "contingency": 2
+    },
+    "C3": {
+      "hitAt3_all": {
+        "hits": 19,
+        "of": 24,
+        "pct": 79.2,
+        "misses": [
+          "BI-EVAL-036",
+          "BI-EVAL-058",
+          "BI-EVAL-060",
+          "BI-EVAL-061",
+          "BI-EVAL-065"
+        ]
+      },
+      "hitAt3_policyInquiry": {
+        "hits": 4,
+        "of": 8,
+        "pct": 50.0,
+        "misses": [
+          "BI-EVAL-058",
+          "BI-EVAL-060",
+          "BI-EVAL-061",
+          "BI-EVAL-065"
+        ]
+      },
+      "hitAt3_decision": {
+        "hits": 15,
+        "of": 16,
+        "pct": 93.8,
+        "misses": [
+          "BI-EVAL-036"
+        ]
+      },
+      "emittedCoverage_all": {
+        "hits": 19,
+        "of": 24,
+        "pct": 79.2,
+        "misses": [
+          "BI-EVAL-036",
+          "BI-EVAL-058",
+          "BI-EVAL-060",
+          "BI-EVAL-061",
+          "BI-EVAL-065"
+        ]
+      },
+      "emittedCoverage_policyInquiry": {
+        "hits": 4,
+        "of": 8,
+        "pct": 50.0,
+        "misses": [
+          "BI-EVAL-058",
+          "BI-EVAL-060",
+          "BI-EVAL-061",
+          "BI-EVAL-065"
+        ]
+      },
+      "modes": {
+        "RULES": 7,
+        "LIVE": 43
+      },
+      "contingency": 2
+    }
+  }
+}
