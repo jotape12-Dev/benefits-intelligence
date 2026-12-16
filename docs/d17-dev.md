@@ -14,8 +14,19 @@ A verificação do conjunto local das correções passou em 120 comparações, 3
 
 ## Próximos passos
 
-Registrar a retirada das duas adaptações da busca textual, a cobertura das citações obrigatórias e os números finais. Pendência conhecida em BI-EVAL-019, que cita §2.4 embora recupere §2.1 no top 3. Solicitar revisão independente por Mira via CTO.
+Registrar a cobertura das citações obrigatórias e os números finais. Pendência conhecida em BI-EVAL-019, que cita §2.4 embora recupere §2.1 no top 3. Solicitar revisão independente por Mira via CTO.
 
 ## Datas
 
 Após a paridade em `2ead7bc`, a guarda D9 mantém contradição por padrão. A exceção exige uma ligação curta com outro evento, como cancelamento ou estorno. Há testes sintéticos para data ambígua, compra, oração relativa e evento posterior. O valor segue verificado separadamente. Elipses ou locuções longas ainda podem levar a pedidos de confirmação desnecessários. A bateria privada de Mira precisa de nova revisão.
+
+## Recuperação no dev
+
+FTS voltou à implementação de `3078577`, sem remover meses da pontuação nem acrescentar o sinônimo calibrado. Os limiares continuam iguais. A comparação usa as 22 perguntas de política de `dd25a70` diretamente no repositório com a vigência indicada. No dev original mantém a rota de B e troca a busca.
+
+| Método | Hit@3 dev | Abstenção dev | Hit@1 dev-v2 | Hit@3 dev-v2 | Sem fonte dev-v2 |
+|---|---:|---:|---:|---:|---:|
+| FTS escolhido | 11/11 | 6/6 | 14/20 | 18/20 | 2/2 |
+| FTS + EmbeddingGemma | 11/11 | 5/6 | 18/20 | 20/20 | 0/2 |
+
+O híbrido usa EmbeddingGemma 300M local (`85462619ee72`, 768 dimensões), cosseno no pgvector e RRF. Foi descartado porque trouxe fontes indevidas nos dois controles sem cobertura e em BI-EVAL-022.
