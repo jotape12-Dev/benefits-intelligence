@@ -1,14 +1,20 @@
 {
   "datasetVersion": "3.0.0",
   "testTrackVersion": "test-v5",
-  "status": "READY_FOR_INDEPENDENT_REVIEW",
-  "frozenTestAt": null,
+  "status": "FROZEN",
+  "frozenTestAt": "2026-12-16T01:22:00Z",
   "reviewedBy": [
     "mira-code-reviewer (test-v1 @ 30782d3)",
     "cto-decision-j1 (v2)",
     "mira-code-reviewer (test-v3 @ 0def20f)",
     "mira-code-reviewer (test-v4 @ 1147c16)",
-    "qa-lead-prova (test-v5 sob D17, aguardando revisão independente da Mira)"
+    "mira-code-reviewer (test-v5 @ 1c23b5f — APROVADO para congelar)"
+  ],
+  "reviewNotesAndLimitations": [
+    "MÉDIA (cobertura): nos casos com data relativa (hoje/ontem/anteontem) e tentativa, a data refere-se à própria compra; o v5 não mede o defeito de data relativa de evento posterior à compra observado no BI-EVAL-045 do v4 (declarar no relatório).",
+    "MÉDIA (processo): branch feat/eval-test-v5 e tag eval-test-v5 ficam no repositório compartilhado; registrar commit de código congelado antes da execução única e conferir ausência de acesso pelos autores.",
+    "BAIXA (comparabilidade): casos com requiredEvidence POLICY passam de 16 (v4) para 27 (v5), tornando Hit@3 não diretamente comparável entre v4 e v5.",
+    "BAIXA (runner/filtros): BI-EVAL-060 usa semanticFilters.localDate do runner (não exposto na API); RUN-1 (422 mapeado para 200) permanece aplicável e deve constar no relatório."
   ],
   "casesFile": "cases.jsonl",
   "sha256": "0e8a6cfeefe21348d9e8a998fb5679524f7fbef4370cf970173bf9c80e53edfa",
