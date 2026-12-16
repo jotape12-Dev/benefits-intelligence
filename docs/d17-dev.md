@@ -14,7 +14,7 @@ A verificação do conjunto local das correções passou em 120 comparações, 3
 
 ## Próximos passos
 
-Registrar a cobertura das citações obrigatórias e os números finais. Pendência conhecida em BI-EVAL-019, que cita §2.4 embora recupere §2.1 no top 3. Solicitar revisão independente por Mira via CTO.
+Registrar os números finais. Pendência conhecida em BI-EVAL-019, que cita §2.4 embora recupere §2.1 no top 3. Solicitar revisão independente por Mira via CTO.
 
 ## Datas
 
@@ -30,3 +30,7 @@ FTS voltou à implementação de `3078577`, sem remover meses da pontuação nem
 | FTS + EmbeddingGemma | 11/11 | 5/6 | 18/20 | 20/20 | 0/2 |
 
 O híbrido usa EmbeddingGemma 300M local (`85462619ee72`, 768 dimensões), cosseno no pgvector e RRF. Foi descartado porque trouxe fontes indevidas nos dois controles sem cobertura e em BI-EVAL-022.
+
+## Cobertura
+
+`requiredCitationCoverage` conta as fontes obrigatórias efetivamente citadas e válidas por documento, versão e seção. `missingRequiredCitations` lista lacunas por caso em JSON e no relatório. O critério de bloqueio permanece inalterado. B e C emitem fonte nos 11 casos obrigatórios e acertam 10/11, incluindo 6/6 diagnósticos com causa. Em BI-EVAL-019 a primeira seção recuperada difere da exigida. A validade das 17 citações emitidas verifica identificação e vigência. A sustentação do texto exige revisão humana.

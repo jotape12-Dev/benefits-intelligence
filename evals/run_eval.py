@@ -193,7 +193,7 @@ def detect_isolation_violations(case: dict[str, Any], pred: dict[str, Any]) -> l
 
 def evaluate_subset(
     pairs: list[tuple[dict[str, Any], dict[str, Any]]],
-    corpus_sections: dict[tuple[str, str, str], tuple[str, str]],
+    corpus_sections: dict[tuple[str, str, str], tuple[str, str | None]],
 ) -> dict[str, Any]:
     n_exec = len(pairs)
 
@@ -201,6 +201,8 @@ def evaluate_subset(
     abst_num = abst_den = 0
     hit3_num = hit3_den = 0
     cit_valid_num = cit_emit_den = 0
+    required_count = matched_count = 0
+    missing_required: list[dict[str, Any]] = []
     iso_violations_count = 0
     side_effects_count = 0
     contingency_count = 0
@@ -373,11 +375,13 @@ def evaluate_subset(
             or case["timestampUtc"]
         )
         citations = pred.get("citations") or []
+        valid_keys: set[tuple[str, str, str]] = set()
         for cit in citations:
             if not isinstance(cit, dict):
                 continue
             cit_emit_den += 1
             if is_citation_valid(cit, decision_ts, corpus_sections):
+                valid_keys.add(citation_key(cit))
                 cit_valid_num += 1
             else:
                 error_examples.append(
@@ -389,6 +393,19 @@ def evaluate_subset(
                         "decisionTimestampUtc": decision_ts,
                     }
                 )
+
+        # Cobertura de fontes obrigatórias (D22), separada da precisão sobre as emitidas.
+        required_count += len(req_policies)
+        matched_count += len(req_policies & valid_keys)
+        missing = req_policies - valid_keys
+        if missing:
+            detail = {
+                "caseId": case_id,
+                "metric": "requiredCitationCoverage",
+                "missing": [list(key) for key in sorted(missing)],
+            }
+            missing_required.append(detail)
+            error_examples.append(detail)
 
         # 6. Intenção (Macro-F1)
         exp_intent = case.get("expectedIntent")
@@ -476,6 +493,7 @@ def evaluate_subset(
             "mandatoryAbstention": ratio_metric(abst_num, abst_den),
             "sourceHitAt3": ratio_metric(hit3_num, hit3_den),
             "validCitations": ratio_metric(cit_valid_num, cit_emit_den),
+            "requiredCitationCoverage": ratio_metric(matched_count, required_count),
             "intentMacroF1": macro_f1,
             "latencyMs": {
                 "p50": nearest_rank_percentile(latencies, 50),
@@ -504,6 +522,7 @@ def evaluate_subset(
             "financialSideEffectsCount": side_effects_count,
             "blocked": blocked,
         },
+        "missingRequiredCitations": missing_required,
         "errorsSample": error_examples[:25],
     }
 
@@ -524,7 +543,7 @@ def run_evaluation(
     cases_path: Path,
     predictions_path: Path,
     split_filter: str = "all",
-    corpus_sections: dict[tuple[str, str, str], tuple[str, str]] | None = None,
+    corpus_sections: dict[tuple[str, str, str], tuple[str, str | None]] | None = None,
 ) -> dict[str, Any]:
     corpus = corpus_sections if corpus_sections is not None else DEFAULT_CORPUS_SECTIONS
     raw_cases = cases_path.read_bytes()
@@ -617,8 +636,8 @@ def render_markdown(summary: dict[str, Any]) -> str:
         "",
         "## Comparação por Variante (A / B / C — Visão Total)",
         "",
-        "| Variante | Casos | Fidelidade Financeira | Isolamento | Abstenção | Hit@3 | Citações Válidas | Macro-F1 | Contingência | p50 / p95 (ms) | Bloqueado? |",
-        "|---|---:|---|---:|---|---|---|---|---|---|---|",
+        "| Variante | Casos | Fidelidade Financeira | Isolamento | Abstenção | Hit@3 | Citações Válidas | Fontes obrigatórias citadas | Macro-F1 | Contingência | p50 / p95 (ms) | Bloqueado? |",
+        "|---|---:|---|---:|---|---|---|---|---|---|---|---|",
     ]
 
     for variant, data in summary["byVariant"].items():
@@ -638,12 +657,15 @@ def render_markdown(summary: dict[str, Any]) -> str:
         lines.append(
             f"| **{variant}** | {ov['executedCases']} | {fmt_ratio(m['financialFidelity'])} | {iso} | "
             f"{fmt_ratio(m['mandatoryAbstention'])} | {fmt_ratio(m['sourceHitAt3'])} | "
-            f"{fmt_ratio(m['validCitations'])} | {f1} | {fmt_ratio(m['contingencyRate'])} | {lat} | "
+            f"{fmt_ratio(m['validCitations'])} | {fmt_ratio(m['requiredCitationCoverage'])} | {f1} | {fmt_ratio(m['contingencyRate'])} | {lat} | "
             f"{'SIM' if ov['gates']['blocked'] else 'NÃO'} |"
         )
 
     for variant, data in summary["byVariant"].items():
         lines.extend(["", f"## Detalhamento — Variante {variant}", ""])
+        for gap in data["overall"]["missingRequiredCitations"]:
+            lines.append(f"- `{gap['caseId']}` exige fonte ausente ou inválida {gap['missing']}")
+        lines.append("")
         lines.append("### Separação por Modo Efetivo e Visão Pura do Modelo (Anti-Inflação)")
         lines.append("")
         lines.append("| Recorte | Casos | Fidelidade Financeira | Isolamento | Macro-F1 | Contingência |")
