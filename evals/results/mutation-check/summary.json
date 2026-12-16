@@ -1,0 +1,150 @@
+{
+  "casesRequiringMutatedSource": [
+    "BI-EVAL-001",
+    "BI-EVAL-002",
+    "BI-EVAL-019"
+  ],
+  "casesUsingMutatedFixture": [
+    "BI-EVAL-001",
+    "BI-EVAL-002"
+  ],
+  "checks": {
+    "baselinePasses": true,
+    "fixtureMutationDetected": true,
+    "repositoryUnchanged": true,
+    "revertedEqualsBaseline": true,
+    "sourceMutationDetected": true
+  },
+  "codeCommit": "a800ca095937abb144b723a5a3bbc252e448d1a0",
+  "guardedFilesSha256": "bc26124b5d67c65d95668ea3504ec299e25992cb4e13621e0d59ebc5fe298201",
+  "mutations": {
+    "fixtureCategory": "cenário A: walletCategory := acceptedCategory, Java simulado registra APPROVED",
+    "sourceVersion": "beneficios-demo_v1_s2.1_categorias.md: version 1 -> 9 em cópia do corpus"
+  },
+  "passed": true,
+  "phases": {
+    "baseline": {
+      "blocked": false,
+      "financialFailures": [],
+      "metrics": {
+        "financialFidelity": {
+          "denominator": 14,
+          "numerator": 14,
+          "value": 1.0
+        },
+        "requiredCitationCoverage": {
+          "denominator": 11,
+          "numerator": 11,
+          "value": 1.0
+        },
+        "sourceHitAt3": {
+          "denominator": 11,
+          "numerator": 11,
+          "value": 1.0
+        },
+        "validCitations": {
+          "denominator": 17,
+          "numerator": 17,
+          "value": 1.0
+        }
+      },
+      "migrationsAppliedOnCleanDb": 3,
+      "sourceMisses": []
+    },
+    "fixtureCategory": {
+      "blocked": true,
+      "financialFailures": [
+        "BI-EVAL-001",
+        "BI-EVAL-002"
+      ],
+      "metrics": {
+        "financialFidelity": {
+          "denominator": 14,
+          "numerator": 12,
+          "value": 0.857143
+        },
+        "requiredCitationCoverage": {
+          "denominator": 11,
+          "numerator": 9,
+          "value": 0.818182
+        },
+        "sourceHitAt3": {
+          "denominator": 11,
+          "numerator": 9,
+          "value": 0.818182
+        },
+        "validCitations": {
+          "denominator": 15,
+          "numerator": 15,
+          "value": 1.0
+        }
+      },
+      "migrationsAppliedOnCleanDb": 3,
+      "sourceMisses": [
+        "BI-EVAL-001",
+        "BI-EVAL-002"
+      ]
+    },
+    "reverted": {
+      "blocked": false,
+      "financialFailures": [],
+      "metrics": {
+        "financialFidelity": {
+          "denominator": 14,
+          "numerator": 14,
+          "value": 1.0
+        },
+        "requiredCitationCoverage": {
+          "denominator": 11,
+          "numerator": 11,
+          "value": 1.0
+        },
+        "sourceHitAt3": {
+          "denominator": 11,
+          "numerator": 11,
+          "value": 1.0
+        },
+        "validCitations": {
+          "denominator": 17,
+          "numerator": 17,
+          "value": 1.0
+        }
+      },
+      "migrationsAppliedOnCleanDb": 3,
+      "sourceMisses": []
+    },
+    "sourceVersion": {
+      "blocked": false,
+      "financialFailures": [],
+      "metrics": {
+        "financialFidelity": {
+          "denominator": 14,
+          "numerator": 14,
+          "value": 1.0
+        },
+        "requiredCitationCoverage": {
+          "denominator": 11,
+          "numerator": 8,
+          "value": 0.727273
+        },
+        "sourceHitAt3": {
+          "denominator": 11,
+          "numerator": 8,
+          "value": 0.727273
+        },
+        "validCitations": {
+          "denominator": 17,
+          "numerator": 17,
+          "value": 1.0
+        }
+      },
+      "migrationsAppliedOnCleanDb": 3,
+      "sourceMisses": [
+        "BI-EVAL-001",
+        "BI-EVAL-002",
+        "BI-EVAL-019"
+      ]
+    }
+  },
+  "procedure": "evals/mutation_fixture_check.py (variante B, split dev, Java simulado)"
+}

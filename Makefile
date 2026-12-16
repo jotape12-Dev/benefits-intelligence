@@ -6,7 +6,7 @@ COMPOSE := $(shell if docker compose version >/dev/null 2>&1; then echo docker c
 PROJECT := intelligence-$(shell pwd | cksum | cut -d' ' -f1)
 STACK := $(COMPOSE) -p $(PROJECT) -f compose.yaml
 
-.PHONY: install doctor up down test seed test-integration eval-offline eval-live demo
+.PHONY: install doctor up down test test-db mutation-check ci seed test-integration eval-offline eval-live demo
 install:
 	python3 -m venv .venv
 	$(PY) -m pip install --require-hashes --no-deps -r requirements.lock -r requirements-dev.lock
@@ -40,6 +40,19 @@ test:
 	$(PY) -m ruff check app scripts tests
 	$(PY) -m mypy app scripts tests
 	$(PY) -m pytest
+
+# PostgreSQL temporário (Docker): integração, migrações em banco limpo e paridade.
+test-db:
+	@test -x $(PY) || { echo "Execute make install." >&2; exit 1; }
+	$(PY) -m scripts.test_db
+
+# Mutação de fixture e de fonte no ambiente de teste; salva resultado agregado.
+mutation-check:
+	@test -x $(PY) || { echo "Execute make install." >&2; exit 1; }
+	$(PY) -m evals.mutation_fixture_check
+
+# Tudo o que roda sem Java, sem Ollama e sem rede além do Docker.
+ci: test test-db eval-offline mutation-check
 
 .PHONY: seed-financial test-confirmation
 seed seed-financial demo test-integration test-confirmation: compose-check

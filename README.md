@@ -138,8 +138,24 @@ Para executar o Python fora do Compose, ajuste `DB_HOST`, `DB_PORT`, `DB_NAME`,
 `DB_USER` e `DB_PASSWORD_FILE` para um banco de testes com pgvector. A senha
 fica em arquivo local. O Compose mantém o banco isolado e os padrões internos.
 
-`make test` executa Ruff, mypy estrito e pytest. A CI local também descreve
-um teste de saúde com PostgreSQL.
+`make test` executa Ruff, mypy estrito e pytest em `tests/unit`, `tests/m5`,
+`tests/m6` e `evals`. O Ruff e o mypy ainda não cobrem `evals/`. Com Docker ativo:
+
+| Alvo | O que cobre |
+|---|---|
+| `make test-db` | PostgreSQL temporário com pgvector: integração da busca, migrações em banco limpo e reaplicação, vigência e paridade API x executor (variante B) |
+| `make eval-offline` | Avaliação determinística do split dev (A, B e C em replay) |
+| `make mutation-check` | Executa o produto (B) no dev, troca a categoria da fixture do cenário A e, depois, a versão da seção 2.1 numa cópia do corpus. Confere que as duas mudanças são detectadas, que o repositório não mudou e que a reversão reproduz a base. Grava o resultado agregado em `evals/results/mutation-check/summary.json` |
+| `make ci` | Os quatro alvos acima, na ordem da CI |
+
+`evals/run_mutation_check.py` continua como autoteste do avaliador: ele adultera predições, não o produto.
+
+A CI (`.github/workflows/python.yml`) roda `make test`, `test-db`, `eval-offline`
+e `mutation-check`, além da saúde com `up-python`. Ficam fora dela:
+
+- `test-integration`, `demo` e `demo-full`, porque exigem o clone Java M1 (`dbc956c`), que não está publicado;
+- `eval-live`, a paridade C e o E2E de política (`POLICY_E2E`), porque exigem Ollama com um modelo de 4,7 GB;
+- o iOS, que exige macOS e Xcode.
 
 ## Avaliação de desenvolvimento
 
