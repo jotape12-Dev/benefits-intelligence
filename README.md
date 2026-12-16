@@ -1,41 +1,52 @@
-# Benefits Intelligence · diagnóstico local M2
+# Benefits Intelligence
 
-A API FastAPI consulta as tentativas autorizadas do colaborador no Java e
-explica a decisão registrada. O modo RULES usa mensagens fixas, sem provedor.
-Use somente usuários e valores fictícios nesta stack.
+Uma recusa pode não aparecer no extrato. Esta demonstração explica a tentativa registrada pelo [Java](https://github.com/jotape12-Dev/beneficios-api) e permite investigar sinais agregados de uma rede fictícia. A FastAPI consulta o Java como titular, seleciona evidências e cita regulamentos sintéticos. O painel local tem autenticação própria. O [cliente iOS](https://github.com/jotape12-Dev/beneficios-ios) fica em outro repositório e é opcional para a demo HTTP.
 
-## Reprodução com M1
+[Descoberta M0](docs/discovery.md) · [Decisões](docs/decisions-m0.md) · [Operação e falhas](docs/runbook.md) · [Validação e limites](docs/product-validation.md)
 
-Requisitos para macOS ou Linux com Python 3.15, JDK 17, Git, Make, Docker,
-Compose v2 com `up --wait` e um clone local da API Java com o commit abaixo.
-O Makefile prefere `docker compose` e aceita `docker-compose` em `.venv/bin`
-ou no PATH. A primeira instalação precisa de rede. O Maven Wrapper roda
-em uma exportação temporária do commit, sem editar o clone ou usar seu JAR.
+## Instalação e demo completa sem serviço pago
+
+Em macOS ou Linux, use Python 3.15, JDK 17, Git, Make, Docker e Compose v2 com `up --wait`. O Makefile procura `docker compose`, depois `.venv/bin/docker-compose` ou `docker-compose` no PATH. A primeira instalação precisa de rede. Use somente dados fictícios.
+
+A demo requer um clone completo da main com o detector fixado em `6faa597`. Confira com `git cat-file -e '6faa597^{commit}'`. Se faltar, obtenha o histórico completo da main. Um ZIP não inclui os objetos Git.
+
+Aponte `JAVA_API_CLONE` para um clone local que contenha a revisão M1 `dbc956c`. O Maven Wrapper compila uma exportação temporária desse commit. Mantenha os exports no mesmo terminal até desligar.
 
 ```sh
 export JAVA_API_CLONE=../beneficios-api
-export JAVA_API_REF=dbc956c
-export JAVA_DATASET=demo
+export JAVA_API_REF=dbc956c JAVA_DATASET=demo
+export AI_MODE=rules
+git -C "$JAVA_API_CLONE" cat-file -e "$JAVA_API_REF^{commit}"
 make install
 make doctor
 make test
-make up
-make seed
-make demo
 make demo-full
-make down
+curl -fsS http://127.0.0.1:18000/health/ready
 ```
 
-Mantenha os três exports no mesmo shell, inclusive para desligar. Use o
-caminho do seu clone de M1. A referência aceita 7 a 40 dígitos hexadecimais
-e deve resolver para um commit local. A revisão M1 testada foi
-`dbc956cac57fbeabf421d65f5d1601acfbda42ca`. Sem os exports, o padrão é
-`../beneficios-api` em `dbc956c`. O clone precisa conter a revisão selecionada.
-Quando M1 entrar na main de beneficios-api, atualize `JAVA_API_REF` no
-Makefile, no exemplo e em scripts/build_java.py para o commit integrado.
-Merge e publicação remotos dependem de autorização do usuário.
-Para M0, selecione explicitamente `JAVA_API_REF=f36ead7`. Nessa base, `make seed-financial`
-exercita operações reais e `seed` e `demo` falham por ausência de tentativas.
+O alvo prepara a fila, sobe os serviços, cria as tentativas, compara o estado financeiro antes e depois das leituras e consulta alternativas por bairro. Abra [o painel](http://127.0.0.1:18000/ops) e siga o [roteiro M6](docs/demo-m6.md). Quando terminar, execute `make down`. Se já houve descarte de alerta, use um projeto novo conforme o [runbook](docs/runbook.md).
+
+Para testar apenas diagnóstico, execute `make up`, `make seed` e `make demo` em sequência. Esses comandos dispensam o histórico do detector. O Java ainda requer seu próprio clone. O modo padrão `rules` dispensa chave e modelo. `replay` simula respostas locais.
+
+## Como ligar o modelo local
+
+Use Ollama no host com `qwen2.5:7b-instruct` já instalado. Confira com `ollama list`. O ambiente Docker precisa resolver `host.docker.internal` e alcançar a porta local do Ollama. Mantenha o serviço em rede privada. No mesmo terminal, depois da demo por regras, execute
+
+```sh
+export AI_MODE=live ENABLE_LOCAL_LIVE_MODEL=true LIVE_EXPLANATION=false
+export ALLOW_OLLAMA_DOCKER_HOST=true
+export OLLAMA_BASE_URL=http://host.docker.internal:11434
+export ENABLE_STREAMING=true ENABLE_MERCHANTS=true OPS_ALERTS_FILE=/ops-input/m6.jsonl
+make up
+```
+
+O transporte só admite loopback por padrão. A autorização adicional libera exclusivamente o endereço Docker acima. Dentro do contêiner, `127.0.0.1` aponta para o próprio contêiner. O modelo recebe a pergunta sanitizada para classificar intenção. O servidor mantém a explicação financeira determinística.
+
+Consulte uma tentativa como colaborador e confira `mode=LIVE` e `realModelStages=["intent"]`. Veja também `lastModelResult` no [health](http://127.0.0.1:18000/health/ready). O [runbook](docs/runbook.md) detalha a contingência e a volta para regras. Os scripts de demo financeira verificam explicitamente `RULES`, por isso use `make up` para ativar live.
+
+## Evidência e limites
+
+No [test-v5](evals/results/test-v5-f48e0af/VERDICT.md), com Java simulado, o Macro-F1 de intenção passou de 0,491 em A para 0,860 em C. A fidelidade foi 21/21 nas variantes. Hit@3 de C ficou em 84%, abaixo da meta de 90%. Não há validação de impacto comercial. Perguntas gerais sobre saldo podem pedir seleção indevida ou citar a regra de categoria. Veja [QA-T1 e QA-T2](docs/qa/qa-m6-citacoes-trilho.md) e as [limitações de relatos, mapa e avaliação](docs/product-validation.md).
 
 Execute `doctor` antes de subir. As portas locais padrão são 18000 (Python)
 e 18080 (Java). Ajuste `API_PORT` e `JAVA_PORT` no ambiente ou em `.env`.
@@ -76,8 +87,7 @@ O alvo sobe a mesma stack e configura explicitamente `ENABLE_MERCHANTS=true`,
 `ENABLE_STREAMING=true` e `OPS_ALERTS_FILE=/ops-input/m6.jsonl` para a API.
 Ele executa seed, cenários de diagnóstico e verificações de operações, inclusive
 alternativas por bairro e busca sem GPS. `ENABLE_MERCHANTS=false` e
-`ENABLE_STREAMING=false` continuam como padrões do Compose. O alvo gera e valida a fila M6 antes de subir os serviços. Requer o checkout
-local de referência do detector M5 indicado em `scripts/prepare_ops.sh`. Em vez da sequência seed/demo, execute
+`ENABLE_STREAMING=false` continuam como padrões do Compose. O alvo gera e valida a fila M6 antes de subir os serviços. Requer o commit do detector indicado em `scripts/prepare_ops.sh`. Em vez da sequência seed/demo, execute
 `make test-integration` para incluir verificações de acesso (H), paginação
 e eventos de D e L. O limite padrão de dez leituras de negócio por usuário
 a cada minuto pode exigir esperar 60 segundos entre duas execuções da demo.
@@ -111,8 +121,7 @@ Para executar o Python fora do Compose, ajuste `DB_HOST`, `DB_PORT`, `DB_NAME`,
 fica em arquivo local. O Compose mantém o banco isolado e os padrões internos.
 
 `make test` executa Ruff, mypy estrito e pytest. A CI local também descreve
-um teste de saúde com PostgreSQL. `eval-offline` aguarda
-o conjunto de avaliação e o executor. `eval-live` permanece desabilitado.
+um teste de saúde com PostgreSQL. Os alvos `eval-offline` e `eval-live` estão desabilitados. Consulte os vereditos publicados em `evals/results/`.
 
 ## Contrato e limites do diagnóstico
 
@@ -127,7 +136,7 @@ As regras em `app/domain/rules.py` recebem somente fatos autorizados. Recusa
 confirmada sem motivo permite informar apenas o estado. Sem evento, instante
 ou estado confiável, a resposta se abstém. A detecção local de segredos usa
 padrões conservadores e pode bloquear números legítimos ou perder formatos
-desconhecidos. Não há envio ao modelo. A telemetria INFO aceita apenas ID de
+desconhecidos. No modo padrão não há envio ao modelo. A telemetria INFO aceita apenas ID de
 correlação, duração, modo, classe de resultado e quantidade de leituras.
 
 O orquestrador limita cada identidade autenticada por processo, com janela
@@ -214,6 +223,4 @@ exemplos do contrato. A execução integrada usa o Java local.
 ### Limite da interpretação por regras
 
 O classificador usa um vocabulário calibrado em dev. Uma paráfrase desconhecida pode cair em
-`OUT_OF_SCOPE_OR_UNSAFE` mesmo quando a pergunta é pertinente. A revisão independente de Mira
-(`docs/review-wire.md`, W-4, em `feat/spec-review`) registrou 3 acertos em 10 paráfrases exploratórias.
-Essa amostra pequena fica separada da avaliação congelada e não estima o desempenho em produção.
+`OUT_OF_SCOPE_OR_UNSAFE` mesmo quando a pergunta é pertinente.
