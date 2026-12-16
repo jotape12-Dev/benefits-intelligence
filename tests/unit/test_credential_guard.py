@@ -51,6 +51,20 @@ SECRETS = [
     "minha senha é a gato1234",
     "minha senha é a gatinho",
     "o token é o ab1",
+    # Revisão de 39de584: continuação seguida de valor não é continuação.
+    "minha senha é nova gatinho",
+    "minha senha é nova, gatinho",
+    "minha senha é a nova Borboleta",
+    "a senha é igual gato1234",
+    "minha senha é pessoal gato1234",
+    "password é nova hunter22",
+    "senha é única: k9x7m2",
+    "a senha é segura: gatinho",
+    "Minha senha é igual: 4821",
+    "minha senha é a mesma de sempre, gato1234",
+    "meu token é válido? é abc123",
+    "a senha é igual a gato1234?",
+    "minha senha é nova de gatinho1?",
 ]
 
 LEGITIMATE = [
@@ -185,9 +199,26 @@ _VALUES = [
 ]
 
 
+_PREPOSITIONS = (
+    "de do da dos das no na nos nas em por pelo pela para pra com ao aos a à sem quando"
+).split()
+
+
 def _allowed_exception(text: str) -> bool:
-    found = re.search(r"\bé\s+(?:(?:a|o|um|uma)\s+)?(\S+)", text)
-    return found is not None and found.group(1).rstrip("?!.,;:").lower() in _ALLOWED
+    found = re.search(r"\bé\s+(?:(?:a|o|um|uma)\s+)?([^\W\d_]+)(.*)$", text)
+    if found is None or found.group(1).lower() not in _ALLOWED:
+        return False
+    rest = found.group(2).strip()
+    if rest == "?":
+        return True
+    words = rest.split()
+    return (
+        len(words) > 1
+        and words[0].lower() in _PREPOSITIONS
+        and rest.endswith("?")
+        and not re.search(r"[:;,.!?]", rest[:-1])
+        and not re.search(r"\b(?=\w*\d)(?=\w*[^\W\d_])\w+", rest)
+    )
 
 
 def test_never_releases_what_old_rule_blocked() -> None:

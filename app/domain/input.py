@@ -34,9 +34,17 @@ _CONTINUATIONS = frozenset(
     "obrigatório necessária necessário exigida exigido válida válido gerada gerado "
     "mesma mesmo igual diferente nova novo pessoal única único".split()
 )
-# Artigo após "é" só é continuação se a palavra seguinte também for ("é a mesma").
-_ARTICLES = frozenset({"a", "o", "um", "uma"})
-_NEXT_WORD = re.compile(r"\s+(\S+)")
+# Depois de "é": artigo opcional, continuação da lista e, no resto da frase, só "?" ou um
+# complemento com preposição ou "quando" terminado em "?", sem pontuação interna e sem
+# palavra que misture letras e dígitos ("é nova gatinho", "é única: k9x7m2" bloqueiam).
+_CONTINUATION_TAIL = re.compile(
+    r"(?:(?:a|o|um|uma)\s+)?(?P<word>[^\W\d_]+)"
+    r"(?P<rest>\s*\?|\s+(?:d[oae]s?|n[oae]s?|em|por|pel[oa]s?|para|pra|com|a[os]?|à|sem"
+    r"|quando)\s[^:;,.!?]*\?)\s*$",
+    re.IGNORECASE,
+)
+_MIXED = re.compile(r"\b(?=\w*\d)(?=\w*[^\W\d_])\w+")
+
 
 # Palavras que anunciam um segredo, PT e EN. "código" e "chave" só qualificados:
 # sozinhos são também código de loja, de erro, chave Pix.
@@ -88,19 +96,20 @@ def _legacy_normalize(text: str) -> str:
     )
 
 
-def _clean(word: str) -> str:
-    return word.rstrip("?!.,;:").lower()
+def _is_continuation(text: str, start: int) -> bool:
+    tail = _CONTINUATION_TAIL.match(text, start)
+    return (
+        tail is not None
+        and tail.group("word").lower() in _CONTINUATIONS
+        and not _MIXED.search(tail.group("rest"))
+    )
 
 
 def _legacy_blocks(text: str) -> bool:
     text = _legacy_normalize(text)
     for match in _LEGACY.finditer(text):
         is_form = _LEGACY_IS.match(match.group(0))
-        value = _clean(is_form.group("value")) if is_form else None
-        if value in _ARTICLES:
-            after = _NEXT_WORD.match(text, match.end())
-            value = _clean(after.group(1)) if after else None
-        if value not in _CONTINUATIONS:
+        if not is_form or not _is_continuation(text, match.start() + is_form.start("value")):
             return True
     return False
 
