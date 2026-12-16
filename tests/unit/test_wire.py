@@ -17,6 +17,7 @@ from app.ai import (
     RulesModelClient,
     build_model_client,
 )
+from app.api import health
 from app.config import Settings
 from app.domain.limits import UserLimiter
 from app.domain.models import Reason, Status
@@ -103,7 +104,44 @@ def test_build_model_client_enforces_explicit_local_live_flag() -> None:
     assert auth_live.local_authorized is True
 
 
-def test_diagnosis_api_wire_modes_and_automatic_fallback() -> None:
+def test_docker_host_requires_explicit_permission(monkeypatch: pytest.MonkeyPatch) -> None:
+    url = "http://host.docker.internal:11434"
+    monkeypatch.setenv("OLLAMA_BASE_URL", url)
+    monkeypatch.setenv("ALLOW_OLLAMA_DOCKER_HOST", "false")
+    with pytest.raises(ValueError, match="autorização"):
+        build_model_client(Settings(ai_mode="live", enable_local_live_model=True))
+    monkeypatch.setenv("ALLOW_OLLAMA_DOCKER_HOST", "true")
+    assert isinstance(
+        build_model_client(Settings(ai_mode="live", enable_local_live_model=True)), LiveModelClient
+    )
+    for invalid in (
+        "http://host.docker.internal.invalid:11434",
+        "http://host.docker.internal:8080",
+        "http://user:secret@host.docker.internal:11434",
+        url + "/proxy",
+        "http://10.0.0.1:11434",
+    ):
+        with pytest.raises(ValueError, match="autorização"):
+            OllamaLocalTransport(base_url=invalid, allow_docker_host=True)
+
+
+def test_diagnosis_api_wire_modes_and_automatic_fallback(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def available(settings: Settings) -> bool:
+        return True
+
+    async def last_result() -> str:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            response = await client.get("/health/ready")
+            assert response.status_code == 200
+            return str(response.json()["lastModelResult"])
+
+    monkeypatch.setattr(health, "database_ready", lambda config: True)
+    monkeypatch.setattr(health, "java_ready", available)
+    monkeypatch.setattr(app.state, "last_model_result", "unknown")
     prev = (
         app.state.java,
         app.state.settings,
@@ -143,10 +181,16 @@ def test_diagnosis_api_wire_modes_and_automatic_fallback() -> None:
 
         # 3. AI_MODE=live com modelo indisponível => fallback automático para RULES
         _setup_app(Settings(ai_mode="live", enable_local_live_model=True), _FailingClient())
+        assert asyncio.run(last_result()) == "unknown"
         data_fb = asyncio.run(_post())
         assert data_fb["mode"] == "RULES"
         assert data_fb["realModelStages"] == []
         assert data_fb["reasonCode"] == "INSUFFICIENT_FUNDS"
+
+        assert asyncio.run(last_result()) == "fallback_rules"
+        assert "Contingência live para RULES (model_unavailable)" in caplog.text
+        for private in ("modelo fora do ar", "tok-ana", "minha compra"):
+            assert private not in caplog.text
 
         # 4. AI_MODE=live com resposta válida => LIVE + realModelStages=["explanation"]
         _setup_app(
@@ -154,6 +198,7 @@ def test_diagnosis_api_wire_modes_and_automatic_fallback() -> None:
             _ValidLiveStub(),
         )
         data_live = asyncio.run(_post())
+        assert asyncio.run(last_result()) == "live"
         assert data_live["mode"] == "LIVE"
         assert data_live["realModelStages"] == ["explanation"]
         assert "R$ 82,00" in str(data_live["message"])

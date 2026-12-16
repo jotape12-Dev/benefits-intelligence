@@ -24,6 +24,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Benefits Intelligence", version="0.1.0", lifespan=lifespan)
 app.state.model_client = None
+app.state.last_model_result = "unknown"
 app.state.settings = Settings()
 app.state.policy_repo = DatabasePolicies(app.state.settings)
 app.state.java = HttpJavaClient(app.state.settings) if app.state.settings.java_enabled else None

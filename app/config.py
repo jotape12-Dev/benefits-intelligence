@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     app_env: str = "local"
     ai_mode: Literal["rules", "replay", "live"] = "rules"
     enable_local_live_model: bool = False
+    allow_ollama_docker_host: bool = False
     live_explanation: bool = False
     ollama_base_url: AnyHttpUrl = AnyHttpUrl("http://127.0.0.1:11434")
     ollama_model: str = "qwen2.5:7b-instruct"

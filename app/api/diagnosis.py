@@ -137,7 +137,23 @@ async def execute(
         logging.getLogger(__name__).error("Falha no diagnóstico: %s", type(exc).__name__)
         return error(503, start, reads=budget.used, request_id=rid)
 
-    record(rid, start, result.response.outcome, budget.used)
+    mode = result.response.mode
+    if settings.ai_mode == "live":
+        if mode == "RULES":
+            # Não expor texto de exceções, dados de entrada nem motivos livres.
+            reason = next(
+                (
+                    code
+                    for code in result.fallbacks
+                    if code in ("model_timeout", "model_unavailable")
+                ),
+                "model_fallback",
+            )
+            logging.getLogger(__name__).warning("Contingência live para RULES (%s)", reason)
+            request.app.state.last_model_result = "fallback_rules"
+        elif mode == "LIVE":
+            request.app.state.last_model_result = "live"
+    record(rid, start, result.response.outcome, budget.used, mode=mode)
     return JSONResponse(result.response.model_dump(mode="json", by_alias=True))
 
 

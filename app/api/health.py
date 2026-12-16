@@ -55,4 +55,7 @@ async def ready(request: Request) -> JSONResponse:
     settings = request.app.state.settings
     if not await asyncio.to_thread(database_ready, settings) or not await java_ready(settings):
         return JSONResponse({"status": "unavailable", "requestId": str(uuid4())}, status_code=503)
-    return JSONResponse({"status": "ready"})
+    body = {"status": "ready"}
+    if settings.ai_mode == "live":
+        body["lastModelResult"] = request.app.state.last_model_result
+    return JSONResponse(body)

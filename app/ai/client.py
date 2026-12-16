@@ -249,21 +249,33 @@ def _build_ollama_messages(request: ModelRequest) -> list[dict[str, str]]:
 
 
 class OllamaLocalTransport:
-    """Transporte HTTP local para Ollama em 127.0.0.1 / localhost (custo externo zero)."""
+    """Transporte HTTP local para Ollama com autorização opcional do host Docker."""
 
     def __init__(
         self,
         *,
         base_url: str = "http://127.0.0.1:11434",
         model: str = "qwen2.5:7b-instruct",
+        allow_docker_host: bool = False,
     ) -> None:
         parsed = urlparse(base_url)
-        if parsed.scheme != "http" or parsed.hostname not in _LOCAL_HOSTS:
+        host = parsed.hostname
+        docker = allow_docker_host and host == "host.docker.internal" and parsed.port == 11434
+        if (
+            parsed.scheme != "http"
+            or (host not in _LOCAL_HOSTS and not docker)
+            or parsed.username is not None
+            or parsed.path not in ("", "/")
+            or parsed.params
+            or parsed.query
+            or parsed.fragment
+        ):
             raise ValueError(
-                f"OllamaLocalTransport aceita apenas http://127.0.0.1 ou localhost, "
-                f"recebido: {base_url!r}"
+                "OllamaLocalTransport aceita apenas http://127.0.0.1 ou localhost "
+                "por padrão. O host Docker requer autorização explícita e porta 11434."
             )
-        self._base_url = base_url.rstrip("/")
+        port = f":{parsed.port}" if parsed.port is not None else ""
+        self._base_url = f"http://{host}{port}"
         self._model = model
         self._model_version_cache: str | None = None
 
@@ -428,6 +440,7 @@ def build_model_client(settings: Settings) -> ModelClient:
             local_authorized=True,
             transport=OllamaLocalTransport(
                 base_url=str(settings.ollama_base_url),
+                allow_docker_host=settings.allow_ollama_docker_host,
                 model=settings.ollama_model,
             ),
         )

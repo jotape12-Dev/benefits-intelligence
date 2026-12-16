@@ -6,7 +6,11 @@ from uuid import UUID
 from app.domain.models import Outcome
 
 
-def record(request_id: UUID, started_ns: int, result: Outcome | int, reads: int = 0) -> None:
+def record(
+    request_id: UUID, started_ns: int, result: Outcome | int, reads: int = 0, *, mode: str = "RULES"
+) -> None:
+    if mode not in ("LIVE", "RULES", "REPLAY"):
+        raise ValueError("Modo inválido")
     if not isinstance(request_id, UUID) or type(reads) is not int or not 0 <= reads <= 3:
         raise ValueError("Metadados inválidos")
     if isinstance(result, Outcome):
@@ -18,7 +22,7 @@ def record(request_id: UUID, started_ns: int, result: Outcome | int, reads: int 
     event = {
         "requestId": str(request_id),
         "durationMs": (monotonic_ns() - started_ns) // 1_000_000,
-        "mode": "RULES",
+        "mode": mode,
         "result": label,
         "javaReads": reads,
     }
