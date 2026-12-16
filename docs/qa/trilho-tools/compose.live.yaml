@@ -1,0 +1,6 @@
+# Override SÓ DE QA (Trilho): IA local. O transporte exige localhost; um repassador de QA no contêiner liga ao host.
+services:
+  api:
+    environment:
+      AI_MODE: live
+      ENABLE_LOCAL_LIVE_MODEL: "true"
