@@ -72,3 +72,6 @@ test-v5 congelado (substitui D20 nos hashes): 7c8f145, cases 41e963c8…, scenar
 
 ## D22 (CTO, 15/12/2026) — explicação e citações
 C usar o modelo só para classificar intenção é aceito (compatível com SPEC §7, parecer Mira), com mensagem financeira determinística. Porém diagnóstico de tentativa com causa regrada tem de continuar citando a política, por recuperação determinística (motivo -> seção), sem 2ª chamada ao modelo. Regras de busca feitas para consertar perguntas específicas do dev não são aceitas como ganho.
+
+## D23 (CTO, 15/12/2026) — achados do QA pós-v5
+QA-T1 e QA-T2 (respostas de política sobre saldo): defeitos conhecidos, NÃO corrigidos, para que o produto entregue continue sendo o medido no test-v5. QA-T3 (IA local inalcançável via compose, queda silenciosa para regras) e QA-T4 (demo-full exige histórico git): corrigir, pois não alteram o que foi medido; T3 com teste e sem ampliar destinos além do host local explicitamente autorizado.
