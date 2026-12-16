@@ -48,8 +48,8 @@ seed seed-financial demo test-integration test-confirmation: compose-check
 	@$(PY) -m scripts.scenarios $@ "$$($(STACK) port beneficios-api 8080)" "$$($(STACK) port api 8000)"
 
 eval-offline eval-live:
-	@echo "$@ indisponível neste scaffold. Consulte README.md." >&2
-	@exit 1
+	@test -x $(PY) || { echo "Execute make install." >&2; exit 1; }
+	$(PY) -m evals.dev $(patsubst eval-%,%,$@)
 
 .PHONY: demo-full
 demo-full: compose-check .local/db_password .local/ops_token

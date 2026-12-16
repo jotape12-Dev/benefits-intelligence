@@ -627,7 +627,8 @@ def render_markdown(summary: dict[str, Any]) -> str:
     lines = [
         "# Relatório de Avaliação QA (SPEC §7)",
         "",
-        f"- **Gerado em (UTC):** `{meta['generatedAtUtc']}`",
+        *([f"- **Gerado em (UTC):** `{meta['generatedAtUtc']}`"] if meta.get("generatedAtUtc") else []),
+        *([meta["scope"]] if "scope" in meta else []),
         f"- **Dataset SHA-256:** `{meta['datasetSha256']}`",
         f"- **Split avaliado:** `{meta['splitFilter']}`",
         f"- **Status avaliação live:** `{meta['liveEvaluationStatus']}`",
