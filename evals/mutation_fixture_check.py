@@ -46,6 +46,9 @@ OUT = ROOT / "evals" / "results" / "mutation-check"
 FIXTURE_SCENARIO = "A"
 SOURCE_FILE = "beneficios-demo_v1_s2.1_categorias.md"
 SOURCE_KEY = ("beneficios-demo", "1", "2.1")
+# Piso da linha de base no dev (variante B). Qualquer perda de fonte no corpus ou na busca
+# reprova a CI, não só as mutações provocadas. Ajustar exige decisão registrada.
+BASELINE_FLOOR = {"financialFidelity": 1.0, "sourceHitAt3": 1.0, "requiredCitationCoverage": 1.0}
 
 
 def tree_sha256(paths: list[Path]) -> str:
@@ -152,7 +155,9 @@ def main() -> int:
     )
     checks = {
         "baselinePasses": not base["blocked"]
-        and base["metrics"]["financialFidelity"]["value"] == 1.0,
+        and all(
+            (base["metrics"][k]["value"] or 0.0) >= floor for k, floor in BASELINE_FLOOR.items()
+        ),
         "fixtureMutationDetected": fix["blocked"]
         and num(fix, "financialFidelity") < num(base, "financialFidelity")
         and bool(set(fix["financialFailures"]) & set(fixture_cases)),
@@ -175,6 +180,7 @@ def main() -> int:
         },
         "casesUsingMutatedFixture": fixture_cases,
         "casesRequiringMutatedSource": source_cases,
+        "baselineFloor": BASELINE_FLOOR,
         "phases": phases,
         "checks": checks,
         "passed": all(checks.values()),
