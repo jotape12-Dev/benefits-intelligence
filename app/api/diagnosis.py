@@ -18,8 +18,8 @@ from app.ai import (
     build_model_client,
 )
 from app.diagnosis import MESSAGES as MESSAGES
+from app.diagnosis import InvalidPolicyDate, java_status
 from app.diagnosis import diagnose as run_diagnosis
-from app.diagnosis import java_status
 from app.domain.input import SensitiveInput
 from app.domain.limits import JavaFailure, ReadBudget, ReadLimitExceeded
 from app.domain.models import (
@@ -118,6 +118,8 @@ async def execute(
             max_model_calls=settings.max_model_calls,
             on_authorized=on_authorized,
         )
+    except InvalidPolicyDate:
+        return error(422, start, reads=budget.used, request_id=rid)
     except SensitiveInput as exc:
         return error(422, start, exc, budget.used, rid)
     except JavaFailure as exc:

@@ -68,19 +68,37 @@ class DiagnosisRun:
 _MONTHS = (
     "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro"
 ).split()
-_MONTH_YEAR = re.compile(
-    r"\b(?:(antes de)\s+)?(" + "|".join(_MONTHS) + r")\s+(?:de\s+)?([1-9]\d{3})\b"
+_POLICY_PERIOD = re.compile(
+    r"\b(?P<before>antes de\s+)?(?:"
+    r"(?P<br>\d{1,2}/\d{1,2}/\d{4})|(?P<iso>\d{4}-\d{2}-\d{2})|"
+    r"(?P<month>" + "|".join(_MONTHS) + r")\s+(?:de\s+)?(?P<year>\d{4})|"
+    r"(?(before)|(?:em|ano de|desde)\s+)(?P<annual>\d{4})(?![.,/-]\d|\s+reais)"
+    r")\b"
 )
 
 
 def policy_date(question: str, now: datetime) -> datetime:
-    """Referência mensal em UTC, sem depender de metadados do conjunto de avaliação."""
-    match = _MONTH_YEAR.search(question.lower().replace("marco", "março"))
+    """Primeiro instante UTC do período, ou instante anterior para 'antes de'."""
+    match = _POLICY_PERIOD.search(question.lower().replace("marco", "março"))
     if not match:
         return now
-    before, month, year = match.groups()
-    start = datetime(int(year), _MONTHS.index(month) + 1, 1, tzinfo=UTC)
-    return start - timedelta(microseconds=1) if before else start
+    if match["br"]:
+        day, month, year = map(int, match["br"].split("/"))
+    elif match["iso"]:
+        year, month, day = map(int, match["iso"].split("-"))
+    else:
+        year = int(match["year"] or match["annual"])
+        month = _MONTHS.index(match["month"]) + 1 if match["month"] else 1
+        day = 1
+    try:
+        start = datetime(year, month, day, tzinfo=UTC)
+        return start - timedelta(microseconds=1) if match["before"] else start
+    except (ValueError, OverflowError) as exc:
+        raise InvalidPolicyDate("Data de vigência inválida.") from exc
+
+
+class InvalidPolicyDate(ValueError):
+    pass
 
 
 def _financial_section(response: DiagnosisResponse) -> str | None:
@@ -215,7 +233,7 @@ async def diagnose(
         return None
 
     general = _general_request(baseline, body)
-    decision_at = policy_date(question, now) if general else (occurred_at or now)
+    decision_at = occurred_at or now
     citations: list[PolicyCitation] | None = None
     section = _financial_section(baseline)
     # A prova da decisão tem prioridade mesmo quando a inferência esgota o prazo.
@@ -249,6 +267,7 @@ async def diagnose(
     response = baseline
     if repo is not None:
         if general and intent == IntentClass.POLICY_INQUIRY:
+            decision_at = policy_date(question, now)
             citations = await retrieve(
                 lambda: repo.search_policy(question, decision_at=decision_at, limit=3)
             )

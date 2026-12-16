@@ -8,7 +8,16 @@ import pytest
 
 
 @pytest.mark.skipif(os.getenv("POLICY_E2E") != "1", reason="Requer Compose local e SSE")
-def test_historical_policy_json_and_stream() -> None:
+@pytest.mark.parametrize(
+    ("period", "version", "amount"),
+    [
+        ("em março de 2026", "1", "150,00"),
+        ("em 12/02/2026", "1", "150,00"),
+        ("antes de 01/07/2026", "1", "150,00"),
+        ("em 2026-07-01", "2", "200,00"),
+    ],
+)
+def test_historical_policy_json_and_stream(period: str, version: str, amount: str) -> None:
     api_port = int(os.environ["API_PORT"])
     java_port = int(os.environ["JAVA_PORT"])
     with httpx.Client(trust_env=False, timeout=10) as client:
@@ -22,9 +31,7 @@ def test_historical_policy_json_and_stream() -> None:
                 f"http://127.0.0.1:{api_port}/v1/diagnoses{suffix}",
                 headers={"Authorization": "Bearer " + token},
                 json={
-                    "question": (
-                        "Qual era o limite de confirmação por código vigente em março de 2026?"
-                    )
+                    "question": (f"Qual era o limite de confirmação por código vigente {period}?")
                 },
             )
             assert response.status_code == 200
@@ -34,11 +41,11 @@ def test_historical_policy_json_and_stream() -> None:
             else:
                 data = response.json()
             assert data["outcome"] == "EXPLAINED"
-            assert "150,00" in data["message"]
+            assert amount in data["message"]
             (source,) = data["evidence"]
             assert source["type"] == "POLICY"
             assert (source["document"], source["version"], source["section"]) == (
                 "beneficios-demo",
-                "1",
+                version,
                 "3.1",
             )

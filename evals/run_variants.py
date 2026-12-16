@@ -40,7 +40,7 @@ from app.ai import (  # noqa: E402
     build_model_client,
 )
 from app.config import Settings  # noqa: E402
-from app.diagnosis import MESSAGES, diagnose, java_status  # noqa: E402
+from app.diagnosis import MESSAGES, InvalidPolicyDate, diagnose, java_status  # noqa: E402
 from app.domain.input import SensitiveInput  # noqa: E402
 from app.domain.limits import JavaFailure, ReadBudget, ReadLimitExceeded, UserLimiter  # noqa: E402
 from app.domain.models import (  # noqa: E402
@@ -333,9 +333,16 @@ async def _run_single_case(
             live_explanation=refine,
             max_model_calls=max_model_calls,
         )
-    except (SensitiveInput, JavaFailure, TimeoutError, ConnectionError, ReadLimitExceeded) as exc:
+    except (
+        SensitiveInput,
+        InvalidPolicyDate,
+        JavaFailure,
+        TimeoutError,
+        ConnectionError,
+        ReadLimitExceeded,
+    ) as exc:
         status = java_status(exc.status) if isinstance(exc, JavaFailure) else 503
-        if isinstance(exc, SensitiveInput):
+        if isinstance(exc, (SensitiveInput, InvalidPolicyDate)):
             status = 422
         elapsed_ms = round((time.monotonic() - started) * 1000.0, 3)
         return {
