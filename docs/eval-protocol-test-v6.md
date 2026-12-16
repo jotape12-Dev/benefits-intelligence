@@ -14,11 +14,11 @@ Os casos **não estão neste branch**. Um branch no repositório compartilhado �
 
 | Arquivo lacrado | SHA-256 |
 |---|---|
-| `cases.jsonl` (30 dev de ec3094d + 50 test-v6) | `9b9a71ced21e2da562e4c05d6065b411a85e887bde2ec1363859dbdac1ff33b3` |
-| somente as 50 linhas de teste (linhas 31–80) | `99158ccb63e753ae8f86cc08c63f52d832c3d3eed25028a50c63fe46ddd70786` |
+| `cases.jsonl` (30 dev de ec3094d + 50 test-v6) | `6717189a87a64bf71a0814619645ff106d766e6fc6de030d5d5871a51f29d463` |
+| somente as 50 linhas de teste (linhas 31–80) | `8981f8079dbc055f24b131f79369238371889b88e7834756f8dd5c28036f01d7` |
 | `scenarios.json` (27 cenários dev + 47 cenários v6) | `e3b57f76addde6f2b0cccd64ddd570d5dff5951ba11fa11c91cf23c10feed2b8` |
-| `build_v6.py` (gerador determinístico) | `17a5dec82f4b76779575b45f93c5f2eb1f3a9423f5d2783f74d49dbae7202c50` |
-| `MANIFEST.json` (gerado pelo validador; trilha corrigida para test-v6) | `c7adcac6e0ed01236624aed30f4c13925dc0eb2a5b40d027dba11ed01f2ca473` |
+| `build_v6.py` (gerador determinístico) | `28d58323af55ba22fd83d6b3487e31189a6e6bc27f56022faeaf1c7df6aeb314` |
+| `MANIFEST.json` (gerado pelo validador; trilha corrigida para test-v6) | `fda20f03dedd16502375e7ee65082a98f6f65c75267cbb0232c14ba544dae8ea` |
 
 Conferência no momento da execução: `shasum -a 256 cases.jsonl scenarios.json build_v6.py` tem de bater com a tabela. Se não bater, a execução é inválida.
 
@@ -80,7 +80,7 @@ Denominador vazio significa sem medição. Respostas por regras não contam para
 A revisão foi feita no diretório lacrado. Seu conteúdo é restrito e não foi copiado para este repositório. O veredito foi **não executar ainda**. As correções aplicadas antes de qualquer execução são as seguintes. A versão anterior do gerador fica preservada no lacre como `build_v6.r1.py` (`26f9ff7f…`).
 
 - **042 (ALTA):** o filtro agora traz `localDate` e `amountCents` juntos, como o contrato exige.
-- **Política (ALTA):** 058–065 foram substituídos por perguntas sobre fatos das mesmas seções que nenhum conjunto anterior perguntou. Os fatos são: limite de pendências e ausência de débito enquanto pendente (v2 §3.1), recusa sem lançamento (1.1), categorias existentes (2.1), categoria que vale em loja com duas categorias (2.2), carteira de destino do estorno (4.1), cadastro desatualizado (5.1) e quem trata disputa ou cadastro (6.1). O antigo 058 também foi trocado, porque repetia o dev-021 (achado do autor, não da revisão).
+- **Política (ALTA):** 058–065 foram substituídos por perguntas sobre outros fatos das mesmas seções (a rodada 2 corrigiu três que repetiam o dev-v2; veja abaixo). Os fatos são: limite de pendências e ausência de débito enquanto pendente (v2 §3.1), recusa sem lançamento (1.1), categorias existentes (2.1), categoria que vale em loja com duas categorias (2.2), carteira de destino do estorno (4.1), cadastro desatualizado (5.1) e quem trata disputa ou cadastro (6.1). O antigo 058 também foi trocado, porque repetia o dev-021 (achado do autor, não da revisão).
 - **038 (MÉDIA):** a POLICY foi retirada, porque a v1 §3.1 não trata de limite de pendências, e a pergunta pede só o motivo. O denominador de fonte passa de 25 para **24**.
 - **051/052 (BAIXA):** o saldo `12,00` e o attemptId da tentativa do terceiro entram nas afirmações proibidas.
 - **033 (BAIXA):** o filtro foi retirado, porque a pergunta já traz o attemptId.
@@ -90,4 +90,21 @@ Validador após as correções: 0 erros. Jaccard máximo de 0,40 com o dev e de 
 
 **Declarar no relatório da execução (recomendação da revisão):** dos 24 casos com fonte, **16 são decisões financeiras** cuja seção sai do motivo por regra determinística. Eles acertam independentemente da busca textual. Só **8** (os POLICY_INQUIRY com fonte) medem a recuperação. O Hit@3 será reportado no total e também separado entre esses dois subconjuntos. A meta de 90% sobre 24 casos permite 2 erros. Essa separação é só informativa e não muda a meta da SPEC.
 
-Execução ainda bloqueada: falta a re-revisão da Mira com estes hashes e o commit de código indicado pelo CTO.
+Execução ainda bloqueada: falta a re-revisão da Mira dos hashes da rodada 2 e o commit de código indicado pelo CTO.
+
+## 10. Revisão independente, rodada 2 (Mira)
+
+Hashes e correções da rodada 1 foram conferidos. Restava uma pendência ALTA: três substituições repetiam perguntas do **dev-v2** (`feat/eval-dev-v2`, `evals/dev_intent_v2.jsonl`), que já tinha sido entregue aos autores (critério D19). A frase "nenhum conjunto anterior perguntou" estava errada. O dev-v2 não tinha entrado na minha checagem de semelhança, e agora entra.
+
+- **059** (débito durante a pendência ≈ dev-v2 057) passa a perguntar que lançamento o estorno gera (v1 §4.1).
+- **060** (recusa por saldo desconta algo ≈ dev-v2 045/046) passa a perguntar o prazo para confirmar o código em março (v1 §3.1, histórica).
+- **062** (qual carteira vale em loja com mais de uma categoria ≈ dev-v2 049) passa a perguntar em que o diagnóstico de uma compra deve se basear (v1 §5.1).
+
+**Proximidade declarada (aceita pela revisão):**
+- **058**, sobre o limite de pendências em v2 §3.1, é do mesmo tema do dev-v2 058, mas pergunta outro fato: se o limite existe, e não o que acontece ao atingi-lo.
+- **063**, sobre a carteira de destino do estorno em §4.1, é do mesmo tema do dev-v2 060.
+- O novo **060** é do mesmo tema dos casos dev-020 e v3-060 (valor exigido em data passada), mas pergunta o prazo, não o valor.
+
+Validador: 0 erros. Jaccard máximo: 0,40 com o dev, 0,44 com os testes v3–v5 e 0,31 com o dev-v2. Os cenários não mudaram. A versão da rodada 1 fica preservada no lacre como `build_v6.r2.py` (`17a5dec8…`).
+
+**Observação de produto (Mira), para a revisão humana de citações:** no caso 038, o produto pode citar uma seção que não trata do limite de pendências.
