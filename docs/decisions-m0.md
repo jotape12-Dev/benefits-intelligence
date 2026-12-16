@@ -50,3 +50,8 @@ Nota a D15 (parecer Mira, docs/review-m6-relatos.md): resultado 0,688 confirmado
 
 ## D16 (CTO, 15/12/2026) — M7: mapa e nomes
 GET /v1/merchants/nearby não expõe coordenadas: o mapa mostra só a área pesquisada e a lista é a apresentação equivalente; contrato inalterado. Em Alternativas exibem-se os nomes (fictícios) que o serviço devolve; no local da tentativa permanece 'Estabelecimento <sufixo>' (Java não tem nome). Limitações: VoiceOver ponta a ponta e localização real concedida não verificados. Revisar se o produto exigir pinos no mapa.
+
+## D17 (usuário, 15/12/2026) — uma rodada de melhoria, prazo 16/12
+O usuário escolheu melhorar antes de entregar. Regras: melhorias calibradas SÓ em dados de desenvolvimento; autores do produto não veem test-v5 nem casos do test-v4 além do 045 já diagnosticado (contaminação declarada); test-v5 novo, escrito pela QA e revisado antes; execução única; uma rodada apenas: se ficar abaixo da meta, publica-se como está, com v3, v4 e v5.
+Cronograma (America/Sao_Paulo, 16/12): congelar código 12:00; test-v5 14:00; handoff 20:00.
+Metas: fidelidade 100%, isolamento 0, abstenção 100%, Hit@3 >= 90%, Macro-F1 >= 0,85, citações 100%.
