@@ -4,6 +4,10 @@ set -eu
 root=$PWD
 py=$root/.venv/bin/python
 ref=6faa597fc39b5284b1c95e821df2cea4f6921c92
+if ! git cat-file -e "$ref^{commit}" 2>/dev/null; then
+    echo "demo-full requer um clone Git de benefits-intelligence com o detector 6faa597 (histórico completo da main). ZIP ou clone parcial sem esse commit não basta. Consulte README.md." >&2
+    exit 1
+fi
 mkdir -p .local/ops
 tmp=$(mktemp -d "$root/.local/m6.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
