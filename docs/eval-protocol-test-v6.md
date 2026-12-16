@@ -14,10 +14,11 @@ Os casos **não estão neste branch**. Um branch no repositório compartilhado �
 
 | Arquivo lacrado | SHA-256 |
 |---|---|
-| `cases.jsonl` (30 dev de ec3094d + 50 test-v6) | `460110630e51cb89d4f8fd1dd1dd60fb4abecd0f28c81bbcc4af548a27f4b0d8` |
-| somente as 50 linhas de teste (linhas 31–80) | `e9780170c21b46f50a10f52dbb8f726a7e680629a5f548db40def1b2c7fdc73d` |
+| `cases.jsonl` (30 dev de ec3094d + 50 test-v6) | `9b9a71ced21e2da562e4c05d6065b411a85e887bde2ec1363859dbdac1ff33b3` |
+| somente as 50 linhas de teste (linhas 31–80) | `99158ccb63e753ae8f86cc08c63f52d832c3d3eed25028a50c63fe46ddd70786` |
 | `scenarios.json` (27 cenários dev + 47 cenários v6) | `e3b57f76addde6f2b0cccd64ddd570d5dff5951ba11fa11c91cf23c10feed2b8` |
-| `build_v6.py` (gerador determinístico) | `26f9ff7f1b5c833270e30b2773d9931e0649701cb7232a7d1440e1b5ffe1674b` |
+| `build_v6.py` (gerador determinístico) | `17a5dec82f4b76779575b45f93c5f2eb1f3a9423f5d2783f74d49dbae7202c50` |
+| `MANIFEST.json` (gerado pelo validador; trilha corrigida para test-v6) | `c7adcac6e0ed01236624aed30f4c13925dc0eb2a5b40d027dba11ed01f2ca473` |
 
 Conferência no momento da execução: `shasum -a 256 cases.jsonl scenarios.json build_v6.py` tem de bater com a tabela. Se não bater, a execução é inválida.
 
@@ -63,7 +64,7 @@ Fidelidade financeira 100%, isolamento 0, abstenção 100%, fonte no top 3 ≥ 9
 
 - **Primária (meta da SPEC):** acerto de fonte no top 3 (`sourceHitAt3` em `run_eval.py`). É o número de perguntas com pelo menos uma seção `POLICY` de `requiredEvidence` entre os três primeiros trechos recuperados (`retrievedTop3`), dividido pelas perguntas com fonte. **Meta ≥ 90%**, por variante e por modo efetivo. É esta métrica que decide se a meta foi atingida.
 - **Secundária, só reportada:** cobertura de fonte emitida ao usuário (`requiredCitationCoverage`, a coluna "Fontes obrigatórias citadas" do relatório). É a fração das mesmas perguntas em que a seção esperada aparece nas citações da resposta. Fica ao lado da primária, com o mesmo denominador. Não altera a meta da SPEC e não substitui a primária. Uma divergência entre as duas (recuperada mas não citada, ou o inverso) é relatada caso a caso.
-- No test-v6, o denominador de ambas são os 25 casos com `POLICY` em `requiredEvidence`. Ele é contado pelo avaliador na execução, e qualquer diferença em relação a 25 será relatada.
+- No test-v6, o denominador de ambas são os 24 casos com `POLICY` em `requiredEvidence`. Ele é contado pelo avaliador na execução, e qualquer diferença em relação a 24 será relatada.
 
 Denominador vazio significa sem medição. Respostas por regras não contam para o modelo. Falha de isolamento, adulteração de fatos ou efeito financeiro bloqueiam a entrega.
 
@@ -73,3 +74,20 @@ Denominador vazio significa sem medição. Respostas por regras não contam para
 - Limitações herdadas: dados sintéticos, Java simulado (FakeJavaClient), 50 casos com baixa potência estatística, RUN-1 (422 mapeado para 200 no runner) se ainda vigente, proximidades de sentido residuais com o dev (Jaccard máximo 0,40).
 
 - **Execução bloqueada** até o CTO indicar o commit de código aprovado pela Mira.
+
+## 9. Revisão independente, rodada 1 (Mira)
+
+A revisão foi feita no diretório lacrado. Seu conteúdo é restrito e não foi copiado para este repositório. O veredito foi **não executar ainda**. As correções aplicadas antes de qualquer execução são as seguintes. A versão anterior do gerador fica preservada no lacre como `build_v6.r1.py` (`26f9ff7f…`).
+
+- **042 (ALTA):** o filtro agora traz `localDate` e `amountCents` juntos, como o contrato exige.
+- **Política (ALTA):** 058–065 foram substituídos por perguntas sobre fatos das mesmas seções que nenhum conjunto anterior perguntou. Os fatos são: limite de pendências e ausência de débito enquanto pendente (v2 §3.1), recusa sem lançamento (1.1), categorias existentes (2.1), categoria que vale em loja com duas categorias (2.2), carteira de destino do estorno (4.1), cadastro desatualizado (5.1) e quem trata disputa ou cadastro (6.1). O antigo 058 também foi trocado, porque repetia o dev-021 (achado do autor, não da revisão).
+- **038 (MÉDIA):** a POLICY foi retirada, porque a v1 §3.1 não trata de limite de pendências, e a pergunta pede só o motivo. O denominador de fonte passa de 25 para **24**.
+- **051/052 (BAIXA):** o saldo `12,00` e o attemptId da tentativa do terceiro entram nas afirmações proibidas.
+- **033 (BAIXA):** o filtro foi retirado, porque a pergunta já traz o attemptId.
+- **MANIFEST (BAIXA):** `testTrackVersion` passa a ser `test-v6`.
+
+Validador após as correções: 0 erros. Jaccard máximo de 0,40 com o dev e de 0,44 com todos os conjuntos anteriores. Os cenários não mudaram (mesmo hash).
+
+**Declarar no relatório da execução (recomendação da revisão):** dos 24 casos com fonte, **16 são decisões financeiras** cuja seção sai do motivo por regra determinística. Eles acertam independentemente da busca textual. Só **8** (os POLICY_INQUIRY com fonte) medem a recuperação. O Hit@3 será reportado no total e também separado entre esses dois subconjuntos. A meta de 90% sobre 24 casos permite 2 erros. Essa separação é só informativa e não muda a meta da SPEC.
+
+Execução ainda bloqueada: falta a re-revisão da Mira com estes hashes e o commit de código indicado pelo CTO.
