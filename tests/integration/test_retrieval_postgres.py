@@ -357,12 +357,17 @@ def test_r1_informal_dev_queries_retrieve_expected_sections(
     )
     assert (q_cat.citations[0].version, q_cat.citations[0].section) == ("1", "2.1")
     for text, wallet in (
-        ("Compatibilidade de VR com VA", "TODAS"),
         ("Carteira alimentação em restaurantes", "ALIMENTACAO"),
         ("Refeicao em supermercados", "REFEICAO"),
     ):
         sources = repo.search_policy(text, decision_at=decision_at).citations
         assert sources and all(c.category in {"TODAS", wallet} for c in sources)
+
+    comparison = repo.search_policy(
+        "Compatibilidade de VR com VA", decision_at=decision_at
+    ).citations
+    assert comparison[0].category == "TODAS"
+    assert {c.category for c in comparison} == {"TODAS", "ALIMENTACAO", "REFEICAO"}
 
     # Abreviação 'va' normalizada para 'alimentação'
     q_va = repo.search_policy(
