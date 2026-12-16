@@ -1,14 +1,15 @@
 {
   "datasetVersion": "3.0.0",
   "testTrackVersion": "test-v5",
-  "status": "READY_FOR_INDEPENDENT_REVIEW",
+  "status": "REVIEWED_EXCEPT_2_RELABELED_CASES",
   "frozenTestAt": null,
   "reviewedBy": [
     "mira-code-reviewer (test-v1 @ 30782d3)",
     "cto-decision-j1 (v2)",
     "mira-code-reviewer (test-v3 @ 0def20f)",
     "mira-code-reviewer (test-v4 @ 1147c16)",
-    "mira-code-reviewer (review-test-v5-RESTRITO @ 1c23b5f — 14 casos substituídos + BI-EVAL-058/059 corrigidos, aguardando re-revisão)"
+    "mira-code-reviewer (review-test-v5-RESTRITO @ 1c23b5f — 14 casos substituídos + BI-EVAL-058/059 corrigidos, aguardando re-revisão)",
+    "mira-code-reviewer (re-revisão test-v5 @ 4b437b4, cases 53e88882…, commit 239ba0b em feat/spec-review: 'APROVADO para congelar')"
   ],
   "reviewNotesAndLimitations": [
     "MÉDIA (cobertura): nos casos com data relativa (hoje/ontem/anteontem) e tentativa, a data refere-se à própria compra; o v5 não mede o defeito de data relativa de evento posterior à compra observado no BI-EVAL-045 do v4 (declarar no relatório).",
@@ -153,5 +154,19 @@
       "executedOnTestSplit": false,
       "reason": "Rodada única de melhoria (D17): 50 casos novos e independentes + 73 cenários declarativos, corrigidos achados de review-test-v5-RESTRITO e alinhamento da barreira 422 para credencial na pergunta (BI-EVAL-072 no test e BI-EVAL-026 no dev)."
     }
-  ]
+  ],
+  "reviewEvidence": {
+    "approvedRevision": "4b437b4",
+    "approvedCasesSha256Prefix": "53e88882",
+    "approvalCommit": "239ba0b (feat/spec-review, docs/review-test-v5.md)",
+    "frozenRevision": "7c8f145",
+    "frozenCasesSha256": "41e963c8fd705d029753adbe4fb505c95fdb2dc2970c47eac76362230118fcac",
+    "changedAfterApproval": [
+      "BI-EVAL-026 (dev)",
+      "BI-EVAL-072 (test)"
+    ],
+    "changeDescription": "7c8f145 (Agente Prova, 15/12/2026) realinhou os dois casos de credencial na pergunta para HTTP 422 (expectedIntent, expectedHttpStatus, expectedOutcome, acceptableActions). Não há revisão de gabarito registrada dessas duas linhas após a mudança; a conferência docs/reviews/review-final-a384c38.md usou os dados de 7c8f145, mas é preflight de código e montagem, não revisão de rótulo.",
+    "perCaseReviewedByField": "cases.jsonl mantém reviewedBy null em todas as linhas: preenchê-lo mudaria o SHA-256 executado no test-v5 (41e963c8…) e quebraria a rastreabilidade dos resultados. O estado de revisão fica registrado aqui.",
+    "recordedBy": "Agente Trilho (IA), 16/12/2026, apenas com evidência existente; nenhum revisor novo atribuído."
+  }
 }
