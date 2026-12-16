@@ -12,3 +12,6 @@ Tentativa 0: faltou --scenarios; recusada no parse, 0 casos.
 | p95 | 0,27 ms | 1,2 ms | ~7,95 s (limitado pelo prazo) |
 Falha de fidelidade: BI-EVAL-045 (estorno) respondeu NEEDS_SELECTION em vez de STATUS_ONLY/REVERSED. Não afirma fato falso, mas falha a métrica de estado exato e bloqueia o gate. Causa não diagnosticada.
 Limitações: dados sintéticos, Java simulado, 50 casos, v4 é reescrita estratificada do v3, RUN-1 (ver protocolo). Custo externo 0 (modelo local).
+
+## Diagnóstico de BI-EVAL-045 (Vitral, 9dc674c; sem alteração)
+orchestrator.py compara "ontem" (07/12) com occurredAt (08/12) e pede seleção antes de explicar. occurredAt é a PRIMEIRA decisão, não o estorno; na fixture, o "pedido de cancelamento ontem" precede a própria compra. Gabarito questionável: pedir confirmação é defensável (D9/SPEC). Há também uma heurística ampla no produto (qualquer "ontem" é comparado à data da tentativa). O resultado NÃO foi recontado; a falha permanece publicada.
