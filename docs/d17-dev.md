@@ -14,7 +14,7 @@ A verificação do conjunto local das correções passou em 120 comparações, 3
 
 ## Próximos passos
 
-Registrar os números finais. Pendência conhecida em BI-EVAL-019, que cita §2.4 embora recupere §2.1 no top 3. Solicitar revisão independente por Mira via CTO.
+Implementação concluída para revisão. Pendência conhecida em BI-EVAL-019, que cita §2.4 embora recupere §2.1 no top 3. Solicitar revisão independente por Mira via CTO.
 
 ## Datas
 
@@ -34,3 +34,40 @@ O híbrido usa EmbeddingGemma 300M local (`85462619ee72`, 768 dimensões), cosse
 ## Cobertura
 
 `requiredCitationCoverage` conta as fontes obrigatórias efetivamente citadas e válidas por documento, versão e seção. `missingRequiredCitations` lista lacunas por caso em JSON e no relatório. O critério de bloqueio permanece inalterado. B e C emitem fonte nos 11 casos obrigatórios e acertam 10/11, incluindo 6/6 diagnósticos com causa. Em BI-EVAL-019 a primeira seção recuperada difere da exigida. A validade das 17 citações emitidas verifica identificação e vigência. A sustentação do texto exige revisão humana.
+
+## Medições e limites
+
+Base histórica do executor `3078577` e candidato com o serviço comum. Recalculei a base com o gabarito corrigido de BI-EVAL-026. A base respondia 200 nesse caso. Restam 26 intenções rotuladas em 30 casos, com suporte 13/6/6/1 para diagnóstico, estado, política e fora do escopo. PostgreSQL 16 com pgvector, Java simulado e Qwen 2.5 7B Instruct (`845dbda0ea48`, temperatura zero) no Ollama local. Uma passagem por configuração.
+
+| C live, dev | Base | Candidato |
+|---|---:|---:|
+| Macro-F1 | 0,857407 | 0,939103 |
+| Fidelidade | 14/14 | 14/14 |
+| Violações de isolamento | 0/30 | 0/30 |
+| Abstenção | 6/6 | 6/6 |
+| Hit@3 | 11/11 | 11/11 |
+| Citações válidas | 12/12 | 17/17 |
+| Fontes obrigatórias citadas | 6/11 | 10/11 |
+| Contingências | 7/30 | 1/30 |
+| p95 (ms) | 7951 | 849 |
+| Máximo (ms) | 7951 | 1126 |
+| Tokens de entrada / saída | 13019 / 1035 | 7318 / 285 |
+
+A e B atingiram 14/14 de fidelidade e Macro-F1 de 0,890805. Em C a indisponibilidade foi injetada pela fixture. O p95 mede o serviço no executor, sem transporte HTTP real. Um timeout pode deixar trabalho em curso na thread ou no Ollama. Os tokens contam respostas recebidas. A medição não garante desempenho a frio ou sob concorrência. A redução para uma chamada diminui custo de inferência. A qualidade da redação não foi comparada.
+
+Classificação isolada no dev-v2 da QA em `dd25a70` (SHA-256 `8a0867e5b10209f22f82c5c7eae4cf425804fd5ea96a6085ddb7441f3353c3be`). A calibração começou em `1831740`, com correções posteriores nas perguntas 57 e 58. O classificador de `9349771` foi mantido. Acertos de 80 para 86 em 88, Macro-F1 de 0,909377 para 0,977261 e p95 de 1338 para 862 ms. Foram 85 inferências e três entradas barradas por configuração. Regras isoladas obtiveram 0,593483. Erros em BI-DEV2-019 e BI-DEV2-028. Os dois conjuntos serviram à calibração. Generalização para linguagem inédita depende de avaliação independente. O caso 045 era conhecido por investigação autorizada antes da D17.
+
+## Evidências e retomada
+
+- `2ead7bc` unifica a execução. `930d922` restringe exceções de data. `8910cf8` restaura FTS. `4a22e6e` expõe lacunas de citação. `9d0c2c4` atualiza três verificações que já falhavam na base por ler campos removidos, conferindo os motivos exatos no callback. `58e0c6c` ajusta a formatação do E2E.
+- `make test` passou com Ruff, mypy e 306 testes. Outros 27 testes de executor e métricas e 22 de fronteira e PostgreSQL passaram. Usar banco isolado para integração, pois os testes de recuperação limpam tabelas.
+- Em ambiente com a venv ativa, usar `PARITY_DATABASE_URL="$DATABASE_URL" python -m pytest evals/test_api_parity.py`. Para C, incluir `PARITY_OLLAMA=1`. Após as 120 comparações sem divergência, a última restrição das exceções de data preservou as datas extraídas nas 30 perguntas. Repeti B sem divergência e dispensei nova rodada C.
+- Compose isolado com Java `dbc956c`, PostgreSQL e API em modo regras com streaming habilitado. `API_PORT=18771 JAVA_PORT=18772 POLICY_E2E=1 python -m pytest tests/integration/test_policy_stack.py` passou novamente após o último ajuste. A consulta de março de 2026 retornou R$ 150,00 e v1 §3.1 em HTTP e SSE. O teste live foi via ASGI no host. O endereço de loopback do contêiner não alcança o Ollama do host.
+- Evidências locais ignoradas pelo Git em `.local/d17/`, incluindo `parityfinal/report.md`, `parity-final.log`, `comp_final.log`, `make-last.log` e a projeção de dev `parity-dev.jsonl`. O banco e a stack temporários foram parados. Para nova medição no mesmo checkout, fornecer banco isolado e usar os comandos abaixo apenas se a rodada for necessária.
+
+```sh
+python -m evals.measure_intent_dev .local/d17/dev_latest.jsonl --live
+python -m evals.compare_retrieval_dev --intent-dev .local/d17/dev_latest.jsonl
+python evals/run_variants.py --cases .local/d17/parity-dev.jsonl --scenarios .local/d17/dev.json --split dev --variants A B C --c-mode live --out-dir .local/d17/repro
+python evals/run_eval.py --cases .local/d17/parity-dev.jsonl --split dev --predictions .local/d17/repro/dev_variants_ABC.jsonl --output-dir .local/d17/repro
+```
