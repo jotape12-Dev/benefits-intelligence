@@ -58,3 +58,6 @@ Metas: fidelidade 100%, isolamento 0, abstenção 100%, Hit@3 >= 90%, Macro-F1 >
 
 ## D18 (CTO, 15/12/2026) — test-v5 congelado sem alterações
 Aprovado pela Mira: branch feat/eval-test-v5 1c23b5f, cases 0e8a6cfe…, scenarios 256fb765…. Mantido como está (trocar caso após a revisão exigiria novo ciclo). Ressalvas a declarar no relatório: cobertura não mede um dos defeitos já conhecidos (verificar por teste de desenvolvimento); cegamento depende de disciplina (antes da execução, auditar se os autores acessaram o material); Hit@3 não comparável com v4 (composição diferente); uma proximidade com dev e um dado que o executor fornece e a API não recebe; RUN-1 continua.
+
+## D19 (CTO, 15/12/2026) — test-v5 reaberto antes de qualquer execução (substitui o congelamento de D18)
+Revisão corrigiu a própria aprovação: há caso cujo gabarito premia resposta que não responde, e parte dos casos tem equivalente semântico no dev-v2 já entregue aos autores. Como nada foi executado, a QA substitui esses casos (em vez de publicar com/sem), sem alterar a política; novo hash e nova revisão.
