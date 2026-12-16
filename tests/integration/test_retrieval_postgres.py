@@ -355,7 +355,14 @@ def test_r1_informal_dev_queries_retrieve_expected_sections(
         "cartao alimentacao passa em restaurante q so aceita refeicao?",
         decision_at=decision_at,
     )
-    assert any(c.version == "1" and c.section == "2.1" for c in q_cat.citations)
+    assert (q_cat.citations[0].version, q_cat.citations[0].section) == ("1", "2.1")
+    for text, wallet in (
+        ("Compatibilidade de VR com VA", "TODAS"),
+        ("Carteira alimentação em restaurantes", "ALIMENTACAO"),
+        ("Refeicao em supermercados", "REFEICAO"),
+    ):
+        sources = repo.search_policy(text, decision_at=decision_at).citations
+        assert sources and all(c.category in {"TODAS", wallet} for c in sources)
 
     # Abreviação 'va' normalizada para 'alimentação'
     q_va = repo.search_policy(

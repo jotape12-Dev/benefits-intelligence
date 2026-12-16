@@ -74,4 +74,6 @@ python evals/run_eval.py --cases .local/d17/parity-dev.jsonl --split dev --predi
 
 ## Revisão de Mira após 2bc544e
 
-Mira aprovou a paridade anterior. A correção seguinte trata política sem referência, filtros ou cursor independentemente do histórico. Autorização, limite e barreira de credenciais continuam anteriores à classificação. Nos seis casos de política dev, o executor B, HTTP e SSE concordam com o desfecho esperado com 0, 1 e 3 compras, sem candidatos ou rascunho. A paridade B dos 30 também passou. Pendentes nesta etapa a carteira, recuperação do banco e vigência.
+Mira aprovou a paridade anterior. A correção seguinte trata política sem referência, filtros ou cursor independentemente do histórico. Autorização, limite e barreira de credenciais continuam anteriores à classificação. Nos seis casos de política dev, o executor B, HTTP e SSE concordam com o desfecho esperado com 0, 1 e 3 compras, sem candidatos ou rascunho. A paridade B dos 30 também passou. Pendentes nesta etapa a recuperação do banco e a vigência.
+
+Em seguida, o repositório FTS passou a restringir as fontes pela categoria normalizada quando não recebe filtro explícito. Uma carteira permite suas normas e as comuns. Duas permitem só as comuns, em qualquer ordem. Nenhuma mantém todas as categorias. Não há alteração de pontuação ou limiar. BI-EVAL-019 agora cita §2.1 nas três vias. Os 18 testes PostgreSQL e as quatro configurações de paridade B passaram. Menções incidentais ou negativas a uma categoria ainda podem restringir demais a busca.

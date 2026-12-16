@@ -450,6 +450,13 @@ class PolicyRepository:
 
         decision_utc = _ensure_utc(decision_at)
         terms = extract_search_terms(query)
+        if category is None:
+            # Uma regra exclusiva de uma carteira não sustenta uma comparação entre elas.
+            wallets = {"alimentação", "refeição"}.intersection(terms)
+            if len(wallets) > 1:
+                category = "TODAS"
+            elif wallets:
+                category = "ALIMENTACAO" if "alimentação" in wallets else "REFEICAO"
         tsquery = build_portuguese_tsquery(query)
         if tsquery is None or not terms:
             return PolicySearchResult(

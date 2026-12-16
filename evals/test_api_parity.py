@@ -164,6 +164,8 @@ def test_dev_api_parity(
                         ] == [
                             (e["document"], e["version"], e["section"]) for e in pred["citations"]
                         ], cid
+                        if cid == "BI-EVAL-019":
+                            assert data["evidence"][0]["section"] == "2.1"
                         if cid == "BI-EVAL-020":
                             assert data["evidence"][0]["version"] == "1"
                             assert "150,00" in data["message"]
