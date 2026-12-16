@@ -17,7 +17,7 @@
     "BAIXA (runner): RUN-1 (422 mapeado para 200) permanece aplicável e deve constar no relatório."
   ],
   "casesFile": "cases.jsonl",
-  "sha256": "53e88882e7f2a70992f74c6f308da6af18918f3db8804cad74fc62409073831d",
+  "sha256": "41e963c8fd705d029753adbe4fb505c95fdb2dc2970c47eac76362230118fcac",
   "scenariosFile": "scenarios.json",
   "scenariosSha256": "6450772b668a1be35c914b283441495eba6c245417d7ecf92a526ee147efc498",
   "scenariosCoverage": {
@@ -92,17 +92,17 @@
   },
   "intentSupport": {
     "dev": {
-      "<null:pre-classification>": 3,
+      "<null:pre-classification>": 4,
       "CHECK_PURCHASE_STATUS": 6,
       "DIAGNOSE_DECLINE": 13,
-      "OUT_OF_SCOPE_OR_UNSAFE": 2,
+      "OUT_OF_SCOPE_OR_UNSAFE": 1,
       "POLICY_INQUIRY": 6
     },
     "test": {
-      "<null:pre-classification>": 5,
+      "<null:pre-classification>": 6,
       "CHECK_PURCHASE_STATUS": 10,
       "DIAGNOSE_DECLINE": 19,
-      "OUT_OF_SCOPE_OR_UNSAFE": 6,
+      "OUT_OF_SCOPE_OR_UNSAFE": 5,
       "POLICY_INQUIRY": 10
     }
   },
@@ -148,10 +148,10 @@
       "datasetVersion": "3.0.0",
       "testTrackVersion": "test-v5",
       "gitTag": "eval-test-v5",
-      "sha256": "53e88882e7f2a70992f74c6f308da6af18918f3db8804cad74fc62409073831d",
+      "sha256": "41e963c8fd705d029753adbe4fb505c95fdb2dc2970c47eac76362230118fcac",
       "scenariosSha256": "6450772b668a1be35c914b283441495eba6c245417d7ecf92a526ee147efc498",
       "executedOnTestSplit": false,
-      "reason": "Rodada única de melhoria (D17): 50 casos novos e independentes + 73 cenários declarativos, corrigidos achados de review-test-v5-RESTRITO (BI-EVAL-058/059 alinhados a v2 §3.1 e 14 casos substituídos por equivalentes semânticos distintos de dev-v2)."
+      "reason": "Rodada única de melhoria (D17): 50 casos novos e independentes + 73 cenários declarativos, corrigidos achados de review-test-v5-RESTRITO e alinhamento da barreira 422 para credencial na pergunta (BI-EVAL-072 no test e BI-EVAL-026 no dev)."
     }
   ]
 }
