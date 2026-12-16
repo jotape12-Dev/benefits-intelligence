@@ -1,0 +1,9 @@
+OK variant=A split=test cases=50 -> evals/results/test-v5-f48e0af/ab/test_variant_A.jsonl
+OK variant=B split=test cases=50 -> evals/results/test-v5-f48e0af/ab/test_variant_B.jsonl
+OK combined -> evals/results/test-v5-f48e0af/ab/test_variants_AB.jsonl
+OK variant=C split=test cases=50 -> evals/results/test-v5-f48e0af/c1/test_variant_C.jsonl
+OK combined -> evals/results/test-v5-f48e0af/c1/test_variants_C.jsonl
+OK variant=C split=test cases=50 -> evals/results/test-v5-f48e0af/c2/test_variant_C.jsonl
+OK combined -> evals/results/test-v5-f48e0af/c2/test_variants_C.jsonl
+OK variant=C split=test cases=50 -> evals/results/test-v5-f48e0af/c3/test_variant_C.jsonl
+OK combined -> evals/results/test-v5-f48e0af/c3/test_variants_C.jsonl
