@@ -4,6 +4,20 @@ Uma recusa pode não aparecer no extrato. Esta demonstração explica a tentativ
 
 [Descoberta M0](docs/discovery.md) · [Decisões](docs/decisions-m0.md) · [Operação e falhas](docs/runbook.md) · [Validação e limites](docs/product-validation.md)
 
+![Simulador iOS e demo local com recusa por saldo, escolha entre tentativas, falta de evidência e alternativas por bairro](docs/evidence/demo.gif)
+
+O GIF reúne capturas reais do simulador iOS (`36e59f2`, M7) e trechos de uma execução de `make demo-full`. Os dados são fictícios. A busca por bairro mostra exemplos de lojas diferentes no app e no terminal.
+
+## Estado por fase
+
+O serviço Python está em [benefits-intelligence](https://github.com/jotape12-Dev/benefits-intelligence) (privado). **As mudanças desta entrega no [Java](https://github.com/jotape12-Dev/beneficios-api) e no [iOS](https://github.com/jotape12-Dev/beneficios-ios) ainda não foram publicadas nesses repositórios.** Para reproduzir a integração, use clones locais com as revisões necessárias.
+
+| Fase | Disponível localmente | Limites |
+|---|---|---|
+| Diagnóstico (M0–M4) | Contrato de tentativas, Java integrado, explicação com regras, busca de políticas e modelo local opcional | O [test-v5](evals/results/test-v5-f48e0af/VERDICT.md) simula o Java. Persistem falhas de recuperação e interpretação. |
+| Rede (M5–M6) | Detector em lote, relatos agrupados, painel com revisão humana e alternativas por bairro | Rede sintética. O alerta não altera a elegibilidade da loja. |
+| iOS (M7) | Tentativas, diagnóstico progressivo e alternativas demonstrados em simulador | Mapa da área sem pinos individuais. VoiceOver ponta a ponta e localização real concedida ainda sem verificação. |
+
 ## Instalação e demo completa sem serviço pago
 
 Em macOS ou Linux, use Python 3.15, JDK 17, Git, Make, Docker e Compose v2 com `up --wait`. O Makefile procura `docker compose`, depois `.venv/bin/docker-compose` ou `docker-compose` no PATH. A primeira instalação precisa de rede. Use somente dados fictícios.
@@ -125,7 +139,22 @@ Para executar o Python fora do Compose, ajuste `DB_HOST`, `DB_PORT`, `DB_NAME`,
 fica em arquivo local. O Compose mantém o banco isolado e os padrões internos.
 
 `make test` executa Ruff, mypy estrito e pytest. A CI local também descreve
-um teste de saúde com PostgreSQL. Os alvos `eval-offline` e `eval-live` estão desabilitados. Consulte os vereditos publicados em `evals/results/`.
+um teste de saúde com PostgreSQL.
+
+## Avaliação de desenvolvimento
+
+Após `make install`, com Docker ativo, execute `make eval-offline`. A primeira execução pode baixar a imagem de PostgreSQL com pgvector fixada no Compose. O alvo funciona sem a stack da demo, sem Java e sem Ollama.
+
+Os dois alvos usam **somente o split `dev`** e simulam o Java com cenários fictícios. Cada execução cria seu próprio PostgreSQL em memória, publica uma porta temporária em loopback e remove o contêiner ao terminar. A aplica regras, B acrescenta busca textual real no banco e C acrescenta o adaptador de modelo.
+
+| Comando | Variante C | Diretório de saída |
+|---|---|---|
+| `make eval-offline` | Replay de respostas sintéticas versionadas, sem inferência real | `evals/results/dev-offline/` |
+| `EVAL_LIVE=1 make eval-live` | Ollama local para intenção, com mensagem financeira determinística | `evals/results/dev-live/` |
+
+O alvo live vem desativado. Para autorizá-lo, use o comando da tabela com `qwen2.5:7b-instruct` instalado e Ollama acessível em `http://127.0.0.1:11434`. O executor roda no host. Se nenhuma inferência real for bem-sucedida, o comando falha. Alguns cenários simulam falhas do modelo deliberadamente.
+
+Cada diretório recebe `summary.json` e `report.md`, substituídos na próxima avaliação desse modo. Consulte o recorte por modo efetivo para distinguir contingência e inferência. O relatório offline omite horário de geração e latência para permitir comparação determinística. Replay verifica o contrato de integração. Para resultados do teste congelado, consulte os [vereditos e limitações](docs/product-validation.md).
 
 ## Contrato e limites do diagnóstico
 
