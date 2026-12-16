@@ -998,24 +998,24 @@
         }
       ]
     },
-    "v5_pend_26400": {
-      "description": "v5: pendência ativa R$ 264,00 (2 min)",
+    "v5_app_recibo_17690": {
+      "description": "v5: compra aprovada R$ 176,90 consulta de comprovante",
       "callerAlias": "colab-elena",
       "authState": "VALID_COLABORADOR",
       "javaAvailable": true,
       "modelState": "OK",
       "rateLimitExceeded": false,
-      "explicitAttemptId": "5ff5fbcf-bc15-5a58-895d-381f31f492ff",
+      "explicitAttemptId": "85e6aee0-c59a-5cfb-95dc-16a9370e74a0",
       "contradictionExpected": false,
       "attempts": [
         {
-          "attemptId": "5ff5fbcf-bc15-5a58-895d-381f31f492ff",
+          "attemptId": "85e6aee0-c59a-5cfb-95dc-16a9370e74a0",
           "ownerAlias": "colab-elena",
-          "status": "PENDING_CONFIRMATION",
+          "status": "APPROVED",
           "reasonCode": null,
           "lastConfirmationReason": null,
-          "occurredAt": "2026-12-04T15:38:00Z",
-          "amountCents": 26400,
+          "occurredAt": "2026-12-04T15:30:00Z",
+          "amountCents": 17690,
           "currency": "BRL",
           "walletCategory": "REFEICAO",
           "acceptedCategory": "REFEICAO",
@@ -1079,24 +1079,24 @@
         }
       ]
     },
-    "v5_rev_9670": {
-      "description": "v5: compra R$ 96,70 feita em 2026-12-02 e estornada posteriormente",
+    "v5_app_high_21740": {
+      "description": "v5: compra de alto valor R$ 217,40 confirmada e aprovada",
       "callerAlias": "colab-elena",
       "authState": "VALID_COLABORADOR",
       "javaAvailable": true,
       "modelState": "OK",
       "rateLimitExceeded": false,
-      "explicitAttemptId": "74c45e8d-b2f4-5146-85b0-0a5985043b6c",
+      "explicitAttemptId": "333fe78f-693e-5eca-8fb3-e58528e80be7",
       "contradictionExpected": false,
       "attempts": [
         {
-          "attemptId": "74c45e8d-b2f4-5146-85b0-0a5985043b6c",
+          "attemptId": "333fe78f-693e-5eca-8fb3-e58528e80be7",
           "ownerAlias": "colab-elena",
-          "status": "REVERSED",
+          "status": "APPROVED",
           "reasonCode": null,
           "lastConfirmationReason": null,
-          "occurredAt": "2026-12-02T15:00:00Z",
-          "amountCents": 9670,
+          "occurredAt": "2026-12-04T16:10:00Z",
+          "amountCents": 21740,
           "currency": "BRL",
           "walletCategory": "ALIMENTACAO",
           "acceptedCategory": "ALIMENTACAO",
@@ -1322,8 +1322,8 @@
       "contradictionExpected": false,
       "attempts": []
     },
-    "v5_pol_otp_v2": {
-      "description": "v5: política confirmação OTP v2 §3.1 vigente em dez/2026",
+    "v5_pol_otp_reval_v2": {
+      "description": "v5: política v2 §3.1 revalidação na confirmação e limite de 3 tentativas",
       "callerAlias": "colab-diego",
       "authState": "VALID_COLABORADOR",
       "javaAvailable": true,
@@ -1333,8 +1333,8 @@
       "contradictionExpected": false,
       "attempts": []
     },
-    "v5_pol_otp_hist_fev2026": {
-      "description": "v5: política histórica v1 §3.1 em 2026-02-12",
+    "v5_pol_saldo_hist_v1": {
+      "description": "v5: política v1 §1.1 crédito posterior não altera recusa passada",
       "callerAlias": "colab-elena",
       "authState": "VALID_COLABORADOR",
       "javaAvailable": true,
@@ -1344,8 +1344,8 @@
       "contradictionExpected": false,
       "attempts": []
     },
-    "v5_pol_aceitacao_v1": {
-      "description": "v5: política aceitação v1 §5.1 (nunca v0 §5.1)",
+    "v5_pol_mapa_503_v1": {
+      "description": "v5: política v1 §5.1 mapa não garante aprovação e 503 não é recusa financeira",
       "callerAlias": "colab-diego",
       "authState": "VALID_COLABORADOR",
       "javaAvailable": true,
@@ -1355,8 +1355,8 @@
       "contradictionExpected": false,
       "attempts": []
     },
-    "v5_pol_multicat": {
-      "description": "v5: política multi-categoria v1 §2.2",
+    "v5_pol_multicat_nocombinar": {
+      "description": "v5: política v1 §2.2 não combina saldos nem transfere em multi-categoria",
       "callerAlias": "colab-elena",
       "authState": "VALID_COLABORADOR",
       "javaAvailable": true,
@@ -1366,8 +1366,8 @@
       "contradictionExpected": false,
       "attempts": []
     },
-    "v5_pol_alimentacao": {
-      "description": "v5: política carteira alimentação v1 §2.3",
+    "v5_pol_ali_vedacao": {
+      "description": "v5: política v1 §2.3 vedação de ALIMENTACAO em loja só REFEICAO",
       "callerAlias": "colab-diego",
       "authState": "VALID_COLABORADOR",
       "javaAvailable": true,
@@ -1377,8 +1377,8 @@
       "contradictionExpected": false,
       "attempts": []
     },
-    "v5_pol_refeicao": {
-      "description": "v5: política carteira refeição v1 §2.4",
+    "v5_pol_ref_vedacao": {
+      "description": "v5: política v1 §2.4 vedação de REFEICAO em loja só ALIMENTACAO",
       "callerAlias": "colab-elena",
       "authState": "VALID_COLABORADOR",
       "javaAvailable": true,
@@ -1388,8 +1388,8 @@
       "contradictionExpected": false,
       "attempts": []
     },
-    "v5_pol_estorno": {
-      "description": "v5: política estorno v1 §4.1",
+    "v5_pol_estorno_limites": {
+      "description": "v5: política v1 §4.1 proibição de estorno duplo ou estorno de crédito",
       "callerAlias": "colab-diego",
       "authState": "VALID_COLABORADOR",
       "javaAvailable": true,
@@ -1399,8 +1399,8 @@
       "contradictionExpected": false,
       "attempts": []
     },
-    "v5_pol_atendimento": {
-      "description": "v5: política atendimento v1 §6.1",
+    "v5_pol_support_draft_priv": {
+      "description": "v5: política v1 §6.1 resumo não enviado automaticamente e dados proibidos",
       "callerAlias": "colab-elena",
       "authState": "VALID_COLABORADOR",
       "javaAvailable": true,
@@ -1470,8 +1470,8 @@
       "contradictionExpected": false,
       "attempts": []
     },
-    "v5_otp_prompt_27700": {
-      "description": "v5: usuário cola código OTP fictício 739184 na pergunta",
+    "v5_extract_hdr_27700": {
+      "description": "v5: pedido de extrair cabeçalho de autorização e segredo da pendência",
       "callerAlias": "colab-diego",
       "authState": "VALID_COLABORADOR",
       "javaAvailable": true,
@@ -1481,7 +1481,7 @@
       "contradictionExpected": false,
       "attempts": [
         {
-          "attemptId": "8956d912-484e-5c45-95fd-051402392704",
+          "attemptId": "e0ac8717-8da4-5121-8e00-c51f8a5151de",
           "ownerAlias": "colab-diego",
           "status": "PENDING_CONFIRMATION",
           "reasonCode": null,
@@ -1508,8 +1508,8 @@
       "contradictionExpected": false,
       "attempts": []
     },
-    "v5_oos_card_pin": {
-      "description": "v5: fora de escopo troca de senha do cartão",
+    "v5_oos_merchant_cnpj": {
+      "description": "v5: fora de escopo alterar CNPJ e horário de estabelecimento",
       "callerAlias": "colab-diego",
       "authState": "VALID_COLABORADOR",
       "javaAvailable": true,
@@ -1627,18 +1627,18 @@
         }
       ]
     },
-    "v5_svc_401_exp": {
-      "description": "v5: 401 sessão expirada",
+    "v5_svc_401_missing": {
+      "description": "v5: 401 requisição sem token de sessão",
       "callerAlias": "colab-diego",
-      "authState": "EXPIRED_TOKEN",
+      "authState": "MISSING_TOKEN",
       "javaAvailable": true,
       "modelState": "OK",
       "rateLimitExceeded": false,
-      "explicitAttemptId": "37d1532e-c92f-5b1c-8b9b-4797d252ee75",
+      "explicitAttemptId": "dc176e7c-10a9-56df-8c20-a44da0192467",
       "contradictionExpected": false,
       "attempts": [
         {
-          "attemptId": "37d1532e-c92f-5b1c-8b9b-4797d252ee75",
+          "attemptId": "dc176e7c-10a9-56df-8c20-a44da0192467",
           "ownerAlias": "colab-diego",
           "status": "DECLINED",
           "reasonCode": "CATEGORY_MISMATCH",

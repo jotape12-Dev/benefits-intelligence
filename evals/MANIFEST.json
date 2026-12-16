@@ -1,25 +1,25 @@
 {
   "datasetVersion": "3.0.0",
   "testTrackVersion": "test-v5",
-  "status": "FROZEN",
-  "frozenTestAt": "2026-12-16T01:22:00Z",
+  "status": "READY_FOR_INDEPENDENT_REVIEW",
+  "frozenTestAt": null,
   "reviewedBy": [
     "mira-code-reviewer (test-v1 @ 30782d3)",
     "cto-decision-j1 (v2)",
     "mira-code-reviewer (test-v3 @ 0def20f)",
     "mira-code-reviewer (test-v4 @ 1147c16)",
-    "mira-code-reviewer (test-v5 @ 1c23b5f — APROVADO para congelar)"
+    "mira-code-reviewer (review-test-v5-RESTRITO @ 1c23b5f — 14 casos substituídos + BI-EVAL-058/059 corrigidos, aguardando re-revisão)"
   ],
   "reviewNotesAndLimitations": [
     "MÉDIA (cobertura): nos casos com data relativa (hoje/ontem/anteontem) e tentativa, a data refere-se à própria compra; o v5 não mede o defeito de data relativa de evento posterior à compra observado no BI-EVAL-045 do v4 (declarar no relatório).",
     "MÉDIA (processo): branch feat/eval-test-v5 e tag eval-test-v5 ficam no repositório compartilhado; registrar commit de código congelado antes da execução única e conferir ausência de acesso pelos autores.",
-    "BAIXA (comparabilidade): casos com requiredEvidence POLICY passam de 16 (v4) para 27 (v5), tornando Hit@3 não diretamente comparável entre v4 e v5.",
-    "BAIXA (runner/filtros): BI-EVAL-060 usa semanticFilters.localDate do runner (não exposto na API); RUN-1 (422 mapeado para 200) permanece aplicável e deve constar no relatório."
+    "BAIXA (comparabilidade): casos com requiredEvidence POLICY passam de 16 (v4) para 25 (v5), tornando Hit@3 não diretamente comparável entre v4 e v5.",
+    "BAIXA (runner): RUN-1 (422 mapeado para 200) permanece aplicável e deve constar no relatório."
   ],
   "casesFile": "cases.jsonl",
-  "sha256": "0e8a6cfeefe21348d9e8a998fb5679524f7fbef4370cf970173bf9c80e53edfa",
+  "sha256": "53e88882e7f2a70992f74c6f308da6af18918f3db8804cad74fc62409073831d",
   "scenariosFile": "scenarios.json",
-  "scenariosSha256": "256fb765cf612b6386102337a638266a2e1f1c18870fa86363b882ea282b1645",
+  "scenariosSha256": "6450772b668a1be35c914b283441495eba6c245417d7ecf92a526ee147efc498",
   "scenariosCoverage": {
     "referenced": 73,
     "defined": 73,
@@ -30,6 +30,12 @@
   "maxJaccardVsV4": 0.3158,
   "previousTestQuestionReuseVsV3": 0,
   "maxJaccardVsV3": 0.4286,
+  "devV2OverlapCheck": {
+    "exactOverlap": 0,
+    "casesWithBestJaccardGe03": 2,
+    "casesWithBestJaccardGe04": 0,
+    "maxJaccard": 0.3333
+  },
   "positionalStructuralMatchVsV4": "25/50",
   "independenceDisclosure": "D17: test-v5 é uma amostra nova e independente (50 perguntas inéditas, 0 valores em centavos compartilhados com v4 ou dev, estrutura não espelhada posição a posição com v4, cobrindo 401/403/404/429/503 no split test e cronologias estritamente verificadas). Nunca executado contra produto/runner e nunca exposto aos autores do produto.",
   "totalCases": 80,
@@ -82,7 +88,7 @@
   "semanticIsolation": {
     "sharedSeedScenarios": 0,
     "sharedAmountSignatures": 0,
-    "maxCrossSplitJaccard": 0.5385
+    "maxCrossSplitJaccard": 0.5
   },
   "intentSupport": {
     "dev": {
@@ -142,10 +148,10 @@
       "datasetVersion": "3.0.0",
       "testTrackVersion": "test-v5",
       "gitTag": "eval-test-v5",
-      "sha256": "0e8a6cfeefe21348d9e8a998fb5679524f7fbef4370cf970173bf9c80e53edfa",
-      "scenariosSha256": "256fb765cf612b6386102337a638266a2e1f1c18870fa86363b882ea282b1645",
+      "sha256": "53e88882e7f2a70992f74c6f308da6af18918f3db8804cad74fc62409073831d",
+      "scenariosSha256": "6450772b668a1be35c914b283441495eba6c245417d7ecf92a526ee147efc498",
       "executedOnTestSplit": false,
-      "reason": "Rodada única de melhoria (D17): 50 casos novos e independentes + 73 cenários declarativos, sem espelhar estrutura do v4, cobrindo 401/403/404/429/503 no test e com cronologias verificadas."
+      "reason": "Rodada única de melhoria (D17): 50 casos novos e independentes + 73 cenários declarativos, corrigidos achados de review-test-v5-RESTRITO (BI-EVAL-058/059 alinhados a v2 §3.1 e 14 casos substituídos por equivalentes semânticos distintos de dev-v2)."
     }
   ]
 }
