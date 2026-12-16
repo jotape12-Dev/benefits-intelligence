@@ -450,12 +450,10 @@ class PolicyRepository:
 
         decision_utc = _ensure_utc(decision_at)
         terms = extract_search_terms(query)
+        wallets = {"alimentação", "refeição"}.intersection(terms)
+        compare_wallets = category is None and len(wallets) > 1
         if category is None:
-            # Uma regra exclusiva de uma carteira não sustenta uma comparação entre elas.
-            wallets = {"alimentação", "refeição"}.intersection(terms)
-            if len(wallets) > 1:
-                category = "TODAS"
-            elif wallets:
+            if len(wallets) == 1:
                 category = "ALIMENTACAO" if "alimentação" in wallets else "REFEICAO"
         tsquery = build_portuguese_tsquery(query)
         if tsquery is None or not terms:
@@ -498,6 +496,15 @@ class PolicyRepository:
         docs_with_scores: list[tuple[PolicyDocument, float]] = [
             (self._row_to_document(row), float(cast(float, row[11]))) for row in rows
         ]
+        if compare_wallets:
+            # Cobrir os dois escopos sem usar uma norma exclusiva como regra comum.
+            selected = []
+            for scope in ("TODAS", "ALIMENTACAO", "REFEICAO"):
+                candidates = [pair for pair in docs_with_scores if pair[0].category == scope]
+                if candidates:
+                    selected.append(candidates[0])
+            selected.sort(key=lambda pair: (pair[0].category != "TODAS", -pair[1]))
+            docs_with_scores = selected + [p for p in docs_with_scores if p not in selected]
         return self._build_search_result(
             docs_with_scores,
             limit=limit,
