@@ -37,7 +37,7 @@ Em macOS ou Linux, use Python 3.15, JDK 17, Git, Make, Docker e Compose v2 com `
 
 A demo requer um clone completo da main com o detector fixado em `6faa597`. Confira com `git cat-file -e '6faa597^{commit}'`. Se faltar, obtenha o histórico completo da main. Um ZIP não inclui os objetos Git.
 
-A demo exige o Java `dbc956c`. Use a branch do PR mesmo antes do merge na main.
+A demo exige o Java `dbc956c`. O PR #1 já foi integrado à main do Java; a branch do PR continua disponível para reproduzir a demo.
 
 ```sh
 git clone -b feat/attempt-evidence https://github.com/jotape12-Dev/beneficios-api.git ../beneficios-api
