@@ -1,0 +1,9 @@
+Tue Dec 15 21:28:06 -03 2026
+6b0179d34419e4f4728ffa19cca0995451a7aa94
+ddaa5035f539a20e10db23fb13490256b690af9c9899052c7344883536b2b7e5  evals/cases.jsonl
+ab4f52cfe72a1616dce685cc466e4929071e3fd7c6ccd5c3aef4dae583b7fd83  evals/scenarios.json
+qwen2.5:7b-instruct    845dbda0ea48    4.7 GB    3 hours ago    
+21:28  up 4 days, 12:07, 1 user, load averages: 2.48 2.22 3.03
+Tue Dec 15 21:28:08 -03 2026
+Tentativa 0: faltou --scenarios; recusada no parse de argumentos, 0 casos executados.
+Tue Dec 15 21:36:38 -03 2026

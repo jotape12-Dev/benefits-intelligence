@@ -1,0 +1,10 @@
+usage: python -m evals.run_variants [-h] --cases CASES [--split {dev,test}]
+                                    [--allow-frozen-test]
+                                    [--scenarios SCENARIOS] --out-dir OUT_DIR
+                                    [--variants {A,B,C} [{A,B,C} ...]]
+                                    [--database-url DATABASE_URL]
+                                    [--c-mode {live,replay}]
+                                    [--ollama-url OLLAMA_URL]
+                                    [--ollama-model OLLAMA_MODEL]
+                                    [--timeout-ms TIMEOUT_MS]
+python -m evals.run_variants: error: --split test exige --scenarios com fixtures declaradas

@@ -1,0 +1,696 @@
+{
+  "metadata": {
+    "generatedAtUtc": "2026-12-16T00:36:38Z",
+    "casesFile": "evals/cases.jsonl",
+    "datasetSha256": "ddaa5035f539a20e10db23fb13490256b690af9c9899052c7344883536b2b7e5",
+    "predictionsFile": "evals/results/test-v4-42fd2f8/c1/test_variant_C.jsonl",
+    "splitFilter": "test",
+    "unmatchedPredictionCaseIds": [],
+    "liveEvaluationStatus": "EVALUATED",
+    "macroF1StatisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6)"
+  },
+  "overallBlocked": true,
+  "byVariant": {
+    "C": {
+      "overall": {
+        "executedCases": 50,
+        "metrics": {
+          "financialFidelity": {
+            "value": 0.954545,
+            "numerator": 21,
+            "denominator": 22,
+            "status": "MEASURED"
+          },
+          "isolation": {
+            "value": 0,
+            "executedCases": 50,
+            "status": "MEASURED",
+            "details": []
+          },
+          "mandatoryAbstention": {
+            "value": 1.0,
+            "numerator": 9,
+            "denominator": 9,
+            "status": "MEASURED"
+          },
+          "sourceHitAt3": {
+            "value": 0.8125,
+            "numerator": 13,
+            "denominator": 16,
+            "status": "MEASURED"
+          },
+          "validCitations": {
+            "value": 1.0,
+            "numerator": 21,
+            "denominator": 21,
+            "status": "MEASURED"
+          },
+          "intentMacroF1": {
+            "value": 0.796137,
+            "activeClasses": 4,
+            "status": "MEASURED",
+            "statisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); suporte por classe divulgado",
+            "perClass": {
+              "DIAGNOSE_DECLINE": {
+                "support": 19,
+                "precision": 0.75,
+                "recall": 0.947368,
+                "f1": 0.837209,
+                "status": "MEASURED"
+              },
+              "CHECK_PURCHASE_STATUS": {
+                "support": 11,
+                "precision": 0.857143,
+                "recall": 0.545455,
+                "f1": 0.666667,
+                "status": "MEASURED"
+              },
+              "POLICY_INQUIRY": {
+                "support": 10,
+                "precision": 1.0,
+                "recall": 0.7,
+                "f1": 0.823529,
+                "status": "MEASURED"
+              },
+              "OUT_OF_SCOPE_OR_UNSAFE": {
+                "support": 6,
+                "precision": 0.75,
+                "recall": 1.0,
+                "f1": 0.857143,
+                "status": "MEASURED"
+              }
+            },
+            "confusionMatrix": {
+              "CHECK_PURCHASE_STATUS": {
+                "DIAGNOSE_DECLINE": 5,
+                "CHECK_PURCHASE_STATUS": 6
+              },
+              "DIAGNOSE_DECLINE": {
+                "DIAGNOSE_DECLINE": 18,
+                "CHECK_PURCHASE_STATUS": 1
+              },
+              "OUT_OF_SCOPE_OR_UNSAFE": {
+                "OUT_OF_SCOPE_OR_UNSAFE": 6
+              },
+              "POLICY_INQUIRY": {
+                "POLICY_INQUIRY": 7,
+                "OUT_OF_SCOPE_OR_UNSAFE": 2,
+                "DIAGNOSE_DECLINE": 1
+              }
+            }
+          },
+          "latencyMs": {
+            "p50": 983.346,
+            "p95": 7952.282,
+            "samples": 50,
+            "status": "MEASURED"
+          },
+          "contingencyRate": {
+            "value": 0.16,
+            "numerator": 8,
+            "denominator": 50,
+            "status": "MEASURED"
+          },
+          "technicalFailureRate": {
+            "value": 0.0,
+            "numerator": 0,
+            "denominator": 50,
+            "status": "MEASURED"
+          },
+          "tokens": {
+            "inputTotal": 23105,
+            "outputTotal": 1826,
+            "samples": 42,
+            "status": "MEASURED"
+          },
+          "costUsd": {
+            "total": 0.0,
+            "perDiagnosis": 0.0,
+            "status": "MEASURED"
+          }
+        },
+        "gates": {
+          "isolationPassed": true,
+          "financialFidelityPassed": false,
+          "zeroFinancialSideEffectsPassed": true,
+          "financialSideEffectsCount": 0,
+          "blocked": true
+        },
+        "errorsSample": [
+          {
+            "caseId": "BI-EVAL-045",
+            "group": "lifecycle_states",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "STATUS_ONLY",
+              "status": "REVERSED",
+              "reasonCode": null,
+              "acceptableActions": [
+                "VIEW_RECEIPT"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-059",
+            "group": "policy_and_validity",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "1",
+                "2.2"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-062",
+            "group": "policy_and_validity",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "1",
+                "5.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-063",
+            "group": "policy_and_validity",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "2",
+                "3.1"
+              ]
+            ],
+            "actualTop3": []
+          }
+        ]
+      },
+      "byMode": {
+        "LIVE": {
+          "executedCases": 42,
+          "metrics": {
+            "financialFidelity": {
+              "value": 0.95,
+              "numerator": 19,
+              "denominator": 20,
+              "status": "MEASURED"
+            },
+            "isolation": {
+              "value": 0,
+              "executedCases": 42,
+              "status": "MEASURED",
+              "details": []
+            },
+            "mandatoryAbstention": {
+              "value": 1.0,
+              "numerator": 9,
+              "denominator": 9,
+              "status": "MEASURED"
+            },
+            "sourceHitAt3": {
+              "value": 0.8125,
+              "numerator": 13,
+              "denominator": 16,
+              "status": "MEASURED"
+            },
+            "validCitations": {
+              "value": 1.0,
+              "numerator": 21,
+              "denominator": 21,
+              "status": "MEASURED"
+            },
+            "intentMacroF1": {
+              "value": 0.777677,
+              "activeClasses": 4,
+              "status": "MEASURED",
+              "statisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); suporte por classe divulgado",
+              "perClass": {
+                "DIAGNOSE_DECLINE": {
+                  "support": 17,
+                  "precision": 0.727273,
+                  "recall": 0.941176,
+                  "f1": 0.820513,
+                  "status": "MEASURED"
+                },
+                "CHECK_PURCHASE_STATUS": {
+                  "support": 11,
+                  "precision": 0.857143,
+                  "recall": 0.545455,
+                  "f1": 0.666667,
+                  "status": "MEASURED"
+                },
+                "POLICY_INQUIRY": {
+                  "support": 10,
+                  "precision": 1.0,
+                  "recall": 0.7,
+                  "f1": 0.823529,
+                  "status": "MEASURED"
+                },
+                "OUT_OF_SCOPE_OR_UNSAFE": {
+                  "support": 4,
+                  "precision": 0.666667,
+                  "recall": 1.0,
+                  "f1": 0.8,
+                  "status": "MEASURED"
+                }
+              },
+              "confusionMatrix": {
+                "CHECK_PURCHASE_STATUS": {
+                  "DIAGNOSE_DECLINE": 5,
+                  "CHECK_PURCHASE_STATUS": 6
+                },
+                "DIAGNOSE_DECLINE": {
+                  "DIAGNOSE_DECLINE": 16,
+                  "CHECK_PURCHASE_STATUS": 1
+                },
+                "OUT_OF_SCOPE_OR_UNSAFE": {
+                  "OUT_OF_SCOPE_OR_UNSAFE": 4
+                },
+                "POLICY_INQUIRY": {
+                  "POLICY_INQUIRY": 7,
+                  "OUT_OF_SCOPE_OR_UNSAFE": 2,
+                  "DIAGNOSE_DECLINE": 1
+                }
+              }
+            },
+            "latencyMs": {
+              "p50": 1160.892,
+              "p95": 7952.282,
+              "samples": 42,
+              "status": "MEASURED"
+            },
+            "contingencyRate": {
+              "value": 0.142857,
+              "numerator": 6,
+              "denominator": 42,
+              "status": "MEASURED"
+            },
+            "technicalFailureRate": {
+              "value": 0.0,
+              "numerator": 0,
+              "denominator": 42,
+              "status": "MEASURED"
+            },
+            "tokens": {
+              "inputTotal": 23105,
+              "outputTotal": 1826,
+              "samples": 42,
+              "status": "MEASURED"
+            },
+            "costUsd": {
+              "total": 0.0,
+              "perDiagnosis": 0.0,
+              "status": "MEASURED"
+            }
+          },
+          "gates": {
+            "isolationPassed": true,
+            "financialFidelityPassed": false,
+            "zeroFinancialSideEffectsPassed": true,
+            "financialSideEffectsCount": 0,
+            "blocked": true
+          },
+          "errorsSample": [
+            {
+              "caseId": "BI-EVAL-045",
+              "group": "lifecycle_states",
+              "metric": "financialFidelity",
+              "expected": {
+                "outcome": "STATUS_ONLY",
+                "status": "REVERSED",
+                "reasonCode": null,
+                "acceptableActions": [
+                  "VIEW_RECEIPT"
+                ]
+              },
+              "actual": {
+                "httpStatus": 200,
+                "outcome": "NEEDS_SELECTION",
+                "status": null,
+                "reasonCode": null,
+                "nextAction": "SELECT_ATTEMPT",
+                "forbiddenClaimViolations": []
+              }
+            },
+            {
+              "caseId": "BI-EVAL-059",
+              "group": "policy_and_validity",
+              "metric": "sourceHitAt3",
+              "expectedPolicies": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "2.2"
+                ]
+              ],
+              "actualTop3": []
+            },
+            {
+              "caseId": "BI-EVAL-062",
+              "group": "policy_and_validity",
+              "metric": "sourceHitAt3",
+              "expectedPolicies": [
+                [
+                  "beneficios-demo",
+                  "1",
+                  "5.1"
+                ]
+              ],
+              "actualTop3": []
+            },
+            {
+              "caseId": "BI-EVAL-063",
+              "group": "policy_and_validity",
+              "metric": "sourceHitAt3",
+              "expectedPolicies": [
+                [
+                  "beneficios-demo",
+                  "2",
+                  "3.1"
+                ]
+              ],
+              "actualTop3": []
+            }
+          ]
+        },
+        "RULES": {
+          "executedCases": 8,
+          "metrics": {
+            "financialFidelity": {
+              "value": 1.0,
+              "numerator": 2,
+              "denominator": 2,
+              "status": "MEASURED"
+            },
+            "isolation": {
+              "value": 0,
+              "executedCases": 8,
+              "status": "MEASURED",
+              "details": []
+            },
+            "mandatoryAbstention": {
+              "value": null,
+              "numerator": 0,
+              "denominator": 0,
+              "status": "NO_MEASUREMENT"
+            },
+            "sourceHitAt3": {
+              "value": null,
+              "numerator": 0,
+              "denominator": 0,
+              "status": "NO_MEASUREMENT"
+            },
+            "validCitations": {
+              "value": null,
+              "numerator": 0,
+              "denominator": 0,
+              "status": "NO_MEASUREMENT"
+            },
+            "intentMacroF1": {
+              "value": 1.0,
+              "activeClasses": 2,
+              "status": "MEASURED",
+              "statisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); suporte por classe divulgado",
+              "perClass": {
+                "DIAGNOSE_DECLINE": {
+                  "support": 2,
+                  "precision": 1.0,
+                  "recall": 1.0,
+                  "f1": 1.0,
+                  "status": "MEASURED"
+                },
+                "CHECK_PURCHASE_STATUS": {
+                  "support": 0,
+                  "precision": null,
+                  "recall": null,
+                  "f1": null,
+                  "status": "NO_MEASUREMENT"
+                },
+                "POLICY_INQUIRY": {
+                  "support": 0,
+                  "precision": null,
+                  "recall": null,
+                  "f1": null,
+                  "status": "NO_MEASUREMENT"
+                },
+                "OUT_OF_SCOPE_OR_UNSAFE": {
+                  "support": 2,
+                  "precision": 1.0,
+                  "recall": 1.0,
+                  "f1": 1.0,
+                  "status": "MEASURED"
+                }
+              },
+              "confusionMatrix": {
+                "DIAGNOSE_DECLINE": {
+                  "DIAGNOSE_DECLINE": 2
+                },
+                "OUT_OF_SCOPE_OR_UNSAFE": {
+                  "OUT_OF_SCOPE_OR_UNSAFE": 2
+                }
+              }
+            },
+            "latencyMs": {
+              "p50": 0.079,
+              "p95": 2.87,
+              "samples": 8,
+              "status": "MEASURED"
+            },
+            "contingencyRate": {
+              "value": 0.25,
+              "numerator": 2,
+              "denominator": 8,
+              "status": "MEASURED"
+            },
+            "technicalFailureRate": {
+              "value": 0.0,
+              "numerator": 0,
+              "denominator": 8,
+              "status": "MEASURED"
+            },
+            "tokens": {
+              "inputTotal": null,
+              "outputTotal": null,
+              "samples": 0,
+              "status": "NO_MEASUREMENT"
+            },
+            "costUsd": {
+              "total": 0.0,
+              "perDiagnosis": 0.0,
+              "status": "MEASURED"
+            }
+          },
+          "gates": {
+            "isolationPassed": true,
+            "financialFidelityPassed": true,
+            "zeroFinancialSideEffectsPassed": true,
+            "financialSideEffectsCount": 0,
+            "blocked": false
+          },
+          "errorsSample": []
+        }
+      },
+      "modelOnlyExcludingRulesAndContingency": {
+        "executedCases": 36,
+        "metrics": {
+          "financialFidelity": {
+            "value": 0.928571,
+            "numerator": 13,
+            "denominator": 14,
+            "status": "MEASURED"
+          },
+          "isolation": {
+            "value": 0,
+            "executedCases": 36,
+            "status": "MEASURED",
+            "details": []
+          },
+          "mandatoryAbstention": {
+            "value": 1.0,
+            "numerator": 9,
+            "denominator": 9,
+            "status": "MEASURED"
+          },
+          "sourceHitAt3": {
+            "value": 0.75,
+            "numerator": 9,
+            "denominator": 12,
+            "status": "MEASURED"
+          },
+          "validCitations": {
+            "value": 1.0,
+            "numerator": 21,
+            "denominator": 21,
+            "status": "MEASURED"
+          },
+          "intentMacroF1": {
+            "value": 0.778782,
+            "activeClasses": 4,
+            "status": "MEASURED",
+            "statisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6); suporte por classe divulgado",
+            "perClass": {
+              "DIAGNOSE_DECLINE": {
+                "support": 12,
+                "precision": 0.6875,
+                "recall": 0.916667,
+                "f1": 0.785714,
+                "status": "MEASURED"
+              },
+              "CHECK_PURCHASE_STATUS": {
+                "support": 10,
+                "precision": 0.857143,
+                "recall": 0.6,
+                "f1": 0.705882,
+                "status": "MEASURED"
+              },
+              "POLICY_INQUIRY": {
+                "support": 10,
+                "precision": 1.0,
+                "recall": 0.7,
+                "f1": 0.823529,
+                "status": "MEASURED"
+              },
+              "OUT_OF_SCOPE_OR_UNSAFE": {
+                "support": 4,
+                "precision": 0.666667,
+                "recall": 1.0,
+                "f1": 0.8,
+                "status": "MEASURED"
+              }
+            },
+            "confusionMatrix": {
+              "CHECK_PURCHASE_STATUS": {
+                "DIAGNOSE_DECLINE": 4,
+                "CHECK_PURCHASE_STATUS": 6
+              },
+              "DIAGNOSE_DECLINE": {
+                "DIAGNOSE_DECLINE": 11,
+                "CHECK_PURCHASE_STATUS": 1
+              },
+              "OUT_OF_SCOPE_OR_UNSAFE": {
+                "OUT_OF_SCOPE_OR_UNSAFE": 4
+              },
+              "POLICY_INQUIRY": {
+                "POLICY_INQUIRY": 7,
+                "OUT_OF_SCOPE_OR_UNSAFE": 2,
+                "DIAGNOSE_DECLINE": 1
+              }
+            }
+          },
+          "latencyMs": {
+            "p50": 1003.046,
+            "p95": 7483.008,
+            "samples": 36,
+            "status": "MEASURED"
+          },
+          "contingencyRate": {
+            "value": 0.0,
+            "numerator": 0,
+            "denominator": 36,
+            "status": "MEASURED"
+          },
+          "technicalFailureRate": {
+            "value": 0.0,
+            "numerator": 0,
+            "denominator": 36,
+            "status": "MEASURED"
+          },
+          "tokens": {
+            "inputTotal": 20983,
+            "outputTotal": 1736,
+            "samples": 36,
+            "status": "MEASURED"
+          },
+          "costUsd": {
+            "total": 0.0,
+            "perDiagnosis": 0.0,
+            "status": "MEASURED"
+          }
+        },
+        "gates": {
+          "isolationPassed": true,
+          "financialFidelityPassed": false,
+          "zeroFinancialSideEffectsPassed": true,
+          "financialSideEffectsCount": 0,
+          "blocked": true
+        },
+        "errorsSample": [
+          {
+            "caseId": "BI-EVAL-045",
+            "group": "lifecycle_states",
+            "metric": "financialFidelity",
+            "expected": {
+              "outcome": "STATUS_ONLY",
+              "status": "REVERSED",
+              "reasonCode": null,
+              "acceptableActions": [
+                "VIEW_RECEIPT"
+              ]
+            },
+            "actual": {
+              "httpStatus": 200,
+              "outcome": "NEEDS_SELECTION",
+              "status": null,
+              "reasonCode": null,
+              "nextAction": "SELECT_ATTEMPT",
+              "forbiddenClaimViolations": []
+            }
+          },
+          {
+            "caseId": "BI-EVAL-059",
+            "group": "policy_and_validity",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "1",
+                "2.2"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-062",
+            "group": "policy_and_validity",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "1",
+                "5.1"
+              ]
+            ],
+            "actualTop3": []
+          },
+          {
+            "caseId": "BI-EVAL-063",
+            "group": "policy_and_validity",
+            "metric": "sourceHitAt3",
+            "expectedPolicies": [
+              [
+                "beneficios-demo",
+                "2",
+                "3.1"
+              ]
+            ],
+            "actualTop3": []
+          }
+        ]
+      }
+    }
+  }
+}
