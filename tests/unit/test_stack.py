@@ -75,3 +75,20 @@ def test_reject_changed_snapshot(change: str) -> None:
     ):
         with pytest.raises(scenarios.ScenarioError, match="mudaram"):
             scenarios.demo(scenarios.LocalJava(j), "fake", a, {"A": {"question": "?"}})
+
+
+def test_demo_full_without_git_history(tmp_path: Path) -> None:
+    import subprocess
+
+    script = Path("scripts/prepare_ops.sh").resolve()
+    result = subprocess.run(
+        ["sh", str(script)],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        env={"GIT_CEILING_DIRECTORIES": str(tmp_path.parent)},
+    )
+    assert result.returncode == 1
+    assert "clone Git" in result.stderr and "histórico completo da main" in result.stderr
+    assert "fatal:" not in result.stderr
+    assert not (tmp_path / ".local").exists()
