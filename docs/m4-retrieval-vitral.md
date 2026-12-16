@@ -21,7 +21,7 @@ Replay de desenvolvimento com as intenções registradas de C1, executado após 
 | B fonte top 3 nos 80 casos antigos | 30/36 | 31/36 |
 | B cobertura emitida | 30/36 | 30/36 |
 
-BI-EVAL-063 e 064 passam a ter a seção esperada recuperada. BI-EVAL-061 e 066 continuam sem busca por classificação fora do escopo. Comparação por caso com a base confirmou nenhuma mudança em mensagem, resultado, estado, motivo, ação, citações, rascunho, candidatos ou intenção, tanto em B quanto em C. A melhora é de cobertura interna da recuperação. Não é evidência de melhora das respostas exibidas. O relatório de avaliação deve apresentar Hit@3 junto da cobertura efetivamente emitida, antes da prova v6.
+BI-EVAL-063 e 064 passam a ter a seção esperada recuperada. BI-EVAL-061 e 066 continuam sem busca por classificação fora do escopo. Comparação por caso, excluindo o timestamp de consulta gerado pelo Java simulado em `supportDraft.occurredAt`, confirmou nenhuma mudança em mensagem, resultado, estado, motivo, ação, citações, rascunho, candidatos ou intenção, tanto em B quanto em C. A melhora é de cobertura interna da recuperação. Não é evidência de melhora das respostas exibidas. O relatório de avaliação deve apresentar Hit@3 junto da cobertura efetivamente emitida, antes da prova v6.
 
 ## Verificações e reprodução
 
