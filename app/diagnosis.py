@@ -79,7 +79,13 @@ _POLICY_PERIOD = re.compile(
 
 def policy_date(question: str, now: datetime) -> datetime:
     """Primeiro instante UTC do período, ou instante anterior para 'antes de'."""
-    match = _POLICY_PERIOD.search(question.lower().replace("marco", "março"))
+    normalized = question.lower().replace("marco", "março")
+    normalized = re.sub(
+        r"\b(" + "|".join(_MONTHS) + r")\s+(?:deste|desse|neste|nesse)\s+ano\b",
+        lambda match: f"{match[1]} de {now.astimezone(UTC).year}",
+        normalized,
+    )
+    match = _POLICY_PERIOD.search(normalized)
     if not match:
         return now
     if match["br"]:
