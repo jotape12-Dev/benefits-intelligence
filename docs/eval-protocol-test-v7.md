@@ -189,7 +189,7 @@ Revisora: **Mira**, na pasta lacrada, sem expor os casos ao Vitral nem à Forja,
   - contingência só na variante C (§5);
   - justificativa escrita das cotas e do total (§3);
   - poder estatístico e intervalo do Hit@3 só de busca (§5).
-- Depois do OK, o autor preencheu `reviewedBy` e gerou os hashes finais da §4, enviados à Mira para conferência de que a diferença é só esse campo.
+- Depois do OK, o autor preencheu `reviewedBy` e gerou os hashes finais da §4. **Conferência final da Mira: CONFIRMADOS.** Os 7 hashes batem. Revertendo `reviewedBy` para nulo, os arquivos voltam exatamente aos hashes da rodada 2. A reconstrução e o backup são iguais e o MANIFEST está `REVIEWED_SEALED`.
 
 ## 8. Quando o conjunto é considerado gasto
 
