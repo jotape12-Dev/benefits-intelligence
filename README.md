@@ -78,3 +78,7 @@ Na verificação local de `make test`, 493 testes passaram e 9 foram pulados. Co
 `make mutation-check` exige **100% de fidelidade, Hit@3 e cobertura de fonte** na execução de referência de B em desenvolvimento. Uma queda nessas métricas reprova o alvo e a CI. O teste altera a categoria do cenário A e a versão da seção 2.1 em cópias, confere a detecção das duas mudanças e verifica se a reversão reproduz a base. O [resultado agregado](evals/results/mutation-check/summary.json) vale para esse conjunto. Tanto o replay quanto `EVAL_LIVE=1 make eval-live` (Ollama) usam apenas o conjunto de desenvolvimento.
 
 [Descoberta](docs/discovery.md) · [Operação e falhas](docs/runbook.md) · [Rotas, testes e limites](HANDOFF_BENEFITS_INTELLIGENCE.md)
+
+## Licença
+
+[MIT](LICENSE). Projeto de estudo com dados fictícios, sem garantia.
