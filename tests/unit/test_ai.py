@@ -957,7 +957,8 @@ def test_scope_veto_discards_financial_response_and_selection(explicit: bool, li
     assert result["supportDraft"] is result["candidates"] is None
     assert not result["citations"] and not result["retrievedTop3"]
     assert result["realModelStages"] == (["intent"] if live else [])
-    assert [r.stage for r in stub.calls] == ["intent"]
+    # Sem compra vinculada, a recusa passa pela segunda verificação e se mantém.
+    assert [r.stage for r in stub.calls] == (["intent"] if explicit else ["intent", "scope"])
     assert repo.search_section.call_count == int(explicit)
     repo.search_policy.assert_not_called()
 
