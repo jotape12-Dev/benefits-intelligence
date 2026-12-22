@@ -34,6 +34,7 @@ Classificação isolada com `qwen2.5:7b-instruct` local, temperatura zero. "Fech
 ## Limites
 
 - **Há custo no recall de fora do escopo.** Uma perda em dois dos seis conjuntos. Um pedido lido como pergunta recebe uma norma ou `INSUFFICIENT_EVIDENCE` em vez da recusa, sem executar nada nem expor dado interno.
+- **O custo é maior em pedidos com forma de pergunta.** Em uma sonda posterior com 24 frases novas desse tipo (dados de terceiros, operações, assuntos internos ou alheios), o modelo recusou 16 e a segunda verificação liberou 5. As 5 ficaram sem norma na busca híbrida, portanto `INSUFFICIENT_EVIDENCE`, sem dado de ninguém. Só com FTS isso não foi medido.
 - Uma requisição fora do escopo faz duas chamadas em vez de uma.
 - **Sem a busca híbrida, esta mudança expõe mais perguntas sem resposta ao FTS**, que às vezes devolve uma norma vizinha. Convém integrar as duas.
 - Com uma compra vinculada, a recusa do modelo não é verificada de novo.
