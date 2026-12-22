@@ -21,6 +21,28 @@ AIStage = Literal["intent", "explanation"]
 _LOCAL_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "localhost"})
 
 
+def local_ollama_url(base_url: str, *, allow_docker_host: bool = False) -> str:
+    """Só loopback, ou o host Docker autorizado. Vale para inferência e embedding."""
+    parsed = urlparse(base_url)
+    host = parsed.hostname
+    docker = allow_docker_host and host == "host.docker.internal" and parsed.port == 11434
+    if (
+        parsed.scheme != "http"
+        or (host not in _LOCAL_HOSTS and not docker)
+        or parsed.username is not None
+        or parsed.path not in ("", "/")
+        or parsed.params
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError(
+            "OllamaLocalTransport aceita apenas http://127.0.0.1 ou localhost "
+            "por padrão. O host Docker requer autorização explícita e porta 11434."
+        )
+    port = f":{parsed.port}" if parsed.port is not None else ""
+    return f"http://{host}{port}"
+
+
 class ModelClientError(RuntimeError):
     def __init__(self, reason_code: str, message: str) -> None:
         super().__init__(message)
@@ -258,24 +280,7 @@ class OllamaLocalTransport:
         model: str = "qwen2.5:7b-instruct",
         allow_docker_host: bool = False,
     ) -> None:
-        parsed = urlparse(base_url)
-        host = parsed.hostname
-        docker = allow_docker_host and host == "host.docker.internal" and parsed.port == 11434
-        if (
-            parsed.scheme != "http"
-            or (host not in _LOCAL_HOSTS and not docker)
-            or parsed.username is not None
-            or parsed.path not in ("", "/")
-            or parsed.params
-            or parsed.query
-            or parsed.fragment
-        ):
-            raise ValueError(
-                "OllamaLocalTransport aceita apenas http://127.0.0.1 ou localhost "
-                "por padrão. O host Docker requer autorização explícita e porta 11434."
-            )
-        port = f":{parsed.port}" if parsed.port is not None else ""
-        self._base_url = f"http://{host}{port}"
+        self._base_url = local_ollama_url(base_url, allow_docker_host=allow_docker_host)
         self._model = model
         self._model_version_cache: str | None = None
 

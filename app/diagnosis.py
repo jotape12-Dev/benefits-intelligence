@@ -234,6 +234,8 @@ async def diagnose(
     async def retrieve(search: Callable[[], PolicySearchResult]) -> list[PolicyCitation] | None:
         try:
             result = await bounded(search)
+            if result.degraded:
+                fallbacks.append("embedding_unavailable")
             if not result.conflict_detected:
                 return list(result.citations)
             fallbacks.append("policy_conflict")

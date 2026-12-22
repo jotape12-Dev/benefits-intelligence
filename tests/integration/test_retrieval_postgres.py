@@ -1,8 +1,10 @@
+import json
 import os
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
+import httpx
 import psycopg
 import pytest
 
@@ -10,6 +12,7 @@ from app.retrieval import (
     DEFAULT_INDEX_VERSION,
     IndexMetadata,
     PolicyRepository,
+    PolicySearchResult,
     apply_migrations,
     parse_policy_text,
 )
@@ -461,3 +464,105 @@ def test_policy_retry_after_startup_failure(
     )
     assert result.citations[0].version == "1"
     assert pg_conn.execute("SELECT COUNT(*) FROM policy_chunks").fetchone() == (11,)
+
+
+class ScriptedEmbedding:
+    """Similaridade exata por seção: cosseno entre a consulta e(0) e o vetor da norma."""
+
+    model_name = "scripted"
+    dimension = 2
+
+    def __init__(self, similarity: dict[str, float]) -> None:
+        self.similarity = similarity
+
+    def embed(self, text: str) -> list[float]:
+        title, _, body = text.partition("\n\n")
+        if not body:
+            return [1.0, 0.0]
+        section = next((s for s in self.similarity if f"# {s} " in body), None)
+        cosine = self.similarity[section] if section else 0.0
+        return [cosine, (1 - cosine**2) ** 0.5]
+
+
+@pytest.mark.parametrize(
+    ("question", "similarity", "expected"),
+    [
+        # Sem termo em comum com o corpus: só a similaridade alta sustenta a resposta.
+        ("xaropada zunzum", {"4.1": 0.50}, ["4.1"]),
+        ("xaropada zunzum", {"4.1": 0.40}, []),
+        # Faixa intermediária: vale quando a busca textual aponta a mesma norma.
+        ("lançamento de estorno", {"4.1": 0.40}, ["4.1"]),
+        ("lançamento de estorno", {"6.1": 0.40}, []),
+        ("lançamento de estorno", {"4.1": 0.30}, []),
+        # Uma carteira citada continua excluindo a norma exclusiva da outra.
+        ("vale refeição xaropada", {"2.3": 0.90, "2.4": 0.60}, ["2.4"]),
+    ],
+)
+def test_hybrid_answers_only_with_enough_support(
+    pg_conn: psycopg.Connection[tuple[object, ...]],
+    question: str,
+    similarity: dict[str, float],
+    expected: list[str],
+) -> None:
+    repo = PolicyRepository(pg_conn)
+    provider = ScriptedEmbedding(similarity)
+    repo.ingest_directory(
+        POLICIES_DIR,
+        metadata=IndexMetadata("scripted-v1", "hybrid_rrf", "scripted", 2),
+        embedding_provider=provider,
+    )
+    found = repo.search_hybrid(
+        question,
+        decision_at=datetime(2026, 12, 15, tzinfo=UTC),
+        embedding_provider=provider,
+        index_version="scripted-v1",
+    ).citations
+    assert [c.section for c in found[:1]] == expected
+
+
+@pytest.mark.parametrize("failure", ["startup", "query", "none"])
+def test_api_search_degrades_to_fts_and_recovers(
+    pg_conn: psycopg.Connection[tuple[object, ...]],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    failure: str,
+) -> None:
+    from app.config import Settings
+    from app.retrieval import database
+
+    broken = {"startup": failure == "startup", "query": failure == "query"}
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if broken["startup"]:
+            raise httpx.ConnectError("trecho-privado")
+        if request.url.path == "/api/tags":
+            return httpx.Response(
+                200, json={"models": [{"name": "embeddinggemma:300m", "digest": "a" * 64}]}
+            )
+        value = json.loads(request.content)["input"]
+        if value.startswith("task:") and broken["query"]:
+            return httpx.Response(500)
+        return httpx.Response(200, json={"embeddings": [[1.0] + [0.0] * 767]})
+
+    client = httpx.Client(base_url="http://127.0.0.1", transport=httpx.MockTransport(respond))
+    monkeypatch.setattr(database, "embedding_client", lambda settings: client)
+    db = database.DatabasePolicies(Settings())
+    monkeypatch.setattr(db, "_connect", lambda: psycopg.connect(os.environ["DATABASE_URL"]))
+    db.initialize()
+
+    def search() -> PolicySearchResult:
+        return db.search_policy(
+            "confirmação por código", decision_at=datetime(2026, 12, 15, tzinfo=UTC), limit=3
+        )
+
+    first = search()
+    assert first.citations and first.degraded is (failure != "none")
+    assert first.search_mode == ("hybrid_rrf" if failure == "none" else "fts")
+    assert "trecho-privado" not in caplog.text and "confirmação" not in caplog.text
+    if failure == "startup":
+        broken["startup"] = False
+        assert search().degraded  # Dentro do intervalo, não insiste a cada requisição.
+        monkeypatch.setattr(database, "_RETRY_INDEX_S", 0)
+        assert db._semantic is not None
+        db._semantic._retry_at = 0
+        assert not search().degraded

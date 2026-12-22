@@ -19,7 +19,7 @@ from app.retrieval import (
     PolicySearchResult,
     apply_migrations,
 )
-from evals.local_embedding import LocalEmbedding
+from app.retrieval.embedding import LocalEmbedding
 from evals.run_eval import run_evaluation
 from evals.run_variants import (
     _MIGRATIONS_DIR,

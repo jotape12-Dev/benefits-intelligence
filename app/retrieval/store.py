@@ -160,6 +160,14 @@ def _ensure_utc(instant: datetime) -> datetime:
     return instant.astimezone(UTC)
 
 
+def _scope_from_terms(terms: Sequence[str]) -> tuple[PolicyCategory | None, bool]:
+    """Uma carteira citada restringe às normas dela e às comuns. Duas pedem comparação."""
+    wallets = {"alimentação", "refeição"}.intersection(terms)
+    if len(wallets) == 1:
+        return ("ALIMENTACAO" if "alimentação" in wallets else "REFEICAO"), False
+    return None, len(wallets) > 1
+
+
 def _format_vector(values: Sequence[float]) -> str:
     return "[" + ",".join(f"{v:.8f}" for v in values) + "]"
 
@@ -450,11 +458,9 @@ class PolicyRepository:
 
         decision_utc = _ensure_utc(decision_at)
         terms = extract_search_terms(query)
-        wallets = {"alimentação", "refeição"}.intersection(terms)
-        compare_wallets = category is None and len(wallets) > 1
+        compare_wallets = False
         if category is None:
-            if len(wallets) == 1:
-                category = "ALIMENTACAO" if "alimentação" in wallets else "REFEICAO"
+            category, compare_wallets = _scope_from_terms(terms)
         tsquery = build_portuguese_tsquery(query)
         if tsquery is None or not terms:
             return PolicySearchResult(
@@ -523,10 +529,17 @@ class PolicyRepository:
         index_version: str = DEFAULT_INDEX_VERSION,
         min_rank: float = 0.01,
         min_term_coverage: float | None = None,
-        min_similarity: float = 0.35,
+        min_similarity: float = 0.44,
+        corroborated_similarity: float = 0.36,
         rrf_k: int = 60,
     ) -> PolicySearchResult:
-        """Interface híbrida (FTS + pgvector via RRF) pronta para M3-C sem exigir serviço pago."""
+        """FTS e pgvector fundidos por RRF, com abstenção decidida antes da fusão.
+
+        O vizinho mais próximo sempre existe, mesmo sem resposta no corpus. Por isso a melhor
+        norma precisa de similaridade suficiente sozinha (`min_similarity`) ou, abaixo disso,
+        de confirmação pela busca textual (`corroborated_similarity`). Limiares calibrados
+        para EmbeddingGemma em docs/busca-hibrida.md. Trocar o modelo exige recalibrar.
+        """
         if limit <= 0:
             raise ValueError("limit deve ser positivo")
         if embedding_provider.dimension <= 0:
@@ -546,6 +559,8 @@ class PolicyRepository:
 
         fts_ids: list[str] = []
         terms = extract_search_terms(query)
+        if category is None:
+            category, _ = _scope_from_terms(terms)
         tsquery = build_portuguese_tsquery(query)
         if tsquery is not None and terms:
             effective_coverage = (
@@ -580,17 +595,21 @@ class PolicyRepository:
                 "decision_at": decision_utc,
                 "category": category,
                 "query_embedding": _format_vector(query_vec),
-                "min_similarity": min_similarity,
+                "min_similarity": min(corroborated_similarity, min_similarity),
                 "candidate_limit": candidate_limit,
             },
         ).fetchall()
         sem_ids: list[str] = []
+        best_similarity = float(cast(float, sem_rows[0][11])) if sem_rows else 0.0
         for row in sem_rows:
             doc = self._row_to_document(row)
             doc_by_id[doc.chunk_id] = doc
             sem_ids.append(doc.chunk_id)
 
-        if not fts_ids and not sem_ids:
+        supported = best_similarity >= min_similarity or (
+            bool(sem_ids) and sem_ids[0] in fts_ids[:limit]
+        )
+        if not supported:
             return PolicySearchResult(
                 citations=[],
                 index_version=index_version,
@@ -598,6 +617,9 @@ class PolicyRepository:
             )
 
         fused = reciprocal_rank_fusion(fts_ids, sem_ids, k=rrf_k)
+        # Empate é comum (1ª de uma lista contra 1ª da outra). Decide a similaridade, não o ID.
+        semantic_rank = {cid: rank for rank, cid in enumerate(sem_ids)}
+        fused.sort(key=lambda item: (-item[1], semantic_rank.get(item[0], len(sem_ids))))
         docs_with_scores = [(doc_by_id[cid], score) for cid, score in fused]
         return self._build_search_result(
             docs_with_scores,

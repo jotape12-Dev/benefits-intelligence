@@ -40,7 +40,13 @@ from app.ai import (  # noqa: E402
     build_model_client,
 )
 from app.config import Settings  # noqa: E402
-from app.diagnosis import MESSAGES, InvalidPolicyDate, diagnose, java_status  # noqa: E402
+from app.diagnosis import (  # noqa: E402
+    MESSAGES,
+    InvalidPolicyDate,
+    PolicySearch,
+    diagnose,
+    java_status,
+)
 from app.domain.input import SensitiveInput  # noqa: E402
 from app.domain.limits import JavaFailure, ReadBudget, ReadLimitExceeded, UserLimiter  # noqa: E402
 from app.domain.models import (  # noqa: E402
@@ -49,11 +55,12 @@ from app.domain.models import (  # noqa: E402
 )
 from app.domain.rules import Decision  # noqa: E402
 from app.integrations.java import FakeJavaClient  # noqa: E402
-from app.retrieval import (  # noqa: E402
-    PolicyCitation,
-    PolicyRepository,
+from app.retrieval import PolicyCitation  # noqa: E402
+from app.retrieval.database import (  # noqa: E402
+    ConnectedPolicies,
+    build_semantic_index,
+    initialize_policies,
 )
-from app.retrieval.database import initialize_policies  # noqa: E402
 
 _POLICIES_DIR = REPO_ROOT / "fixtures" / "policies"
 _MIGRATIONS_DIR = REPO_ROOT / "migrations"
@@ -280,7 +287,7 @@ async def _run_single_case(
     case: dict[str, Any],
     *,
     variant: Literal["A", "B", "C"],
-    repo: PolicyRepository | None,
+    repo: PolicySearch | None,
     model_wrapper: TelemetryModelClientWrapper | None,
     timeout_ms: int,
     scenario: Scenario | None = None,
@@ -442,6 +449,12 @@ def main() -> int:
     )
     ap.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     ap.add_argument("--ollama-model", default="qwen2.5:7b-instruct")
+    ap.add_argument(
+        "--c-retrieval",
+        choices=["hybrid", "fts"],
+        default="hybrid",
+        help="Busca de C live. hybrid é a da API; fts isola o efeito do classificador.",
+    )
     ap.add_argument("--timeout-ms", type=int, default=8000)
     args = ap.parse_args()
 
@@ -486,7 +499,7 @@ def main() -> int:
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
     pg_conn: psycopg.Connection[tuple[object, ...]] | None = None
-    repo: PolicyRepository | None = None
+    repo: ConnectedPolicies | None = None
     if any(v in ("B", "C") for v in args.variants):
         if not args.database_url:
             print(
@@ -495,7 +508,7 @@ def main() -> int:
             )
             return 2
         pg_conn = psycopg.connect(args.database_url)
-        repo = initialize_policies(pg_conn)
+        repo = ConnectedPolicies(initialize_policies(pg_conn))
 
     model_wrapper: TelemetryModelClientWrapper | None = None
     if "C" in args.variants:
@@ -504,9 +517,19 @@ def main() -> int:
             enable_local_live_model=True,
             ollama_base_url=AnyHttpUrl(args.ollama_url),
             ollama_model=args.ollama_model,
+            enable_semantic_search=args.c_retrieval == "hybrid",
             replay_fixture_path=_REPLAY_FIXTURE,
         )
         model_wrapper = TelemetryModelClientWrapper(build_model_client(settings))
+        assert repo is not None
+        semantic = build_semantic_index(settings)
+        if semantic is not None and not semantic.prepare(repo.repo):
+            print(
+                "ERRO: C híbrida exige o embedding local (ollama pull embeddinggemma:300m).",
+                file=sys.stderr,
+            )
+            return 2
+        hybrid_repo = ConnectedPolicies(repo.repo, semantic)
 
     try:
         combined_path = args.out_dir / f"{args.split}_variants_{''.join(args.variants)}.jsonl"
@@ -519,7 +542,7 @@ def main() -> int:
                             _run_single_case(
                                 case,
                                 variant=variant,
-                                repo=repo,
+                                repo=hybrid_repo if variant == "C" else repo,
                                 model_wrapper=model_wrapper if variant == "C" else None,
                                 timeout_ms=args.timeout_ms,
                                 scenario=scenario,
