@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Iterator
+from dataclasses import dataclass, field
 
 from app.domain.models import Status
 
@@ -57,7 +58,7 @@ _TOKEN = (
 )
 # Uma vírgula entre palavras numéricas deve entrar na mesma sequência
 # para que o descarte não deixe o grupo seguinte disponível para _MONEY.
-_WORD_COMMA = r"(?<=[^\W\d_]), *(?=[^\W\d_])"
+_WORD_COMMA = r"(?<=[^\W\d_]) *, *(?=[^\W\d_])"
 _SEQUENCE = re.compile(rf"\b{_TOKEN}(?:(?: |{_WORD_COMMA})(?:e )*{_TOKEN})*\b")
 _GROUP = re.compile(rf"(?:[0-9]{{1,3}}|{_WORDS})")
 
@@ -112,34 +113,37 @@ def _unknown_neighbor(before: str, after: str) -> bool:
     return bool(right and right[0].isalpha() and not _RIGHT.match(right))
 
 
-def _normalize_sequence(match: re.Match[str]) -> str:
+# A palavra desconhecida que invalidou o numeral pode separar a sequência
+# da unidade. Nunca usar um marcador de outra quantia ou de outra frase.
+_MARKED_PREFIX = re.compile(r"r\$ *(?:[^\W\d_]+ (?:e )?)?$")
+_MARKED_SUFFIX = re.compile(rf" *(?:(?:e )?[^\W\d_]+ )?(?:{_REAIS}|{_CENT})\b")
+
+
+def _normalize_sequence(match: re.Match[str]) -> str | None:
     """Descarta a sequência malformada antes que _MONEY possa ler um fragmento."""
     value = match[0]
     before, after = match.string[: match.start()], match.string[match.end() :]
     if re.search(_WORD_COMMA, value):
-        return "?"
+        return None
     if not any(char.isalpha() for char in value):
-        if re.search(r"r\$ *$", before) and re.match(r"\d+ \d{3}\b", value):
-            return "?"
+        if re.search(r"r\$ *$", before) or re.match(rf" *(?:{_REAIS}|{_CENT})\b", after):
+            if not re.fullmatch(rf"{_INTEGER}(?:,\d{{1,2}})?", value):
+                return None
         return value
     # Contagens ("três compras") e artigos ("um total") são contexto, não moeda.
-    if (
-        "mil" not in value
-        and not re.search(r"r\$ *$", before)
-        and not re.match(rf" *(?:{_REAIS}|{_CENT})\b", after)
-    ):
+    if "mil" not in value and not _MARKED_PREFIX.search(before) and not _MARKED_SUFFIX.match(after):
         return value
     if _unknown_neighbor(before, after):
-        return "?"
+        return None
     if "mil" not in value.split():
-        return value if _GROUP.fullmatch(value) else "?"
+        return value if _GROUP.fullmatch(value) else None
     prefix, _, suffix = value.partition("mil")
     high, low = prefix.strip(), suffix.strip().removeprefix("e ")
     if (high and not _GROUP.fullmatch(high)) or (low and not _GROUP.fullmatch(low)):
-        return "?"
+        return None
     multiplier = _number(high) if high else 1
     if not multiplier or (low and re.match(rf" *{_CENT}\b", after)):
-        return "?"
+        return None
     amount = str(multiplier * 1000 + (_number(low) if low else 0))
     if not after.strip(" .!?") and (not before or _PURCHASE.search(before)):
         return amount + " reais"
@@ -149,8 +153,8 @@ def _normalize_sequence(match: re.Match[str]) -> str:
 # Uma quantia composta válida já é capturada por inteiro por _MONEY.
 # Se restou uma parte solta junto da outra unidade, nenhuma delas é confiável.
 _FRAGMENT = r"(?!(?:paguei|gastei|comprei|recebi|sobrou|faltou|mas|mais|menos|de)\b)[\w?]+ "
-_DANGLING_CENTS = re.compile(rf" (?:{_FRAGMENT}){{1,6}}{_CENT}\b")
-_DANGLING_REAIS = re.compile(rf"\b{_REAIS} (?:{_FRAGMENT}){{0,5}}$")
+_DANGLING_CENTS = re.compile(rf"(?: | *, *)(?:{_FRAGMENT}){{1,6}}{_CENT}\b")
+_DANGLING_REAIS = re.compile(rf"\b{_REAIS}(?: | *, *)(?:{_FRAGMENT}){{0,5}}$")
 
 
 def _missing_unit(after: str) -> bool:
@@ -161,17 +165,40 @@ def _missing_unit(after: str) -> bool:
     return bool(number and not re.match(rf" *(?:{_REAIS}|{_CENT})\b", after[number.end() :]))
 
 
-def purchase_amounts(text: str) -> Iterator[int]:
-    """Só vincula decimal sem moeda à compra por contexto ou como valor isolado."""
-    text = " ".join(text.lower().split())
-    text = _SEQUENCE.sub(_normalize_sequence, text)
+@dataclass
+class AmountReading:
+    values: list[int] = field(default_factory=list)
+    unreadable_money: bool = False
+
+
+def read_amounts(text: str) -> AmountReading:
+    """Distingue ausência de valor, valor legível e descarte monetário."""
+    reading = AmountReading()
+
+    def normalize(match: re.Match[str]) -> str:
+        normalized = _normalize_sequence(match)
+        if normalized is not None:
+            return normalized
+        before, after = match.string[: match.start()], match.string[match.end() :]
+        if _MARKED_PREFIX.search(before) or _MARKED_SUFFIX.match(after):
+            reading.unreadable_money = True
+        return "?"
+
+    text = _SEQUENCE.sub(normalize, " ".join(text.lower().split()))
     for match in _MONEY.finditer(text):
         before, after = text[: match.start()], text[match.end() :]
+        unit, fraction = match["unit"], match["decimal"]
+        is_cents = bool(unit and re.fullmatch(_CENT, unit))
+        if unit and not match["change"]:
+            if (is_cents and _DANGLING_REAIS.search(before)) or (
+                not is_cents and (_DANGLING_CENTS.match(after) or _missing_unit(after))
+            ):
+                reading.unreadable_money = True
+                continue
         if _OTHER_VALUE.search(before) or _AGGREGATE.search(before) or _OTHER_UNIT.match(after):
             continue
         if before.endswith("ficou ") and re.match(r" mais car[ao]\b", after):
             continue
-        unit, fraction = match["unit"], match["decimal"]
         if not unit and not match["currency"]:
             if not fraction:
                 if not match["whole"][0].isdigit() or not before.endswith(
@@ -189,13 +216,17 @@ def purchase_amounts(text: str) -> Iterator[int]:
             ):
                 continue
         whole = _number(match["whole"])
-        if unit and re.fullmatch(_CENT, unit):
-            if not _DANGLING_REAIS.search(before):
-                yield whole
+        if is_cents:
+            reading.values.append(whole)
         elif match["change"]:
-            yield whole * 100 + _number(match["change"])
-        elif not (unit and (_DANGLING_CENTS.match(after) or _missing_unit(after))):
-            yield whole * 100 + int((fraction or "").ljust(2, "0"))
+            reading.values.append(whole * 100 + _number(match["change"]))
+        else:
+            reading.values.append(whole * 100 + int((fraction or "").ljust(2, "0")))
+    return reading
+
+
+def purchase_amounts(text: str) -> Iterator[int]:
+    return iter(read_amounts(text).values)
 
 
 _OPPOSITE = {
