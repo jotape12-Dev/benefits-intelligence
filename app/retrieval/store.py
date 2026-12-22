@@ -168,6 +168,19 @@ def _scope_from_terms(terms: Sequence[str]) -> tuple[PolicyCategory | None, bool
     return None, len(wallets) > 1
 
 
+def _cover_wallet_scopes(
+    ranked: list[tuple[PolicyDocument, float]],
+) -> list[tuple[PolicyDocument, float]]:
+    """Cobre os dois escopos sem usar uma norma exclusiva como regra comum."""
+    selected = []
+    for scope in ("TODAS", "ALIMENTACAO", "REFEICAO"):
+        candidates = [pair for pair in ranked if pair[0].category == scope]
+        if candidates:
+            selected.append(candidates[0])
+    selected.sort(key=lambda pair: (pair[0].category != "TODAS", -pair[1]))
+    return selected + [pair for pair in ranked if pair not in selected]
+
+
 def _format_vector(values: Sequence[float]) -> str:
     return "[" + ",".join(f"{v:.8f}" for v in values) + "]"
 
@@ -503,14 +516,7 @@ class PolicyRepository:
             (self._row_to_document(row), float(cast(float, row[11]))) for row in rows
         ]
         if compare_wallets:
-            # Cobrir os dois escopos sem usar uma norma exclusiva como regra comum.
-            selected = []
-            for scope in ("TODAS", "ALIMENTACAO", "REFEICAO"):
-                candidates = [pair for pair in docs_with_scores if pair[0].category == scope]
-                if candidates:
-                    selected.append(candidates[0])
-            selected.sort(key=lambda pair: (pair[0].category != "TODAS", -pair[1]))
-            docs_with_scores = selected + [p for p in docs_with_scores if p not in selected]
+            docs_with_scores = _cover_wallet_scopes(docs_with_scores)
         return self._build_search_result(
             docs_with_scores,
             limit=limit,
@@ -559,8 +565,9 @@ class PolicyRepository:
 
         fts_ids: list[str] = []
         terms = extract_search_terms(query)
+        compare_wallets = False
         if category is None:
-            category, _ = _scope_from_terms(terms)
+            category, compare_wallets = _scope_from_terms(terms)
         tsquery = build_portuguese_tsquery(query)
         if tsquery is not None and terms:
             effective_coverage = (
@@ -621,6 +628,8 @@ class PolicyRepository:
         semantic_rank = {cid: rank for rank, cid in enumerate(sem_ids)}
         fused.sort(key=lambda item: (-item[1], semantic_rank.get(item[0], len(sem_ids))))
         docs_with_scores = [(doc_by_id[cid], score) for cid, score in fused]
+        if compare_wallets:
+            docs_with_scores = _cover_wallet_scopes(docs_with_scores)
         return self._build_search_result(
             docs_with_scores,
             limit=limit,

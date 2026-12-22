@@ -496,6 +496,8 @@ class ScriptedEmbedding:
         ("lançamento de estorno", {"4.1": 0.30}, []),
         # Uma carteira citada continua excluindo a norma exclusiva da outra.
         ("vale refeição xaropada", {"2.3": 0.90, "2.4": 0.60}, ["2.4"]),
+        # Com as duas citadas, a norma comum vem antes das exclusivas.
+        ("troco refeição por alimentação", {"2.4": 0.90, "2.1": 0.50}, ["2.1"]),
     ],
 )
 def test_hybrid_answers_only_with_enough_support(
