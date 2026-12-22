@@ -125,3 +125,5 @@ class PolicySearchResult:
     requires_human_review: bool = False
     index_version: str = DEFAULT_INDEX_VERSION
     search_mode: SearchMode = "fts"
+    # A busca prevista era híbrida, mas o embedding local falhou.
+    degraded: bool = False

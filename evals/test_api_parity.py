@@ -19,7 +19,12 @@ from app.config import Settings
 from app.domain.limits import UserLimiter
 from app.integrations import java as java_module
 from app.main import app
-from app.retrieval.database import DatabasePolicies, initialize_policies
+from app.retrieval.database import (
+    ConnectedPolicies,
+    DatabasePolicies,
+    build_semantic_index,
+    initialize_policies,
+)
 from evals.run_variants import (
     _SCENARIOS,
     FaultModelClient,
@@ -60,7 +65,7 @@ def test_dev_api_parity(
             db_name=conn.info.dbname,
             db_password_file=secret,
         )
-        repo = initialize_policies(conn)
+        repo = ConnectedPolicies(initialize_policies(conn), build_semantic_index(settings))
         monkeypatch.setitem(app.state._state, "settings", settings)
         monkeypatch.setitem(app.state._state, "policy_repo", DatabasePolicies(settings))
         model = (

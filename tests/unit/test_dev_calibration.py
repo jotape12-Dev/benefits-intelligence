@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from app.domain.input import SensitiveInput
-from evals.local_embedding import LocalEmbedding
+from app.retrieval.embedding import LocalEmbedding
 from evals.measure_intent_dev import measure
 
 

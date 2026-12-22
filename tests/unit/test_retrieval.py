@@ -242,3 +242,26 @@ Regra válida.
     )
     with pytest.raises(ValueError, match="Campo obrigatório"):
         load_policy_corpus(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("overrides", "active"),
+    [
+        ({}, True),
+        ({"ai_mode": "rules"}, False),
+        ({"ai_mode": "replay"}, False),
+        ({"enable_local_live_model": False}, False),
+        ({"enable_semantic_search": False}, False),
+        # Host externo é recusado sem impedir a API de subir.
+        ({"ollama_base_url": "http://modelo.example.invalid:11434"}, False),
+    ],
+)
+def test_semantic_index_only_follows_authorized_local_live(
+    overrides: dict[str, object], active: bool
+) -> None:
+    from app.config import Settings
+    from app.retrieval.database import build_semantic_index
+
+    base = {"ai_mode": "live", "enable_local_live_model": True}
+    settings = Settings.model_validate({**base, **overrides})
+    assert (build_semantic_index(settings) is not None) is active

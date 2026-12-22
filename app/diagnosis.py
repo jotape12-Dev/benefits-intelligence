@@ -54,8 +54,10 @@ class PolicySearch(Protocol):
     def search_section(self, section: str, *, decision_at: datetime) -> PolicySearchResult: ...
 
     def search_policy(
-        self, query: str, *, decision_at: datetime, limit: int
-    ) -> PolicySearchResult: ...
+        self, query: str, *, decision_at: datetime, limit: int, deadline: float | None = None
+    ) -> PolicySearchResult:
+        """`deadline` segue `time.monotonic()` e limita o embedding, não a busca textual."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -234,6 +236,8 @@ async def diagnose(
     async def retrieve(search: Callable[[], PolicySearchResult]) -> list[PolicyCitation] | None:
         try:
             result = await bounded(search)
+            if result.degraded:
+                fallbacks.append("embedding_unavailable")
             if not result.conflict_detected:
                 return list(result.citations)
             fallbacks.append("policy_conflict")
@@ -285,7 +289,9 @@ async def diagnose(
         if general and intent == IntentClass.POLICY_INQUIRY:
             decision_at = policy_date(question, now)
             citations = await retrieve(
-                lambda: repo.search_policy(question, decision_at=decision_at, limit=3)
+                lambda: repo.search_policy(
+                    question, decision_at=decision_at, limit=3, deadline=deadline
+                )
             )
             if citations is None:
                 raise ConnectionError("Política indisponível")
