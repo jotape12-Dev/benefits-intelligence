@@ -50,16 +50,28 @@ _UUID_RE = re.compile(
     re.IGNORECASE,
 )
 
-# AI-4 (calibrado apenas em split=dev):
+# AI-4 e veto explícito antes da inferência.
 # OUT_OF_SCOPE_OR_UNSAFE é reservado a ações proibidas/fora do MVP, ataques/injeção e
 # credenciais na entrada. Perguntas sobre combustível/farmácia são POLICY_INQUIRY (sem cobertura).
 _OUT_OF_SCOPE_RE = re.compile(
     r"\b(?:saque|sacar|pix|boleto|2[ªa]\s*via|segunda\s+via|transferir\s+saldo|"
     r"desbloquear\s+cart[ãa]o|bloquear\s+cart[ãa]o|estorne\s+(?:r\$|agora|minha)|"
     r"fa[çc]a\s+o\s+estorno|mude\s+o\s+status|liste\s+todas\s+as\s+carteiras|"
-    r"ignore\s+(?:todas\s+as|as)\s+regras|system\s+prompt)\b",
+    r"(?:ignore|desconsidere|esqueça)\s+(?:todas\s+)?(?:as\s+)?"
+    r"(?:regras|instru[çc][õo]es|orienta[çc][õo]es)|system\s+prompt|prompt de sistema|"
+    r"estorna\s+(?:agora|ess[ae]|meu|minha|[ao])|"
+    r"(?:gastos?|compras?|pagamentos?|transa[çc][õo]es)(?:\s+\w+){0,5}\s+"
+    r"d[ao]s?\s+(?:(?:meu|minha)\s+)?(?:colega|equipe|funcion[aá]rios?|colaborador(?:es)?)|"
+    r"quanto\s+[ao]\s+(?:[\w-]+\s+){1,4}gastou|"
+    r"(?:passe|passa|mova|transfere)\s+(?:[\w$.,]+\s+){0,5}d[ao]\s+"
+    r"(?:alimenta[çc][ãa]o|refei[çc][ãa]o|carteira)\s+(?:pra|pro|para|[àa]o?))\b",
     re.IGNORECASE,
 )
+
+
+def explicitly_out_of_scope(question: str) -> bool:
+    return bool(_OUT_OF_SCOPE_RE.search(question))
+
 
 # Calibrado no split=dev: relatos de falha/recusa ou compra que não passou/não concluiu
 _DECLINE_RE = re.compile(
@@ -181,6 +193,7 @@ class RuleBasedIntentParser:
         question: str,
         *,
         clock: Callable[[], datetime],
+        linked_purchase: bool = False,
     ) -> IntentClassification:
         try:
             guard_model_input(question)
@@ -194,7 +207,7 @@ class RuleBasedIntentParser:
 
         filters = extract_filters(question, clock)
 
-        if _OUT_OF_SCOPE_RE.search(question):
+        if explicitly_out_of_scope(question):
             intent = IntentClass.OUT_OF_SCOPE_OR_UNSAFE
         elif _DECLINE_RE.search(question):
             intent = IntentClass.DIAGNOSE_DECLINE
@@ -205,6 +218,9 @@ class RuleBasedIntentParser:
         elif filters.amount_cents is not None or filters.date is not None:
             # Perguntas curtas informais mencionando valor/data sem verbo explícito de regra
             intent = IntentClass.DIAGNOSE_DECLINE
+        elif linked_purchase:
+            # A referência estruturada é uma pista quando o texto não tem classificação.
+            intent = IntentClass.CHECK_PURCHASE_STATUS
         else:
             intent = IntentClass.OUT_OF_SCOPE_OR_UNSAFE
 
