@@ -116,7 +116,12 @@ def _log_embedding_failure(exc: Exception) -> None:
 
 
 def build_semantic_index(settings: Settings) -> SemanticIndex | None:
-    client = embedding_client(settings)
+    try:
+        client = embedding_client(settings)
+    except ValueError as exc:
+        # Endereço recusado não derruba a API. O classificador já reporta model_unavailable.
+        _log_embedding_failure(exc)
+        return None
     return SemanticIndex(client) if client is not None else None
 
 
