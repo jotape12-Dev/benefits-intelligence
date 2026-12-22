@@ -1,6 +1,7 @@
 """Índice local de normas. Cada busca usa uma transação curta e isolada."""
 
 import logging
+import math
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -45,9 +46,11 @@ def embedding_client(settings: Settings) -> httpx.Client | None:
 
 
 _STARTUP_INDEX_S = 30.0
-# Na requisição, os prazos deixam folga para cair em FTS dentro dos 8 s do serviço.
+# Tetos na requisição. O prazo restante dela pode reduzi-los.
 _REQUEST_INDEX_S = 2.5
 _QUERY_S = 2.0
+# Fica fora do alcance do embedding, para a queda em FTS ainda caber na requisição.
+_FTS_RESERVE_S = 0.5
 _RETRY_INDEX_S = 60.0
 _EMBEDDING_ERRORS = (httpx.HTTPError, ValueError, KeyError, TypeError)
 
@@ -87,20 +90,40 @@ class SemanticIndex:
             self._retry_at = time.monotonic() + _RETRY_INDEX_S
             _log_embedding_failure(exc)
             return False
+        except psycopg.Error:
+            # A transação já falhou. As próximas requisições seguem por FTS até a nova tentativa.
+            self._retry_at = time.monotonic() + _RETRY_INDEX_S
+            raise
         finally:
             self._lock.release()
 
     def search(
-        self, repo: PolicyRepository, query: str, *, decision_at: datetime, limit: int
+        self,
+        repo: PolicyRepository,
+        query: str,
+        *,
+        decision_at: datetime,
+        limit: int,
+        deadline: float | None = None,
     ) -> PolicySearchResult:
-        if self.prepare(repo, budget_s=_REQUEST_INDEX_S) and self._version is not None:
+        def available() -> float:
+            if deadline is None:
+                return math.inf
+            return deadline - time.monotonic() - _FTS_RESERVE_S
+
+        # Sem prazo para indexar e consultar, não gasta a tentativa que é uma por minuto.
+        if self._version is None and available() >= _REQUEST_INDEX_S + _QUERY_S:
+            self.prepare(repo, budget_s=_REQUEST_INDEX_S)
+        if self._version is not None:
             try:
                 return repo.search_hybrid(
                     query,
                     decision_at=decision_at,
                     limit=limit,
                     index_version=self._version,
-                    embedding_provider=LocalEmbedding(self._client, query=True, budget_s=_QUERY_S),
+                    embedding_provider=LocalEmbedding(
+                        self._client, query=True, budget_s=min(_QUERY_S, available())
+                    ),
                 )
             except _EMBEDDING_ERRORS as exc:
                 _log_embedding_failure(exc)
@@ -135,10 +158,14 @@ class ConnectedPolicies:
     def search_section(self, section: str, *, decision_at: datetime) -> PolicySearchResult:
         return self.repo.search_section(section, decision_at=decision_at)
 
-    def search_policy(self, query: str, *, decision_at: datetime, limit: int) -> PolicySearchResult:
+    def search_policy(
+        self, query: str, *, decision_at: datetime, limit: int, deadline: float | None = None
+    ) -> PolicySearchResult:
         if self.semantic is None:
             return self.repo.search_policy(query, decision_at=decision_at, limit=limit)
-        return self.semantic.search(self.repo, query, decision_at=decision_at, limit=limit)
+        return self.semantic.search(
+            self.repo, query, decision_at=decision_at, limit=limit, deadline=deadline
+        )
 
 
 class DatabasePolicies:
@@ -185,8 +212,10 @@ class DatabasePolicies:
         with self._repository() as repo:
             return repo.search_section(section, decision_at=decision_at)
 
-    def search_policy(self, query: str, *, decision_at: datetime, limit: int) -> PolicySearchResult:
+    def search_policy(
+        self, query: str, *, decision_at: datetime, limit: int, deadline: float | None = None
+    ) -> PolicySearchResult:
         with self._repository() as repo:
             return ConnectedPolicies(repo, self._semantic).search_policy(
-                query, decision_at=decision_at, limit=limit
+                query, decision_at=decision_at, limit=limit, deadline=deadline
             )

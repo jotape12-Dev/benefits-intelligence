@@ -33,16 +33,21 @@ Busca isolada, com a intenção correta dada. IC95% de Wilson. "Calibração" re
 
 A busca isolada levou p50 de 13 ms e p95 de até 29 ms com o embedding quente (Apple M4, Ollama no host). O FTS leva cerca de 1 ms. Com o modelo frio a consulta pode passar do prazo de 2 s e cair em FTS.
 
+**A abstenção não melhorou nos conjuntos medidos antes do v7**: 13/14 na calibração e 6/8 na metade fechada, iguais ao FTS. O ganho de 8 para 10 em 12 aparece só no v7, já gasto. O que esses números sustentam é melhora de Hit@3 e Hit@1.
+
 ## Falhas
 
 - O índice semântico é criado na partida, com prazo total de 30 s. Se falhar, a API sobe com FTS, e uma requisição por minuto tenta indexar de novo por até 2,5 s.
+- Na requisição, o embedding usa no máximo 2 s e nunca mais do que resta do prazo total menos 0,5 s, reservado ao FTS. Sem tempo para indexar e consultar (4,5 s mais a reserva), a requisição vai direto ao FTS e não gasta a tentativa.
+- Um erro do banco durante a indexação falha aquela requisição. As seguintes usam FTS até a nova tentativa.
 - Qualquer falha do embedding responde por FTS, com a contingência `embedding_unavailable` e aviso no log sem o texto da pergunta.
-- A versão do índice inclui o digest do modelo. Pesos novos geram outro índice.
+- A versão do índice inclui o digest do modelo. Pesos novos geram outro índice, mas só depois de reiniciar a API: a versão é lida uma vez.
 - A consulta passa pela mesma barreira de credencial e máscara de valores do classificador. O endereço aceito é o mesmo do modelo local.
 
 ## Limites
 
 - **Os limiares valem só para este modelo e este corpus de 11 trechos.** Os 0,44 e 0,36 saíram de 72 perguntas com resposta e 14 sem. Trocar o modelo ou ampliar o corpus exige recalibrar.
+- **Há risco real de sobreajuste.** Com 14 e 8 perguntas sem resposta, os conjuntos são pequenos demais para afirmar que a abstenção se mantém em perguntas inéditas. Só um conjunto novo pode mostrar isso.
 - **A separação não é limpa.** Há perguntas sem resposta com similaridade maior que a de perguntas com resposta. Um tema vizinho do corpus ainda pode receber uma norma verdadeira que não responde à pergunta. Perto do limiar, a mudança troca acertos: um caso do v7 que o FTS recuperava passou a voltar vazio.
 - As frases novas são do mesmo autor da mudança. A metade fechada reduz o viés, mas não o elimina.
 - Citar só a carteira errada ainda exclui a norma exclusiva da outra, regra herdada do FTS.

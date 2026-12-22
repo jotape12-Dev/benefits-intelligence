@@ -19,6 +19,7 @@ from app.retrieval import (
     PolicySearchResult,
     apply_migrations,
 )
+from app.retrieval.database import ConnectedPolicies
 from app.retrieval.embedding import LocalEmbedding
 from evals.run_eval import run_evaluation
 from evals.run_variants import (
@@ -124,7 +125,7 @@ async def compare(intent_dev: Path | None) -> None:
                 pred = await _run_single_case(
                     case,
                     variant="B",
-                    repo=repo,
+                    repo=ConnectedPolicies(repo),
                     model_wrapper=None,
                     timeout_ms=8000,
                     scenario=_scenario_for_case(case, definitions),

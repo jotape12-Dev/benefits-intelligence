@@ -32,6 +32,7 @@ from typing import Any
 
 import psycopg
 
+from app.retrieval.database import ConnectedPolicies
 from app.retrieval.store import PolicyRepository, apply_migrations
 from evals.dev import postgres
 from evals.run_eval import load_jsonl, run_evaluation
@@ -76,7 +77,7 @@ def run_phase(work: Path, name: str, scenarios: Path, policies: Path) -> dict[st
                 _run_single_case(
                     case,
                     variant="B",
-                    repo=repo,
+                    repo=ConnectedPolicies(repo),
                     model_wrapper=None,
                     timeout_ms=8000,
                     scenario=_scenario_for_case(case, definitions),

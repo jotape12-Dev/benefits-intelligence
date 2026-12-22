@@ -63,7 +63,7 @@ A demo também instala dependências Python na `.venv`, baixa imagens e cria con
 
 ## Como ligar o modelo local
 
-Use Ollama no host com `qwen2.5:7b-instruct` (intenção) e `embeddinggemma:300m` (busca) já instalados. Confira com `ollama list`. Sem o segundo, a busca de normas volta a ser só textual e registra a contingência `embedding_unavailable`. Para dispensá-lo, use `ENABLE_SEMANTIC_SEARCH=false`. O ambiente Docker precisa resolver `host.docker.internal` e alcançar a porta local do Ollama. Mantenha o serviço em rede privada. No mesmo terminal, depois da demo por regras, execute
+`make demo` roda em `rules` e não usa nenhum modelo. Para o modo live, instale no Ollama do host o `qwen2.5:7b-instruct` (intenção) e o `embeddinggemma:300m` (busca) com `ollama pull`. Confira com `ollama list`. A stack não baixa modelos. Sem o segundo, a busca de normas volta a ser só textual e registra a contingência `embedding_unavailable`. Para dispensá-lo, use `ENABLE_SEMANTIC_SEARCH=false`. O ambiente Docker precisa resolver `host.docker.internal` e alcançar a porta local do Ollama. Mantenha o serviço em rede privada. No mesmo terminal, depois da demo por regras, execute
 
 ```sh
 export AI_MODE=live ENABLE_LOCAL_LIVE_MODEL=true LIVE_EXPLANATION=false

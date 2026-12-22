@@ -1,5 +1,7 @@
+import asyncio
 import json
 import os
+import time
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -568,3 +570,127 @@ def test_api_search_degrades_to_fts_and_recovers(
         assert db._semantic is not None
         db._semantic._retry_at = 0
         assert not search().degraded
+
+
+@pytest.mark.parametrize(
+    ("left_s", "indexed", "embed_calls"),
+    [
+        (3.0, True, 1),  # Cabe: o prazo da consulta encolhe para o que resta.
+        (0.4, True, 0),  # Só resta a reserva do FTS.
+        (3.0, False, 0),  # Não cabe indexar e consultar: preserva a tentativa seguinte.
+        (7.0, False, 12),  # Cabe: indexa os 11 trechos e consulta.
+    ],
+)
+def test_embedding_never_spends_the_time_reserved_for_fts(
+    pg_conn: psycopg.Connection[tuple[object, ...]],
+    left_s: float,
+    indexed: bool,
+    embed_calls: int,
+) -> None:
+    from app.retrieval.database import SemanticIndex, initialize_policies
+
+    timeouts: list[float] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/tags":
+            return httpx.Response(
+                200, json={"models": [{"name": "embeddinggemma:300m", "digest": "a" * 64}]}
+            )
+        timeouts.append(request.extensions["timeout"]["read"])
+        return httpx.Response(200, json={"embeddings": [[1.0] + [0.0] * 767]})
+
+    client = httpx.Client(base_url="http://127.0.0.1", transport=httpx.MockTransport(respond))
+    index = SemanticIndex(client)
+    repo = initialize_policies(pg_conn)
+    if indexed:
+        assert index.prepare(repo)
+        timeouts.clear()
+    result = index.search(
+        repo,
+        "confirmação por código",
+        decision_at=datetime(2026, 12, 15, tzinfo=UTC),
+        limit=3,
+        deadline=time.monotonic() + left_s,
+    )
+    assert result.citations and result.degraded is (embed_calls == 0)
+    assert len(timeouts) == embed_calls
+    assert all(0 < t <= min(2.5, left_s - 0.5) for t in timeouts)
+    assert index._retry_at == 0
+
+
+def test_database_error_while_indexing_waits_before_retrying(
+    pg_conn: psycopg.Connection[tuple[object, ...]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.retrieval.database import SemanticIndex, initialize_policies
+
+    client = httpx.Client(
+        base_url="http://127.0.0.1",
+        transport=httpx.MockTransport(
+            lambda _: httpx.Response(
+                200, json={"models": [{"name": "embeddinggemma:300m", "digest": "a" * 64}]}
+            )
+        ),
+    )
+    index = SemanticIndex(client)
+    repo = initialize_policies(pg_conn)
+
+    def broken(*args: object, **kwargs: object) -> None:
+        raise psycopg.OperationalError
+
+    monkeypatch.setattr(repo, "ingest_directory", broken)
+    with pytest.raises(psycopg.OperationalError):
+        index.prepare(repo)
+    found = index.search(
+        repo, "confirmação por código", decision_at=datetime(2026, 12, 15, tzinfo=UTC), limit=3
+    )
+    assert found.citations and found.degraded
+
+
+def test_policy_question_survives_a_stuck_embedding_near_the_deadline(
+    pg_conn: psycopg.Connection[tuple[object, ...]],
+) -> None:
+    from app.ai import AIMode, ModelRequest, ModelResponse
+    from app.retrieval.database import ConnectedPolicies, SemanticIndex, initialize_policies
+    from evals.run_variants import TelemetryModelClientWrapper, _run_single_case
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/tags":
+            return httpx.Response(
+                200, json={"models": [{"name": "embeddinggemma:300m", "digest": "a" * 64}]}
+            )
+        if json.loads(request.content)["input"].startswith("task:"):
+            time.sleep(request.extensions["timeout"]["read"])
+            raise httpx.ReadTimeout("embedding travado")
+        return httpx.Response(200, json={"embeddings": [[1.0] + [0.0] * 767]})
+
+    class PolicyIntent:
+        mode: AIMode = "live"
+
+        def call(self, request: ModelRequest) -> ModelResponse:
+            return ModelResponse('{"intent":"POLICY_INQUIRY"}', "live", True, "stub")
+
+    client = httpx.Client(base_url="http://127.0.0.1", transport=httpx.MockTransport(respond))
+    index = SemanticIndex(client)
+    repo = initialize_policies(pg_conn)
+    assert index.prepare(repo)
+    # O total é menor que o teto fixo da consulta: só o prazo restante evita o 503.
+    result = asyncio.run(
+        _run_single_case(
+            {
+                "caseId": "prazo",
+                "timestampUtc": "2026-12-15T16:10:00Z",
+                "persona": {"alias": "colab-ana"},
+                "input": {
+                    "question": "Como funciona a confirmação por código?",
+                    "hasExplicitAttemptRef": False,
+                },
+                "seedScenario": "dev_vague_query_multi",
+            },
+            variant="C",
+            repo=ConnectedPolicies(repo, index),
+            model_wrapper=TelemetryModelClientWrapper(PolicyIntent()),
+            timeout_ms=1800,
+        )
+    )
+    assert (result["httpStatus"], result["outcome"]) == (200, "EXPLAINED")
+    assert result["citations"]
