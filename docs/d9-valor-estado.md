@@ -28,10 +28,12 @@ Marcadores próximos ao valor permitem separar estimativas, saldo, troco, taxas,
 
 ## Estado
 
-Com evento e instante de leitura, a regra compara aprovação, recusa e estorno concluído. Os três conflitam com confirmação pendente, expirada ou esgotada. Uma aprovação anterior é compatível com estorno registrado. Um pedido de estorno por si só não afirma conclusão. A regra procura uma afirmação ligada à compra, pagamento, cartão, transação ou tentativa. Admite também construções curtas com sujeito implícito. Uma pergunta pelo motivo pode pressupor um estado, inclusive com abreviações como “pq” e “por q”. Uma pergunta neutra sobre o estado não o afirma. Um verbo sem objeto explícito pode descrever a tentativa escolhida. Um pronome isolado pode se referir à transação ou ao pagamento. O filtro procura sinais de posse por outra pessoa, de crença explícita ou de um objeto diferente, como um cupom. Um local ou uma refeição também podem qualificar a compra.
+Com evento e instante de leitura, a regra compara aprovação, recusa e estorno concluído. Os três conflitam com confirmação pendente, expirada ou esgotada. Uma aprovação anterior é compatível com estorno registrado. A regra procura distinguir pedidos de estorno de relatos de conclusão. A regra procura uma afirmação ligada à compra, pagamento, cartão, transação ou tentativa. Admite também construções curtas com sujeito implícito. Uma pergunta pelo motivo pode pressupor um estado, inclusive com abreviações como “pq” e “por q”. Uma pergunta neutra sobre o estado não o afirma. Um verbo sem objeto explícito pode descrever a tentativa escolhida. Um pronome isolado pode se referir à transação ou ao pagamento. O filtro procura sinais de posse por outra pessoa, de crença explícita ou de um objeto diferente, como um cupom. Um local ou uma refeição também podem qualificar a compra.
 
 ## Limites conhecidos
 
+- Pedidos, expectativas e negações fora dos padrões reconhecidos podem provocar confirmação indevida. Possessivos entre o estorno e o verbo podem ocultar um estorno concluído.
+- Verbos de decisão podem fazer o parser interpretar como dinheiro uma quantidade de pontos ou um numeral isolado como “mil”.
 - Fontes conflitantes, como o aplicativo mostrar aprovação e a loja informar recusa, exigem interpretação de quem afirmou o quê.
 - Não há reconstrução da sequência temporal em relatos como “primeiro recusou, depois aprovou”.
 - O vocabulário de estado é fechado. A regra reconhece flexões específicas dos radicais `aprov`, `recus`, `neg`, `rejeit` e `estorn`. “Não autorizou”, “a compra não passou”, “bloquearam”, “deu negativa”, “barrada”, “liberada” e “deu recusa” não são detectadas como afirmações de estado. O impacto dessas lacunas depende de avaliação independente.
