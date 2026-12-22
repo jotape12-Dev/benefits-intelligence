@@ -7,7 +7,8 @@ A busca de normas só acontece quando a intenção é `POLICY_INQUIRY`. O erro m
 O veto determinístico continua vindo primeiro e é definitivo. Depois dele, quando o modelo responde fora do escopo, uma segunda chamada separa **PERGUNTA** de **PEDIDO**. Se for pergunta, a intenção passa a `POLICY_INQUIRY` e a busca decide se há resposta. As outras três classes nunca passam por ela.
 
 - Só roda sem compra vinculada. Nesse caso não há etapa de explicação, e o total continua em até duas chamadas. Com `MAX_MODEL_CALLS=1` não roda.
-- Usa o prazo restante da requisição. Falha, prazo ou resposta inválida preservam a recusa original.
+- Tem prazo próprio, separado do prazo da primeira chamada: o que resta da requisição menos 1,5 s, reservado para a busca. Sem essa folga, não roda.
+- Erro, prazo estourado ou resposta inválida preservam a recusa original, mesmo quando a chamada ignora o próprio prazo.
 - A decisão financeira continua vindo do Java. A reclassificação só permite consultar normas públicas do corpus.
 
 ## Medição
@@ -36,4 +37,6 @@ Classificação isolada com `qwen2.5:7b-instruct` local, temperatura zero. "Fech
 - Uma requisição fora do escopo faz duas chamadas em vez de uma.
 - **Sem a busca híbrida, esta mudança expõe mais perguntas sem resposta ao FTS**, que às vezes devolve uma norma vizinha. Convém integrar as duas.
 - Com uma compra vinculada, a recusa do modelo não é verificada de novo.
+- Se a pergunta for liberada e o banco de normas falhar, a resposta é 503 em vez da recusa.
+- `realModelStages` continua mostrando só `intent`. A segunda chamada faz parte da classificação e não aparece separada.
 - As frases novas são do mesmo autor da mudança, e os demais conjuntos já tinham sido vistos. Os números não estimam o resultado em um conjunto inédito.

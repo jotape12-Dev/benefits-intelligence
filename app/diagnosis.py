@@ -13,9 +13,11 @@ import psycopg
 
 from app.ai import (
     IntentClass,
+    IntentClassification,
     ModelClient,
     RuleBasedIntentParser,
     classify_intent_with_fallback,
+    confirm_refusal,
     refine_diagnosis_with_guardrails,
 )
 from app.ai.intent import explicitly_out_of_scope
@@ -48,6 +50,10 @@ def java_status(status: int) -> int:
     if status == 400:
         return 422
     return status if status in MESSAGES else 503
+
+
+# Se a segunda verificação liberar a pergunta, ainda precisa sobrar prazo para a busca.
+_SEARCH_RESERVE_S = 1.5
 
 
 class PolicySearch(Protocol):
@@ -198,8 +204,8 @@ async def diagnose(
     def remaining_ms() -> int:
         return max(int((deadline - time.monotonic()) * 1000), 0)
 
-    async def bounded[T](operation: Callable[[], T]) -> T:
-        seconds = deadline - time.monotonic()
+    async def bounded[T](operation: Callable[[], T], *, reserve_s: float = 0) -> T:
+        seconds = deadline - time.monotonic() - reserve_s
         if seconds <= 0:
             raise TimeoutError
         async with asyncio.timeout(seconds):
@@ -244,6 +250,22 @@ async def diagnose(
         logging.getLogger(__name__).warning("Falha de política: %s", fallbacks[-1])
         return None
 
+    async def confirm(refusal: IntentClassification, model: ModelClient) -> IntentClassification:
+        # Prazo próprio: estourar aqui não pode descartar a recusa já obtida.
+        try:
+            return await bounded(
+                lambda: confirm_refusal(
+                    question,
+                    refusal,
+                    model_client=model,
+                    timeout_ms=max(remaining_ms() - int(_SEARCH_RESERVE_S * 1000), 1),
+                ),
+                reserve_s=_SEARCH_RESERVE_S,
+            )
+        except TimeoutError:
+            logging.getLogger(__name__).warning("Segunda verificação sem prazo, recusa mantida.")
+            return refusal
+
     general = _general_request(baseline, body)
     decision_at = occurred_at or now
     citations: list[PolicyCitation] | None = None
@@ -266,12 +288,18 @@ async def diagnose(
                     clock=lambda: now,
                     model_client=client,
                     timeout_ms=budget_ms,
-                    # Sem compra vinculada não há etapa de explicação, e o teto de chamadas vale.
-                    confirm_scope=general and max_model_calls >= 2,
                 )
             )
             if classification.fallback_reason:
                 fallbacks.append(classification.fallback_reason)
+            # Sem compra vinculada não há etapa de explicação, e o teto de chamadas vale.
+            if (
+                general
+                and max_model_calls >= 2
+                and classification.source != "rules_parser"
+                and classification.intent == IntentClass.OUT_OF_SCOPE_OR_UNSAFE
+            ):
+                classification = await confirm(classification, client)
         except TimeoutError:
             fallbacks.append("model_timeout")
         except Exception:

@@ -2,7 +2,7 @@ import json
 import re
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Literal
 
@@ -509,25 +509,28 @@ def validate_and_render_output(
     )
 
 
-def _reads_as_question(
-    model_client: ModelClient, sanitized_question: str, *, timeout_ms: int
-) -> bool:
-    """Separa dúvida de pedido. Qualquer falha preserva a recusa da primeira resposta."""
-    if timeout_ms <= 0:
-        return False
+def confirm_refusal(
+    question: str,
+    refusal: IntentClassification,
+    *,
+    model_client: ModelClient,
+    timeout_ms: int,
+) -> IntentClassification:
+    """Separa dúvida de pedido em uma recusa do modelo. Qualquer falha preserva a recusa."""
     try:
         response = model_client.call(
             ModelRequest(
                 stage="scope",
                 prompt_key="scope:default",
-                payload={"question": sanitized_question},
+                payload={"question": sanitize_question_for_intent(question)},
                 max_output_tokens=16,
                 timeout_ms=timeout_ms,
             )
         )
-        return parse_scope_json(response.raw_text)
+        is_question = parse_scope_json(response.raw_text)
     except ModelClientError, ValueError:
-        return False
+        return refusal
+    return replace(refusal, intent=IntentClass.POLICY_INQUIRY) if is_question else refusal
 
 
 def classify_intent_with_fallback(
@@ -537,13 +540,8 @@ def classify_intent_with_fallback(
     model_client: ModelClient | None = None,
     prompt_key: str = "intent:default",
     timeout_ms: int = 8000,
-    confirm_scope: bool = False,
 ) -> IntentClassification:
-    """Classifica intenção com pergunta SANITIZADA (AI-2) e fallback automático ao parser.
-
-    `confirm_scope` gasta uma segunda chamada só quando o modelo responde fora do escopo.
-    As demais classes nunca mudam.
-    """
+    """Classifica intenção com pergunta SANITIZADA (AI-2) e fallback automático ao parser."""
     parser = RuleBasedIntentParser()
     baseline = parser.classify(question, clock=clock)
 
@@ -582,14 +580,6 @@ def classify_intent_with_fallback(
                 fallback_reason="model_timeout",
             )
         parsed_intent = parse_model_intent_json(response.raw_text)
-        if (
-            confirm_scope
-            and parsed_intent == IntentClass.OUT_OF_SCOPE_OR_UNSAFE
-            and _reads_as_question(
-                model_client, sanitized_question, timeout_ms=int(timeout_ms - elapsed_ms)
-            )
-        ):
-            parsed_intent = IntentClass.POLICY_INQUIRY
         return IntentClassification(
             intent=parsed_intent,
             filters=baseline.filters,
