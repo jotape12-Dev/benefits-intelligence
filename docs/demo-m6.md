@@ -2,21 +2,16 @@
 
 ## Preparar a fila
 
-Execute na raiz de uma worktree própria, com `make install`, Docker Compose e JDK 17.
-O repositório precisa conter o commit do Vitral `6faa597` (REL-1, agrupador de `a0160ca` e D14 de `0378155`).
-Ajuste o caminho para o clone que contém o Java. O preparo gera localmente
-as projeções de desenvolvimento usando o gerador versionado
-`scripts/project_ops_dev.py` e o detector de `6faa597`, sem executar avaliação M6.
-Reserve portas livres para este projeto.
+Execute `make demo` na raiz do checkout. O comando prepara a venv e o Java da main
+`42f0ddb1ae07a419483434d73e6969671740432f` automaticamente, sobe a stack por regras
+e confere a fila. Não é necessário exportar caminho de clone Java ou ter o
+histórico completo do BI. O detector fixado em `6faa597` é buscado separadamente
+quando necessário. Veja [o preparo e seus limites](demo-um-comando.md).
+Reserve portas livres para este projeto. Por exemplo
 
 ```sh
-export JAVA_API_CLONE=../beneficios-api-trilho JAVA_API_REF=dbc956c
-export JAVA_DATASET=forjam6 JAVA_PORT=19872 API_PORT=19871
-export ENABLE_MERCHANTS=true OPS_ALERTS_FILE=/ops-input/m6.jsonl
-sh scripts/prepare_ops.sh
-make up
-make seed
-make demo-ops PHASE=before
+export JAVA_PORT=19872 API_PORT=19871
+make demo
 ```
 
 O script gera M5 com seed 20261215 e usa o código do detector extraído por
@@ -91,7 +86,7 @@ Não há garantia de aceitação futura.
 ### Condições para repetir a verificação
 
 O seed inclui uma pendência que expira em cinco minutos por padrão no Java
-`dbc956c`. Se a comparação atravessar esse instante, o estado projetado e o
+`42f0ddb`. Se a comparação atravessar esse instante, o estado projetado e o
 motivo mudam. O verificador mantém a comparação estrita. Para uma demonstração
 sem limite de tempo, deixe a pendência expirar antes de `PHASE=before`.
 Se houver divergência, investigue antes de iniciar nova sequência. Não execute

@@ -44,3 +44,20 @@ Além das verificações da demo, o painel respondeu HTTP 200. A revisão na eti
 `make test` passou com Ruff, mypy e `496 passed, 9 skipped`. Os testes novos verificam mensagens para Git e Compose ausentes e preservação de diretório Java preexistente. O teste antigo que exigia histórico Git completo foi substituído por uma verificação de falha clara antes de buscar qualquer objeto quando falta a venv. A execução sem `.git` acima verifica a obtenção automática do detector.
 
 Os dados são fictícios. A verificação compara os snapshots financeiros e as tentativas antes e depois das consultas. Não demonstra qualidade de IA, funcionamento do app iOS, desempenho sob carga ou comportamento em outras máquinas. A demo conserva os limites e os resultados de avaliação existentes do produto. Nenhum arquivo de `app/` ou `evals/` foi alterado. Nenhuma implantação foi executada.
+
+
+## O que a demo executa na sua máquina
+
+O script executa o Maven Wrapper exportado da revisão Java fixada, no host e com as permissões do usuário. Ele baixa o Maven e executa o build de código de outro repositório. O wrapper e as dependências Maven usam `~/.m2`, fora deste checkout. A configuração fixada aponta para Maven 3.10.2 e não contém `distributionSha256Sum`.
+
+Verifiquei no `mvnw` dessa revisão que há suporte à propriedade `distributionSha256Sum` e validação por `sha256sum` ou `shasum` quando ela está preenchida. Fixá-la é tecnicamente possível, mas exige um checksum de distribuição verificado e uma revisão explícita da configuração do build. Nenhum checksum foi presumido, nenhuma validação desse download foi alegada e não houve alteração do wrapper ou do repositório Java neste delta. Fixar o SHA Git não equivale a fixar o conteúdo de todos os downloads do Maven.
+
+O comando instala dependências na `.venv`, usa caches locais de pacotes e cria contêineres, redes e volumes Docker. Expõe o BI em `127.0.0.1:18000` e o Java em `127.0.0.1:18080` por padrão. As portas podem ser trocadas com `API_PORT` e `JAVA_PORT`. O desligamento preserva os volumes.
+
+## Alcance da revisão
+
+A Mira aprovou com ressalvas e reproduziu a demo em pasta limpa, uma segunda execução sem reclonar, desligamento preservando volumes e falhas de pré-requisitos. Isso não significa que tenha repetido os 496 testes registrados pelo autor. A execução ponta a ponta foi verificada em macOS. Linux e máquina sem caches não foram verificados. O bootstrap foi iniciado em Python 3.15; em Python 3.9 só se executou `--help`, sem validar o fluxo completo.
+
+No delta de testes, foram acrescentados casos para Compose sem `--wait`, ajuda de Compose que falha, versão antiga de Compose, remoto Java divergente, Python sem a versão exigida, versões de java/javac incompatíveis e o caminho `--down` sem instalar ou clonar. Duas mutações executadas em cópias temporárias, retirando a exigência de `--wait` e ignorando a origem divergente, foram mortas pela suíte específica, ambas com falhas de asserção e código 1 do pytest.
+
+Após o delta, `make test` passou com Ruff, mypy e `505 passed, 9 skipped`. A suíte específica do bootstrap teve 12 testes aprovados. Não há alvo `make lint` na main consultada; o lint executado é o Ruff incluído em `make test`. Não foi repetido o ponta a ponta neste delta de testes e documentação.

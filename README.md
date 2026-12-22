@@ -33,7 +33,7 @@ A checagem de citações do v6 verificou vigência e rejeitou `supported=false`.
 
 ## Demo local sem serviço pago
 
-Em macOS ou Linux, use Python 3.15, JDK 17, Git, Make, Docker e Compose v2 com `up --wait`. A instalação inicial requer rede.
+Testado em macOS; Linux não verificado. Use Python 3.15, JDK 17, Git, Make, Docker e Compose v2 ou superior com `up --wait`. A instalação inicial requer rede. Máquina sem caches e execução completa do bootstrap em Python 3.9 não foram testadas; em 3.9, verificou-se apenas `--help`.
 
 Na raiz do BI, execute
 
@@ -55,6 +55,12 @@ python3 scripts/demo_local.py --down
 
 Esse comando derruba somente a stack do checkout e preserva seus volumes. Também é possível usar `make down`. Para instâncias simultâneas, escolha portas livres por `API_PORT` e `JAVA_PORT`. A primeira execução requer rede para repositórios públicos, dependências e imagens. O teste de reprodução e suas limitações estão em [demo em um comando](docs/demo-um-comando.md).
 
+### O que a demo executa na sua máquina
+
+O Maven Wrapper do Java baixa o Maven e compila o código Java no host, com as permissões do usuário. Ele usa caches em `~/.m2`, fora deste repositório. A revisão fixada não define `distributionSha256Sum`, portanto o download da distribuição Maven não tem checksum fixado pelo projeto. O wrapper suporta essa propriedade, mas ela não foi acrescentada nem houve alteração do repositório Java. A revisão Git fixa o código do build, sem fixar por si o conteúdo de todos os downloads.
+
+A demo também instala dependências Python na `.venv`, baixa imagens e cria contêineres e volumes Docker. As portas padrão são `127.0.0.1:18000` para o BI e `127.0.0.1:18080` para o Java; `API_PORT` e `JAVA_PORT` permitem escolher outras portas. Veja as [condições e limitações da reprodução](docs/demo-um-comando.md).
+
 ## Como ligar o modelo local
 
 Use Ollama no host com `qwen2.5:7b-instruct` já instalado. Confira com `ollama list`. O ambiente Docker precisa resolver `host.docker.internal` e alcançar a porta local do Ollama. Mantenha o serviço em rede privada. No mesmo terminal, depois da demo por regras, execute
@@ -71,7 +77,7 @@ O acesso ao host exige a autorização acima. Confira `realModelStages=["intent"
 
 ## Verificação
 
-Na verificação local de `make test`, 496 testes passaram e 9 foram pulados. Com Docker, `make ci` reúne `make test`, `make test-db` (PostgreSQL temporário), `make eval-offline` (replay) e `make mutation-check`.
+Na verificação local original do autor deste PR, 496 testes passaram e 9 foram pulados. A Mira reproduziu parte da verificação, incluindo a demo limpa, repetição, desligamento e falhas de pré-requisitos; essa revisão não é uma reprodução independente dos 496 testes. Com Docker, `make ci` reúne `make test`, `make test-db` (PostgreSQL temporário), `make eval-offline` (replay) e `make mutation-check`.
 
 `make mutation-check` exige **100% de fidelidade, Hit@3 e cobertura de fonte** na execução de referência de B em desenvolvimento. Uma queda nessas métricas reprova o alvo e a CI. O teste altera a categoria do cenário A e a versão da seção 2.1 em cópias, confere a detecção das duas mudanças e verifica se a reversão reproduz a base. O [resultado agregado](evals/results/mutation-check/summary.json) vale para esse conjunto. Tanto o replay quanto `EVAL_LIVE=1 make eval-live` (Ollama) usam apenas o conjunto de desenvolvimento.
 
