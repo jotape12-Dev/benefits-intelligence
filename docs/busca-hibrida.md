@@ -17,6 +17,8 @@ Fora disso a busca volta vazia e a resposta é `INSUFFICIENT_EVIDENCE`. Vigênci
 
 ## Medição
 
+**Nada aqui comprova melhora do produto.** O [test-v7](../evals/results/test-v7-a82fc03/VERDICT.md) reprovou a versão anterior a esta mudança, e nenhum conjunto inédito mediu a atual. As linhas do v7 abaixo usam casos já gastos.
+
 Busca isolada, com a intenção correta dada. IC95% de Wilson. "Calibração" reúne dev-v1, dev-v2, perguntas de conjuntos de teste já gastos (v1 a v5) e metade de um conjunto novo de frases do autor. "Fechada" é a outra metade, escrita antes dos ajustes e aberta com os limiares decididos. Depois dela só entrou a regra das duas carteiras, que não alterou seus números. O v7 já estava gasto e serve só de diagnóstico.
 
 | Conjunto | Medida | FTS | Híbrida |
@@ -33,7 +35,7 @@ Busca isolada, com a intenção correta dada. IC95% de Wilson. "Calibração" re
 
 A busca isolada levou p50 de 13 ms e p95 de até 29 ms com o embedding quente (Apple M4, Ollama no host). O FTS leva cerca de 1 ms. Com o modelo frio a consulta pode passar do prazo de 2 s e cair em FTS.
 
-**A abstenção não melhorou nos conjuntos medidos antes do v7**: 13/14 na calibração e 6/8 na metade fechada, iguais ao FTS. O ganho de 8 para 10 em 12 aparece só no v7, já gasto. O que esses números sustentam é melhora de Hit@3 e Hit@1.
+**A abstenção não melhorou nos conjuntos medidos antes do v7**: 13/14 na calibração e 6/8 na metade fechada, iguais ao FTS. O ganho de 8 para 10 em 12 aparece só no v7, já gasto. Hit@3 e Hit@1 subiram nesses conjuntos, já vistos ou escritos pelo autor. Isso não prova melhora em perguntas inéditas.
 
 ## Falhas
 

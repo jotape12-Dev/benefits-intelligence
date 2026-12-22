@@ -16,6 +16,8 @@ O veto determinístico continua vindo primeiro e é definitivo. Depois dele, qua
 
 ## Medição
 
+**Nada aqui comprova melhora do produto.** O [test-v7](../evals/results/test-v7-a82fc03/VERDICT.md) reprovou a versão anterior a esta mudança, e nenhum conjunto inédito mediu a atual. A linha do v7 abaixo usa casos já gastos.
+
 Classificação isolada com `qwen2.5:7b-instruct` local, temperatura zero. "Fechada" é metade de um conjunto novo de frases do autor, escrita antes dos ajustes e aberta uma vez.
 
 | Conjunto | Acertos antes | Acertos depois | Recall `POLICY_INQUIRY` | Recall `OUT_OF_SCOPE` |

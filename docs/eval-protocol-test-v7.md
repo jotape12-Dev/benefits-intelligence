@@ -1,9 +1,9 @@
 # Protocolo pré-registrado — test-v7
 
 Autor do protocolo e dos casos: Agente Trilho (IA). Base: `main@ced56a4`. Data: 2026-12-21.
-Status: **casos preparados, revisados (Mira, 2 rodadas) e lacrados; não executados.** Nenhum resultado do produto existe para este conjunto. Ninguém rodou o produto contra estes casos.
+Status: **executado uma única vez em 22/12/2026, no commit `a82fc03`. NÃO APROVADO. Conjunto gasto (§8).** O resultado está no [veredito](../evals/results/test-v7-a82fc03/VERDICT.md).
 
-> **Quando o v7 será executado:** só **depois do merge, na `main`, da correção do item 3 (Forja)**, com o commit de código congelado indicado pelo CTO. Antes disso o conjunto não pode ser rodado, nem parcialmente, nem "para conferir".
+> O texto abaixo é o protocolo escrito antes da execução. Metas, denominadores, hashes e regras não foram alterados depois dela. O código de decisão mudou, em parte a partir de falhas destes casos: o veredito declara isso como possível desvio do §9. O futuro usado nas seções seguintes é o da redação original.
 
 ## 1. Por que um test-v7
 

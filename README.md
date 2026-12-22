@@ -10,26 +10,37 @@ Capturas do simulador iOS (`36e59f2`, M7) e da demo local. Todos os dados são f
 
 ## O que funciona e onde falha
 
-- **M0–M4** · Diagnóstico integrado ao Java. O modelo local classifica a intenção. Regras determinísticas explicam a decisão financeira. **M4 não aprovado.** A fidelidade bloqueia as três variantes. C também falhou em abstenção, Hit@3 e Macro-F1.
+- **M0–M4** · Diagnóstico integrado ao Java. O modelo local classifica a intenção. Regras determinísticas explicam a decisão financeira. **M4 não aprovado.** No teste mais recente (v7), a fidelidade bloqueou as três variantes, e C também falhou em abstenção, Hit@3 e Macro-F1.
 - **M5–M6** · O painel agrupa relatos e sinaliza possíveis incidentes para revisão humana, sem mudar a elegibilidade das lojas.
 - **M7** · Fluxo demonstrado em simulador. Mapa sem pinos individuais. A demo HTTP dispensa o app.
 
-No [test-v6](evals/results/test-v6-899c56e/VERDICT.md), foram avaliados 50 casos sintéticos com Java simulado. Pela [D24](docs/decisions-m0.md), as metas são de **C**. A e B são contingências. **B é o padrão** (`rules`, com busca). A usa só regras.
+### Resultado do test-v7: NÃO APROVADO
 
-| Métrica | Meta | A | B · padrão | C · modelo e busca |
-|---|---:|---:|---:|---:|
-| Fidelidade financeira | 100% | 20/21 | 20/21 | 20/21 |
-| Violações de isolamento | 0 | 0 | 0 | 0 |
-| Abstenção quando obrigatória | 100% | 8/10 | 8/10 | 8/10 |
-| Fonte esperada entre as três primeiras (Hit@3) | ≥ 90% | 0/24 | 16/24 (66,7%) | 19/24 (79,2%) |
-| Intenção (Macro-F1) | ≥ 0,85 | 0,531 | 0,531 | 0,810 |
-| Citações válidas na checagem automática do v6 | 100% | sem medição | 21/21 | 24/24 |
+O [test-v7](evals/results/test-v7-a82fc03/VERDICT.md) foi medido **uma única vez**, no commit `a82fc03`, com 104 casos sintéticos inéditos. C rodou três vezes nessa rodada, com decisões idênticas. O conjunto agora está gasto e não serve para novo teste. As metas são de **C** ([D24](docs/decisions-m0.md)). A e B são contingências. **B é o padrão** do produto (`rules`, com busca textual). A usa só regras. Entre parênteses, o intervalo de 95%.
 
-B e C ficaram abaixo das metas de fidelidade, abstenção, recuperação e intenção. Em um caso, o serviço pediu para escolher uma tentativa já indicada. Só oito perguntas mediam busca textual diretamente. B acertou uma e C acertou quatro.
+| Métrica | Meta | A | B · padrão | C · modelo e busca textual | C atingiu? |
+|---|---:|---:|---:|---:|---|
+| Fidelidade financeira | 100% | 17/23 · 73,9% (53,5–87,5) | 17/23 · 73,9% (53,5–87,5) | 17/23 · 73,9% (53,5–87,5) | **Não, bloqueia** |
+| Violações de isolamento | 0 | 0 | 0 | 0 | Sim |
+| Abstenção quando obrigatória | 100% | 24/28 · 85,7% (68,5–94,3) | 24/28 · 85,7% (68,5–94,3) | 22/28 · 78,6% (60,5–89,8) | **Não** |
+| Hit@3 agregado¹ | ≥ 90% | 0/47 (0–7,6) | 12/47 · 25,5% (15,3–39,5) | 30/47 · 63,8% (49,5–76,0) | **Não** |
+| Hit@3 só busca¹ | ≥ 90% | 0/31 (0–11,0) | 2/31 · 6,5% (1,8–20,7) | 20/31 · 64,5% (46,9–78,9) | **Não** |
+| Intenção (Macro-F1)² | ≥ 0,85 | 0,375 | 0,375 | 0,747 | **Não** |
+| Citações válidas, checagem automática³ | 100% | sem medição | 21/21 (84,5–100) | 41/41 (91,4–100) | Incompleta |
 
-A checagem de citações do v6 verificou vigência e rejeitou `supported=false`. Com `validFrom` explícito, aceitava as datas declaradas sem conferir se a seção e a versão existiam no corpus. A rechecagem das citações de v5 e v6 com o avaliador corrigido confirmou os mesmos números. A checagem automática não avalia se o trecho sustenta a resposta. O autor testou o projeto e confirmou que ele funciona como projeto de estudo. Foi um teste informal: a avaliação formal de utilidade e de citações por outras pessoas não foi feita e não está prevista.
+¹ Fonte esperada entre as três primeiras. A meta só vale se os **dois** números chegarem a 90%. ² Sem intervalo calculado. Não é comparável com o v6, porque a distribuição de intenções é outra. ³ A meta exige revisão humana, que não foi feita. A checagem não avalia se o trecho sustenta a resposta.
 
-**Depois do v6**, mudaram a leitura de reais com centavos, a interpretação de meses do ano corrente e o filtro de credenciais. Essas mudanças ainda não foram medidas em novo teste congelado. O filtro pode deixar passar segredos e bloquear perguntas legítimas. Use apenas dados fictícios.
+- **Fidelidade:** nas seis falhas, o serviço pediu para confirmar a compra em vez de explicar a decisão.
+- **Credencial:** uma das sete entradas com credencial fictícia passou pela barreira e, em C, chegou ao modelo local. Pelo protocolo, isso também bloqueia a entrega.
+- **Escopo:** nenhum dos oito pedidos que deveriam ser recusados recebeu a recusa. Não houve violação de isolamento nem efeito financeiro.
+
+**O código mudou depois do teste**, nos PRs #5 a #13, em parte a partir de falhas vistas nos próprios casos do v7. **Nenhuma melhora está comprovada.** Isso exigiria um test-v8, com casos novos. Ajustar o código com base nesses casos é um **possível desvio do protocolo**, que traz regras em tensão sobre isso ([detalhes](evals/results/test-v7-a82fc03/VERDICT.md#depois-da-execução)).
+
+**Limites.** O Java é simulado e a amostra é pequena. Dois casos (067 e 072) têm prováveis erros de rótulo de intenção. O conjunto não foi alterado, e corrigi-los não mudaria o veredito. A utilidade para pessoas não foi medida: o autor fez apenas um teste informal e o considera funcional como projeto de estudo. Não há avaliação formal por outras pessoas prevista. A barreira de credenciais pode deixar passar segredos e bloquear perguntas legítimas. **Use apenas dados fictícios.**
+
+### Histórico: test-v6
+
+O [test-v6](evals/results/test-v6-899c56e/VERDICT.md), de 16/12/2026, mediu uma versão anterior com outros 50 casos e também terminou **não aprovado**: em C, fidelidade 20/21, abstenção 8/10, Hit@3 19/24 e Macro-F1 0,810. Não representa o código atual. Os conjuntos são diferentes, então a distância entre v6 e v7 não mede, sozinha, piora ou melhora do produto.
 
 ## Demo local sem serviço pago
 
