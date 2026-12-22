@@ -61,6 +61,9 @@ services:
       retries: 30
   api:
     build: .
+    # O Docker Desktop já resolve este nome. Colima e Docker Engine precisam do mapeamento.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       db:
         condition: service_healthy

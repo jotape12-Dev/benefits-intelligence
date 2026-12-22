@@ -20,7 +20,6 @@
     "revertedEqualsBaseline": true,
     "sourceMutationDetected": true
   },
-  "codeCommit": "a61d6e9fc1dbf179f9fc21ee72ed452ef9ca712e",
   "guardedFilesSha256": "bc26124b5d67c65d95668ea3504ec299e25992cb4e13621e0d59ebc5fe298201",
   "mutations": {
     "fixtureCategory": "cenário A: walletCategory := acceptedCategory, Java simulado registra APPROVED",
@@ -139,8 +138,8 @@
         },
         "validCitations": {
           "denominator": 17,
-          "numerator": 17,
-          "value": 1.0
+          "numerator": 12,
+          "value": 0.705882
         }
       },
       "migrationsAppliedOnCleanDb": 3,

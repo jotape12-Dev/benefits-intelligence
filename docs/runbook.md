@@ -42,6 +42,14 @@ Em live, `/health/ready` mostra `lastModelResult` do último diagnóstico conclu
 
 Procure no log da API o aviso `Contingência live para RULES`. O código `model_timeout` indica prazo, `model_unavailable` inclui configuração ou transporte indisponível e `model_fallback` cobre outros recuos. Confira autorização, modelo instalado e resolução do host Docker. O aviso `Segunda verificação falhou` indica que uma recusa do modelo foi mantida sem ser confirmada: `scope_timeout` por prazo, `scope_unavailable` por outra falha. Veja [segunda verificação](intencao-escopo.md). O aviso `Busca semântica indisponível` indica que a busca de normas caiu para a textual. A API tenta indexar de novo após um minuto. Veja [busca híbrida](busca-hibrida.md). Não abra o serviço na rede pública. Para política de saldo, confirme a pertinência da seção manualmente devido a QA-T1 e QA-T2.
 
+Para conferir se o contêiner alcança o Ollama do host, com a stack de pé, troque `<projeto>` pelo prefixo que `docker ps` mostra:
+
+```sh
+docker exec <projeto>-api-1 python -c "import urllib.request; print(urllib.request.urlopen('http://host.docker.internal:11434/api/version', timeout=4).read())"
+```
+
+O mapeamento foi verificado só no Colima 0.10.3, onde o contêiner alcançou um servidor do Mac que escutava em `127.0.0.1`. Não foi testado em Docker Desktop, que [já resolve o nome sozinho](https://docs.docker.com/reference/cli/docker/container/run/), nem em Linux. No Docker Engine em Linux, `host-gateway` aponta por padrão para a [bridge do Docker](https://docs.docker.com/reference/cli/dockerd/). O nome deve resolver, mas um Ollama que escuta só em `127.0.0.1` não deve ser alcançado.
+
 ## Reinício e reversão
 
 Para desativar o modelo e recriar os serviços no projeto padrão, preserve os exports de portas, referência e dataset. Para manter o painel, conserve também os exports de operações do README.
