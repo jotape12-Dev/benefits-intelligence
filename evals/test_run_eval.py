@@ -258,6 +258,8 @@ class TestRunEval(unittest.TestCase):
             self.assertEqual(
                 c_data["modelOnlyExcludingRulesAndContingency"]["metrics"]["contingencyRate"]["value"], 0.0
             )
+            self.assertEqual(c_data["contingencyReasons"], {"MODEL_TIMEOUT": 1})
+            self.assertIn("fora do Model-Only: `MODEL_TIMEOUT` 1.", run_eval.render_markdown(summary))
 
 
 if __name__ == "__main__":
