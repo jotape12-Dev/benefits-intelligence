@@ -36,7 +36,7 @@ curl -fsS "http://127.0.0.1:${API_PORT:-18000}/health/ready"
 
 ## IA opcional e custo
 
-O orçamento externo é fixado em zero. O modo padrão dispensa Ollama. Replay é simulação. Para live, use os [exports do README](../README.md#como-ligar-o-modelo-local). O prazo total de diagnóstico é limitado a oito segundos. Com o modelo frio, a primeira chamada pode expirar.
+O orçamento externo é fixado em zero. O modo padrão dispensa Ollama. Replay é simulação. Para live, use os [exports do README](../README.md#como-ligar-o-modelo-local). O prazo total de diagnóstico é limitado a oito segundos. Com o modelo frio, a primeira chamada pode expirar e a intenção vem das regras (`model_timeout`). Perguntas sem compra vinculada reservam 1,5 s para a busca de normas, então com `DIAGNOSIS_TIMEOUT_MS` perto disso ou menor elas nunca usam o modelo. O aviso `Falha de política: retrieval_timeout` indica que a própria busca estourou o prazo: em pergunta de política a resposta é 503; com compra vinculada, ela sai sem a citação.
 
 Em live, `/health/ready` mostra `lastModelResult` do último diagnóstico concluído neste processo. Começa em `unknown`, passa a `live` quando o modelo participa ou `fallback_rules` ao retornar por regras. Esse campo não faz sondagem ativa. O status continua pronto se Java e banco estiverem disponíveis.
 
