@@ -135,7 +135,7 @@ As metas são as da SPEC §7, na interpretação da **D24**:
     - Só busca: com 31 perguntas, a meta de 90% exige 28 acertos (90,3%), e 27 já reprova (87,1%). O intervalo de Wilson de 95% em 28/31 é 75,1%–96,7%.
     - Agregado: 43/47 dá 91,5% (80,1%–96,6%).
     - Ou seja, passar ou reprovar por 1 caso não distingue sistemas com segurança. O relatório publica a contagem, a proporção e o intervalo de Wilson de 95% de cada número.
-  - **Proposta do autor, a decidir pelo CTO antes da execução** (não é uma meta nova): declarar a meta de ≥ 90% atingida só se os **dois** números forem ≥ 90%. Enquanto não houver decisão, os dois números são publicados lado a lado. Se o agregado passar e o de busca não, o relatório diz isso explicitamente. A meta da SPEC não muda.
+  - **Regra de aprovação, decidida pelo dono antes da execução (§11):** a meta de ≥ 90% só conta como atingida se os **dois** números forem ≥ 90%.
 - **Secundária, só reportada:** cobertura de fonte emitida (`requiredCitationCoverage`), com o mesmo denominador. Em perguntas com duas seções, o top 3 aceita qualquer uma, e a cobertura exige todas.
 - **Contingência do modelo (`BI-EVAL-133` e `134`):** eles só exercem a contingência na **variante C**, que é a única que chama o modelo. Em A e B, o estado do modelo é irrelevante e os dois são casos de decisão comuns. O relatório os mostra separados por variante e não os conta como teste de contingência em A e B.
 - **Por classe (b) e (c), só reportada:** acerto em positivos e em negativos separadamente. Um sistema que dispara `NEEDS_SELECTION` sempre acertaria os positivos e erraria os negativos, e é isso que os negativos medem.
@@ -223,3 +223,12 @@ Depois de gasto, os casos podem ser publicados para auditoria. Uma nova mediçã
 - O lacre é de processo, não técnico (§4).
 - Alguns rótulos de (b1) e de negativos de (b3) dependem de interpretação: até onde um valor mal digitado ainda é o mesmo valor, e quando uma frase é pergunta e não afirmação. Eles foram enviados explicitamente à revisão.
 - RUN-1 (422 mapeado no runner), se ainda vigente, é herdado do v6.
+
+## 11. Decisões do dono (2026-12-21)
+
+Decisões do dono do projeto, registradas pelo CTO em 2026-12-21. Elas foram fixadas **antes de qualquer execução** do test-v7: nenhum resultado do produto existia para este conjunto. Os casos lacrados não mudaram; os hashes da §4 continuam valendo.
+
+1. **Regra de aprovação do Hit@3 no test-v7.** A meta só conta como atingida se **os dois** números forem ≥ 90%: o agregado (47 casos) e o só de busca (31 casos). Com 31 casos, isso admite no máximo 3 erros de busca. Se um dos dois ficar abaixo de 90%, a meta é declarada não atingida.
+2. **Cotas do v7 fora da SPEC §7: aceitas.**
+   - O Macro-F1 do v7 não é comparável com o do v6.
+   - Comparações com o v6 só valem para métricas de mesma definição.
