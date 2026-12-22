@@ -252,7 +252,6 @@ async def diagnose(
     if section is not None and repo is not None and occurred_at is not None:
         citations = await retrieve(lambda: repo.search_section(section, decision_at=decision_at))
 
-    linked_purchase = bool(body.attempt_id or body.filters or body.cursor)
     client = None
     classification = None
     if model_factory is not None:
@@ -263,11 +262,7 @@ async def diagnose(
                 raise TimeoutError
             classification = await bounded(
                 lambda: classify_intent_with_fallback(
-                    question,
-                    clock=lambda: now,
-                    model_client=client,
-                    timeout_ms=budget_ms,
-                    linked_purchase=linked_purchase,
+                    question, clock=lambda: now, model_client=client, timeout_ms=budget_ms
                 )
             )
             if classification.fallback_reason:
@@ -279,9 +274,7 @@ async def diagnose(
             fallbacks.append("model_unavailable")
             client = None
     if classification is None:
-        classification = RuleBasedIntentParser().classify(
-            question, clock=lambda: now, linked_purchase=linked_purchase
-        )
+        classification = RuleBasedIntentParser().classify(question, clock=lambda: now)
     intent = classification.intent
     response = baseline
     if intent == IntentClass.OUT_OF_SCOPE_OR_UNSAFE:

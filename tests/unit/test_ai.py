@@ -962,13 +962,12 @@ def test_scope_veto_discards_financial_response_and_selection(explicit: bool, li
     repo.search_policy.assert_not_called()
 
 
-def test_linked_purchase_only_guides_unclassified_fallback() -> None:
+def test_unclassified_fallback_preserves_discovery_and_explicit_veto() -> None:
     def fallback(question: str) -> IntentClass:
         result = classify_intent_with_fallback(
             question,
             clock=lambda: datetime.now(UTC),
             model_client=StubModelClient("invalid"),
-            linked_purchase=True,
         )
         assert result.fallback_reason == "malformed_intent_json"
         return result.intent

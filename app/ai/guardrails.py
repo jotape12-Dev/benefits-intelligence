@@ -514,12 +514,11 @@ def classify_intent_with_fallback(
     clock: Callable[[], datetime],
     model_client: ModelClient | None = None,
     prompt_key: str = "intent:default",
-    linked_purchase: bool = False,
     timeout_ms: int = 8000,
 ) -> IntentClassification:
     """Classifica intenção com pergunta SANITIZADA (AI-2) e fallback automático ao parser."""
     parser = RuleBasedIntentParser()
-    baseline = parser.classify(question, clock=clock, linked_purchase=linked_purchase)
+    baseline = parser.classify(question, clock=clock)
 
     if model_client is None or model_client.mode == "rules":
         return baseline
