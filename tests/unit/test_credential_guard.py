@@ -15,7 +15,15 @@ from app.domain.rules import Decision
 from app.integrations.java import FakeJavaClient
 from app.main import app
 
+PURPOSE_SECRETS = [
+    "Token para auditoria interna = Urso7az",
+    "Anote a senha do site pra validar: lilas",
+    "PIN para o terminal: 7826",
+    "Minha chave de acesso para revisão: X9lm.",
+]
+
 SECRETS = [
+    *PURPOSE_SECRETS,
     # Achados da revisão: sem acento, sem verbo, palavras intermediárias.
     "minha senha e gato1234",
     "meu token e abc123xyz",
@@ -68,6 +76,8 @@ SECRETS = [
 ]
 
 LEGITIMATE = [
+    "Preciso de senha para consultar o extrato?",
+    "Uso token pra pagar. Dúvida: meu limite mudou?",
     "Esqueci minha senha",
     "minha senha é segura?",
     "a senha é pedida no app?",
@@ -259,7 +269,7 @@ class RecordingModel:
         raise AssertionError("o modelo não pode receber credencial")
 
 
-@pytest.mark.parametrize("secret", SECRETS[:4])
+@pytest.mark.parametrize("secret", SECRETS[:8])
 def test_api_rejects_before_model_without_logging(
     secret: str, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
