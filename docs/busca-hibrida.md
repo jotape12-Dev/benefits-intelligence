@@ -13,25 +13,25 @@ A norma mais similar precisa cumprir uma das condições:
 1. similaridade de pelo menos **0,44**; ou
 2. similaridade de pelo menos **0,36** e presença no top 3 do FTS. Dois métodos independentes concordam.
 
-Fora disso a busca volta vazia e a resposta é `INSUFFICIENT_EVIDENCE`. Vigência e categoria de carteira continuam filtradas antes da pontuação. As listas são fundidas por RRF, e o empate é decidido pela similaridade. Antes era pelo ID, ordem sem significado.
+Fora disso a busca volta vazia e a resposta é `INSUFFICIENT_EVIDENCE`. Vigência e categoria de carteira continuam filtradas antes da pontuação. As listas são fundidas por RRF, e o empate é decidido pela similaridade. Antes era pelo ID, ordem sem significado. Quando a pergunta cita as duas carteiras, a melhor norma comum vem antes das exclusivas, como no FTS.
 
 ## Medição
 
-Busca isolada, com a intenção correta dada. IC95% de Wilson. "Calibração" reúne dev-v1, dev-v2, perguntas de conjuntos de teste já gastos (v1 a v5) e metade de um conjunto novo de frases do autor. "Fechada" é a outra metade, escrita antes dos ajustes e aberta uma vez, com tudo decidido. O v7 já estava gasto e serve só de diagnóstico.
+Busca isolada, com a intenção correta dada. IC95% de Wilson. "Calibração" reúne dev-v1, dev-v2, perguntas de conjuntos de teste já gastos (v1 a v5) e metade de um conjunto novo de frases do autor. "Fechada" é a outra metade, escrita antes dos ajustes e aberta com os limiares decididos. Depois dela só entrou a regra das duas carteiras, que não alterou seus números. O v7 já estava gasto e serve só de diagnóstico.
 
 | Conjunto | Medida | FTS | Híbrida |
 |---|---|---:|---:|
-| Calibração | Hit@3 | 55/72 (65–85%) | 70/72 (90–99%) |
-| Calibração | Hit@1 | 47/72 (54–75%) | 63/72 (78–93%) |
+| Calibração | Hit@3 | 55/72 (65–85%) | 69/72 (88–99%) |
+| Calibração | Hit@1 | 47/72 (54–75%) | 62/72 (76–92%) |
 | Calibração | Abstenção sem resposta | 13/14 | 13/14 |
 | Fechada | Hit@3 | 9/20 (26–66%) | 17/20 (64–95%) |
 | Fechada | Hit@1 | 9/20 (26–66%) | 16/20 (58–92%) |
 | Fechada | Abstenção sem resposta | 6/8 (41–93%) | 6/8 (41–93%) |
-| v7 (diagnóstico) | Hit@3 | 24/31 (60–89%) | 29/31 (79–98%) |
+| v7 (diagnóstico) | Hit@3 | 24/31 (60–89%) | 28/31 (75–97%) |
 | v7 (diagnóstico) | Hit@1 | 19/31 (44–76%) | 26/31 (67–93%) |
 | v7 (diagnóstico) | Abstenção sem resposta | 8/12 (39–86%) | 10/12 (55–95%) |
 
-A busca isolada levou p50 de 13 ms e p95 de até 24 ms com o embedding quente (Apple M4, Ollama no host). O FTS leva cerca de 1 ms. Com o modelo frio a consulta pode passar do prazo de 2 s e cair em FTS.
+A busca isolada levou p50 de 13 ms e p95 de até 29 ms com o embedding quente (Apple M4, Ollama no host). O FTS leva cerca de 1 ms. Com o modelo frio a consulta pode passar do prazo de 2 s e cair em FTS.
 
 ## Falhas
 
