@@ -1,6 +1,7 @@
 export JAVA_DATASET ?= demo
-export JAVA_API_REF ?= dbc956c
-export JAVA_API_CLONE ?= ../beneficios-api
+export JAVA_API_REF ?= 42f0ddb1ae07a419483434d73e6969671740432f
+export JAVA_API_CLONE ?= .local/java
+PYTHON ?= python3
 PY := .venv/bin/python
 COMPOSE := $(shell if docker compose version >/dev/null 2>&1; then echo docker compose; elif test -x .venv/bin/docker-compose; then echo .venv/bin/docker-compose; elif command -v docker-compose >/dev/null; then echo docker-compose; fi)
 PROJECT := intelligence-$(shell pwd | cksum | cut -d' ' -f1)
@@ -8,7 +9,7 @@ STACK := $(COMPOSE) -p $(PROJECT) -f compose.yaml
 
 .PHONY: install doctor up down lint test test-db mutation-check ci seed test-integration eval-offline eval-live demo
 install:
-	python3 -m venv .venv
+	$(PYTHON) -m venv .venv
 	$(PY) -m pip install --require-hashes --no-deps -r requirements.lock -r requirements-dev.lock
 	$(PY) -m pip check
 
@@ -29,7 +30,7 @@ up-python: compose-check .local/db_password .local/ops_token
 	STACK_HEALTH_PATH=live $(STACK) up --build --wait --wait-timeout 90 db api
 
 up: compose-check .local/db_password .local/ops_token
-	python3 -m scripts.build_java
+	$(PY) -m scripts.build_java
 	STACK_JAVA_ENABLED=true $(STACK) up --build --wait --wait-timeout 90
 
 down: compose-check
@@ -57,7 +58,7 @@ mutation-check:
 ci: test test-db eval-offline mutation-check
 
 .PHONY: seed-financial test-confirmation
-seed seed-financial demo test-integration test-confirmation: compose-check
+seed seed-financial test-integration test-confirmation: compose-check
 	@test -x $(PY) || { echo "Execute make install." >&2; exit 1; }
 	@test "$$(docker inspect -f '{{index .Config.Labels "local.java-ref"}}/{{index .Config.Labels "local.dataset"}}' "$$($(STACK) ps -q beneficios-api)")" = "$$JAVA_API_REF/$$JAVA_DATASET" || { echo "Execute make up com o mesmo commit e dataset." >&2; exit 1; }
 	@$(PY) -m scripts.scenarios $@ "$$($(STACK) port beneficios-api 8080)" "$$($(STACK) port api 8000)"
@@ -70,7 +71,7 @@ eval-offline eval-live:
 demo-full: compose-check .local/db_password .local/ops_token
 	@test -x $(PY) || { echo "Execute make install." >&2; exit 1; }
 	sh scripts/prepare_ops.sh
-	python3 -m scripts.build_java
+	$(PY) -m scripts.build_java
 	ENABLE_MERCHANTS=true ENABLE_STREAMING=true OPS_ALERTS_FILE=/ops-input/m6.jsonl STACK_JAVA_ENABLED=true $(STACK) up --build --wait --wait-timeout 90
 	@$(PY) -m scripts.scenarios seed "$$($(STACK) port beneficios-api 8080)" "$$($(STACK) port api 8000)"
 	@$(PY) -m scripts.scenarios demo "$$($(STACK) port beneficios-api 8080)" "$$($(STACK) port api 8000)"
@@ -79,3 +80,8 @@ demo-full: compose-check .local/db_password .local/ops_token
 .PHONY: demo-ops
 demo-ops: compose-check
 	@$(PY) -m scripts.demo_ops "$(PHASE)" "$$($(STACK) port beneficios-api 8080)" "$$($(STACK) port api 8000)"
+
+.PHONY: demo demo-local
+demo demo-local:
+	@command -v python3 >/dev/null 2>&1 || { echo "Falta python3. Instale Python 3.15 com venv/pip e inclua-o no PATH." >&2; exit 1; }
+	python3 scripts/demo_local.py
