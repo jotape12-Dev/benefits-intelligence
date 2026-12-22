@@ -246,8 +246,18 @@ _DECLINE = re.compile(r"\b(?:neg|recus|rejeit)(?:ad[ao]|aram|ou)\b")
 _APPROVAL = re.compile(r"\baprov(?:ad[ao]|aram|ou)\b")
 _REVERSAL = re.compile(
     r"\bestorn(?:ad[ao]|aram|ou)\b|"
-    r"\bestorno\b(?: (?:d[aeo]s? )?(?:r\$ *)?\d+(?: reais)?)?"
-    r"(?: j[aá])? (?:caiu|entrou|chegou|(?:foi )?(?:conclu[ií]do|efetivado|creditado))\b"
+    r"\brecebi (?:o |um )?estorno\b|"
+    r"\bestorno\b(?: d[ao] (?:compra|pagamento|transa[çc][ãa]o|tentativa))?"
+    r"(?: (?:d[aeo]s? )?(?:r\$ *)?\d+(?: reais)?)?"
+    r"(?: j[aá])? (?:caiu|entrou|chegou|(?:foi )?"
+    r"(?:conclu[ií]do|efetivado|creditado|feito|realizado|processado))\b"
+)
+_NON_FACTUAL_PREFIX = re.compile(
+    r"\b(?:seja|for|nem(?: foi)?|"
+    r"(?:falta|precis[ao]|esperando|aguardo|aguardando|quero|desejo|gostaria de)"
+    r"(?: (?:a|o|minha|meu))?(?: (?:compra|pagamento|transa[çc][ãa]o|tentativa))? ser|"
+    r"(?:quero|desejo|preciso|gostaria de)(?: (?:a|o|minha|meu))?"
+    r"(?: compra| pagamento| transa[çc][ãa]o| tentativa)?) $"
 )
 _UNCONFIRMED = (_DECLINE, _APPROVAL, _REVERSAL)
 _OPPOSITE = {
@@ -305,6 +315,8 @@ def status_conflicts(text: str, status: Status | None) -> bool:
 
 def _asserted(clause: str, assertion: re.Match[str]) -> bool:
     before, after = clause[: assertion.start()], clause[assertion.end() :]
+    if assertion[0].endswith(("ada", "ado")) and _NON_FACTUAL_PREFIX.search(before):
+        return False
     if _UNCERTAIN.search(before) or _BELIEF.search(before) or " ou " in clause:
         return False
     if _THIRD_PARTY.search(clause):

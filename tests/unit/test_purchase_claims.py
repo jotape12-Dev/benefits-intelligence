@@ -523,3 +523,38 @@ def test_exact_purchase_and_neighbor(text: str, cents: int) -> None:
 def test_invalid_grouping_remains_unreadable(amount: str) -> None:
     reading = read_amounts(amount)
     assert reading.unreadable_money and not reading.values
+
+
+@pytest.mark.parametrize(
+    ("text", "actual"),
+    [
+        ("Gostaria de ser estornado.", "APPROVED"),
+        ("Quero a transação estornada.", "APPROVED"),
+        ("Espero que seja estornado.", "APPROVED"),
+        ("Nem foi estornada.", "APPROVED"),
+        ("Ainda falta ser aprovada.", "PENDING_CONFIRMATION"),
+        ("Estou esperando o pagamento ser aprovado.", "PENDING_CONFIRMATION"),
+        ("O cartão precisa ser aprovado.", "PENDING_CONFIRMATION"),
+        ("Aguardo a tentativa ser aprovada.", "PENDING_CONFIRMATION"),
+        ("Quando for aprovado aviso.", "PENDING_CONFIRMATION"),
+        ("Nem foi recusada nem aprovada.", "PENDING_CONFIRMATION"),
+    ],
+)
+def test_desired_or_denied_result(text: str, actual: str) -> None:
+    assert not conflict(text, 6791, actual)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Quero saber por que a compra foi estornada.",
+        "Nem sei por que estornaram.",
+        "Após ser estornado o pagamento desapareceu.",
+        "O estorno do pagamento já foi processado.",
+        "Recebi o estorno da compra.",
+        "O estorno da transação foi realizado.",
+        "Aguardei ser aprovado mas o pagamento foi estornado.",
+    ],
+)
+def test_completed_reversal_still_conflicts(text: str) -> None:
+    assert conflict(text, 6791, "APPROVED")
