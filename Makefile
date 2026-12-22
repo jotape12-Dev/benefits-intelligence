@@ -7,7 +7,7 @@ COMPOSE := $(shell if docker compose version >/dev/null 2>&1; then echo docker c
 PROJECT := intelligence-$(shell pwd | cksum | cut -d' ' -f1)
 STACK := $(COMPOSE) -p $(PROJECT) -f compose.yaml
 
-.PHONY: install doctor up down test test-db mutation-check ci seed test-integration eval-offline eval-live demo
+.PHONY: install doctor up down lint test test-db mutation-check ci seed test-integration eval-offline eval-live demo
 install:
 	$(PYTHON) -m venv .venv
 	$(PY) -m pip install --require-hashes --no-deps -r requirements.lock -r requirements-dev.lock
@@ -36,10 +36,12 @@ up: compose-check .local/db_password .local/ops_token
 down: compose-check
 	$(STACK) down
 
-test:
+lint:
 	$(PY) -m ruff format --check app scripts tests
 	$(PY) -m ruff check app scripts tests
 	$(PY) -m mypy app scripts tests
+
+test: lint
 	$(PY) -m pytest
 
 # PostgreSQL temporário (Docker): integração, migrações em banco limpo e paridade.
