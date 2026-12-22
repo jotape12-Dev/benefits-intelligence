@@ -9,7 +9,7 @@ import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-BASE = "dbc956c"
+BASE = "42f0ddb1ae07a419483434d73e6969671740432f"
 LOCAL = Path(".local")
 
 
@@ -42,4 +42,4 @@ def build(clone: Path, ref: str) -> None:
 
 if __name__ == "__main__":
     os.umask(0o077)
-    build(Path(os.getenv("JAVA_API_CLONE", "../beneficios-api")), os.getenv("JAVA_API_REF", BASE))
+    build(Path(os.getenv("JAVA_API_CLONE", ".local/java")), os.getenv("JAVA_API_REF", BASE))

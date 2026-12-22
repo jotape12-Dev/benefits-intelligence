@@ -39,9 +39,9 @@ O código atual inclui [ajustes na leitura de valores e datas](docs/vitral-money
 
 ## Integração e reprodução
 
-- **Java M1** · O [PR #1 do Java](https://github.com/jotape12-Dev/beneficios-api/pull/1) usa `feat/attempt-evidence` sobre `f36ead7`. O Maven Wrapper compila uma exportação temporária de `dbc956c`.
+- **Java M1** · O [PR #1 do Java](https://github.com/jotape12-Dev/beneficios-api/pull/1) foi integrado à main. `make demo` obtém o Java em `.local/java` e o Maven Wrapper compila uma exportação temporária de `42f0ddb1ae07a419483434d73e6969671740432f`, revisão da main. Não exige clone manual. Consulte [o que é executado no host](docs/demo-um-comando.md).
 - **iOS M7** · O [PR #1 do iOS](https://github.com/jotape12-Dev/beneficios-ios/pull/1) usa `feat/intelligence` reaplicada sobre `19bb8e2`. O cliente é opcional. Os testes históricos abaixo antecedem essa reaplicação.
-- **BI** · Consulte o [repositório público](https://github.com/jotape12-Dev/benefits-intelligence), o [README](README.md) e o [runbook](docs/runbook.md). `make demo-full` requer o detector `6faa597` no histórico Git. Com 10 requisições por minuto, um HTTP 429 pode causar espera automática de 60 segundos.
+- **BI** · Consulte o [repositório público](https://github.com/jotape12-Dev/benefits-intelligence), o [README](README.md) e o [runbook](docs/runbook.md). `make demo` prepara a stack e busca separadamente o detector `6faa597` se faltar no checkout, sem exigir histórico completo. Com 10 requisições por minuto, um HTTP 429 pode causar espera automática de 60 segundos.
 - **Avaliação local** · `make eval-offline` e `EVAL_LIVE=1 make eval-live` usam só desenvolvimento e Java simulado. No replay offline, 26/30 casos de C repetem B por contingência. Isso não mede o modelo. SIGKILL pode deixar o PostgreSQL temporário ativo.
 
 ## Rotas e testes locais
@@ -65,7 +65,7 @@ make down
 
 ### Operação e revisão de relatos
 
-Ative `ENABLE_MERCHANTS=true` ou use `make demo-full`. As rotas de dados respondem 503 com o recurso desligado. O painel `/ops` e as rotas de operação usam o token sintético de `OPS_TOKEN_FILE`. Consulte o [contrato de operações](contracts/operations.openapi.json) e o [roteiro M6](docs/demo-m6.md).
+Ative `ENABLE_MERCHANTS=true` ou use `make demo`. As rotas de dados respondem 503 com o recurso desligado. O painel `/ops` e as rotas de operação usam o token sintético de `OPS_TOKEN_FILE`. Consulte o [contrato de operações](contracts/operations.openapi.json) e o [roteiro M6](docs/demo-m6.md).
 
 - `GET /v1/ops/alerts` lista alertas. `GET /v1/ops/alerts/{id}` mostra os detalhes. Envie `state`, `version` e `justification` a `POST /v1/ops/alerts/{id}/reviews`. Informativos sem transições permitidas são somente leitura (422).
 - `GET /v1/ops/reports` mostra a sugestão de classe, unidades candidatas e histórico. Envie `version`, `reviewedClass`, `merchantId` e `justification` a `POST /v1/ops/reports/{report_id}/reviews`. Use a unidade identificada ou uma candidata confirmada. Se houver ambiguidade, use `null` para manter a pendência. Sem candidatas, só cabe `null`.
@@ -86,7 +86,7 @@ A execução anterior da CI passou no histórico original. Na cópia preparada p
 |---|---|---|
 | CI anterior e `make test` local (CTO) | CI passou. Localmente, 331 testes passaram, Ruff e mypy limpos. | be7e1c2 |
 | `make eval-offline` (CTO; Mira) | relatório reprodutível, só dev, Java simulado; 26/30 do replay C em contingência (não mede modelo) | evals/results/dev-offline |
-| Java `mvnw clean verify` (Mira) | 139/139 | dbc956c |
+| Java `mvnw clean verify` (Mira) | 139/139, medição histórica, não repetida na main atual | revisão anterior ao merge do PR #1 |
 | `make demo-full` em clone limpo (Trilho) | A–G e L; estado financeiro inalterado | a7b0144 |
 | `make test-integration` com Java real (Forja) | A–H e L | feat/ops 639e2db; NÃO repetido na revisão final |
 | M6: 4 casos de aceite, painel por teclado, persistência (Trilho) | passou; um navegador, sem leitor de tela | a0bdeea |

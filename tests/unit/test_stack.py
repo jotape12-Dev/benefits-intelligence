@@ -77,7 +77,7 @@ def test_reject_changed_snapshot(change: str) -> None:
             scenarios.demo(scenarios.LocalJava(j), "fake", a, {"A": {"question": "?"}})
 
 
-def test_demo_full_without_git_history(tmp_path: Path) -> None:
+def test_prepare_ops_without_python_environment(tmp_path: Path) -> None:
     import subprocess
 
     script = Path("scripts/prepare_ops.sh").resolve()
@@ -89,6 +89,6 @@ def test_demo_full_without_git_history(tmp_path: Path) -> None:
         env={"GIT_CEILING_DIRECTORIES": str(tmp_path.parent)},
     )
     assert result.returncode == 1
-    assert "clone Git" in result.stderr and "histórico completo da main" in result.stderr
+    assert "Ambiente Python ausente" in result.stderr and "make demo" in result.stderr
     assert "fatal:" not in result.stderr
     assert not (tmp_path / ".local").exists()

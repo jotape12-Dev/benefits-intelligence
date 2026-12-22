@@ -33,29 +33,33 @@ A checagem de citações do v6 verificou vigência e rejeitou `supported=false`.
 
 ## Demo local sem serviço pago
 
-Em macOS ou Linux, use Python 3.15, JDK 17, Git, Make, Docker e Compose v2 com `up --wait`. A instalação inicial requer rede.
+Testado em macOS; Linux não verificado. Use Python 3.15, JDK 17, Git, Make, Docker e Compose v2 ou superior com `up --wait`. A instalação inicial requer rede. Máquina sem caches e execução completa do bootstrap em Python 3.9 não foram testadas; em 3.9, verificou-se apenas `--help`.
 
-A demo requer um clone completo da main com o detector fixado em `6faa597`. Confira com `git cat-file -e '6faa597^{commit}'`. Se faltar, obtenha o histórico completo da main. Um ZIP não inclui os objetos Git.
-
-A demo exige o Java `dbc956c`. O PR #1 já foi integrado à main do Java; a branch do PR continua disponível para reproduzir a demo.
+Na raiz do BI, execute
 
 ```sh
-git clone -b feat/attempt-evidence https://github.com/jotape12-Dev/beneficios-api.git ../beneficios-api
+make demo
 ```
 
-Se já tem um clone com essa revisão, pule o comando acima. Na raiz do BI, ajuste o caminho e execute no mesmo terminal.
+O comando valida os pré-requisitos, instala a venv com dependências travadas, obtém o Java público em `.local/java`, compila e sobe a stack local em `AI_MODE=rules`, sem Ollama. Em seguida gera os dados fictícios e compara saldos, extrato e tentativas antes e depois das consultas. Se faltar um pré-requisito, informa o componente e como corrigir. O daemon Docker deve estar acessível pelo contexto ou `DOCKER_HOST` configurado na sua máquina.
+
+O Java usado é a revisão da **main** `42f0ddb1ae07a419483434d73e6969671740432f`, que contém a migração V9 e `/carteiras/me/tentativas`. O PR #1 foi integrado em `b4c9c0515bb6b8cc100f38ea2e10e5347854fb2b`. Não é preciso clonar a branch antiga ou exportar `JAVA_API_CLONE`. A revisão é fixa para reprodução, não acompanha automaticamente futuros commits da main.
+
+O detector continua fixado em `6faa597fc39b5284b1c95e821df2cea4f6921c92`. Se o objeto não existir no checkout, o comando o busca no repositório público em `.local/detector.git`. Assim, clone raso ou código extraído sem histórico Git também podem iniciar a demo, com rede disponível na preparação. Os clones auxiliares, dependências e arquivos locais ficam ignorados pelo Git.
+
+Com o limite padrão de **10 requisições por minuto**, a verificação pode receber HTTP 429 e aguardar 60 segundos. Abra o [painel local](http://127.0.0.1:18000/ops) e siga o [roteiro](docs/demo-m6.md). Ao terminar
 
 ```sh
-export JAVA_API_CLONE=../beneficios-api
-export JAVA_API_REF=dbc956c JAVA_DATASET=demo AI_MODE=rules
-git -C "$JAVA_API_CLONE" cat-file -e "$JAVA_API_REF^{commit}"
-make install
-make doctor
-make test
-make demo-full
+python3 scripts/demo_local.py --down
 ```
 
-A demo compara saldo, extrato e tentativas antes e depois das consultas. Com o limite padrão de **10 requisições por minuto**, pode receber HTTP 429 e esperar 60 segundos antes de tentar de novo. Aguarde. Abra o [painel local](http://127.0.0.1:18000/ops) e siga o [roteiro](docs/demo-m6.md). Ao terminar, rode `make down`.
+Esse comando derruba somente a stack do checkout e preserva seus volumes. Também é possível usar `make down`. Para instâncias simultâneas, escolha portas livres por `API_PORT` e `JAVA_PORT`. A primeira execução requer rede para repositórios públicos, dependências e imagens. O teste de reprodução e suas limitações estão em [demo em um comando](docs/demo-um-comando.md).
+
+### O que a demo executa na sua máquina
+
+O Maven Wrapper do Java baixa o Maven e compila o código Java no host, com as permissões do usuário. Ele usa caches em `~/.m2`, fora deste repositório. A revisão fixada não define `distributionSha256Sum`, portanto o download da distribuição Maven não tem checksum fixado pelo projeto. O wrapper suporta essa propriedade, mas ela não foi acrescentada nem houve alteração do repositório Java. A revisão Git fixa o código do build, sem fixar por si o conteúdo de todos os downloads.
+
+A demo também instala dependências Python na `.venv`, baixa imagens e cria contêineres e volumes Docker. As portas padrão são `127.0.0.1:18000` para o BI e `127.0.0.1:18080` para o Java; `API_PORT` e `JAVA_PORT` permitem escolher outras portas. Veja as [condições e limitações da reprodução](docs/demo-um-comando.md).
 
 ## Como ligar o modelo local
 
@@ -73,7 +77,7 @@ O acesso ao host exige a autorização acima. Confira `realModelStages=["intent"
 
 ## Verificação
 
-Na verificação local de `make test`, 493 testes passaram e 9 foram pulados. Com Docker, `make ci` reúne `make test`, `make test-db` (PostgreSQL temporário), `make eval-offline` (replay) e `make mutation-check`.
+Na verificação local original do autor deste PR, 496 testes passaram e 9 foram pulados. A Mira reproduziu parte da verificação, incluindo a demo limpa, repetição, desligamento e falhas de pré-requisitos; essa revisão não é uma reprodução independente dos 496 testes. Com Docker, `make ci` reúne `make test`, `make test-db` (PostgreSQL temporário), `make eval-offline` (replay) e `make mutation-check`.
 
 `make mutation-check` exige **100% de fidelidade, Hit@3 e cobertura de fonte** na execução de referência de B em desenvolvimento. Uma queda nessas métricas reprova o alvo e a CI. O teste altera a categoria do cenário A e a versão da seção 2.1 em cópias, confere a detecção das duas mudanças e verifica se a reversão reproduz a base. O [resultado agregado](evals/results/mutation-check/summary.json) vale para esse conjunto. Tanto o replay quanto `EVAL_LIVE=1 make eval-live` (Ollama) usam apenas o conjunto de desenvolvimento.
 

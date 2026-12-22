@@ -3,15 +3,24 @@
 set -eu
 root=$PWD
 py=$root/.venv/bin/python
-ref=6faa597fc39b5284b1c95e821df2cea4f6921c92
-if ! git cat-file -e "$ref^{commit}" 2>/dev/null; then
-    echo "demo-full requer um clone Git de benefits-intelligence com o detector 6faa597 (histórico completo da main). ZIP ou clone parcial sem esse commit não basta. Consulte README.md." >&2
+if [ ! -x "$py" ]; then
+    echo "Ambiente Python ausente. Execute make demo (ou make install)." >&2
     exit 1
+fi
+ref=6faa597fc39b5284b1c95e821df2cea4f6921c92
+mkdir -p .local
+source_repo=$root
+if ! git cat-file -e "$ref^{commit}" 2>/dev/null; then
+    source_repo=$root/.local/detector.git
+    if [ ! -d "$source_repo" ]; then
+        git init --bare "$source_repo" >/dev/null
+    fi
+    git -C "$source_repo" fetch --depth 1 https://github.com/jotape12-Dev/benefits-intelligence.git "$ref"
 fi
 mkdir -p .local/ops
 tmp=$(mktemp -d "$root/.local/m6.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
-git archive "$ref" app scripts evals > "$tmp/source.tar"
+git -C "$source_repo" archive "$ref" app scripts evals > "$tmp/source.tar"
 tar -xf "$tmp/source.tar" -C "$tmp"
 "$py" scripts/m5_generate.py --seed 20261215 --out-dir "$tmp/m5" > "$tmp/manifest.json"
 cmp "$tmp/m5/units.json" fixtures/m5/units.json
