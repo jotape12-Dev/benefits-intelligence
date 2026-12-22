@@ -177,8 +177,6 @@ def test_no_partial_amount_from_ambiguous_thousands(phrase: str) -> None:
         "O total das três compras foi de R$ 145,80",
         "Somando as tentativas deu 94 reais",
         "A soma dos pagamentos ficou em R$ 59",
-        "No dia paguei R$ 73,20 ao todo",
-        "Foram R$ 230 no total",
         "Cobraram 13 reais a mais",
         "Vieram R$ 6,90 a menos",
         "Dividi em quatro vezes de R$ 15",
@@ -230,7 +228,6 @@ def test_indirect_amount_does_not_hide_a_conflict(question: str) -> None:
         ("O pagamento dele foi recusado", "APPROVED"),
         ("A compra da minha irmã foi aprovada", "DECLINED"),
         ("Recusaram o cartão dela", "APPROVED"),
-        ("Ela falou que o pagamento foi recusado", "APPROVED"),
         ("Meu vizinho teve a compra negada", "APPROVED"),
         ("O cartão da Laura foi recusado", "APPROVED"),
         ("A devolução da minha compra foi negada", "APPROVED"),
@@ -251,3 +248,153 @@ def test_isolated_thousands(phrase: str, expected: int) -> None:
 
 def test_unsafe_thousands_do_not_hide_another_explicit_purchase() -> None:
     assert list(purchase_amounts("R$ 7,5 mil de limite. Minha compra foi de R$ 184.")) == [18400]
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "dezeseis mil reais",
+        "séti mil e oitocentos reais",
+        "cinquenta e cico mil reais",
+        "quatro centos mil reais",
+        "duas mil e dez reais",
+        "R$ umma mil",
+        "R$ onze mil e novesentos",
+        "R$ vinte mil quinhentus",
+        "R$ trinta e um mil e trez",
+        "R$ quatrocentos e trita",
+        "R$ oitenta e oitto",
+        "trezentus e vinte reais",
+        "setenta e douze reais",
+        "setecentos trita e nove reais",
+        "R$ cinco mil e sessenta e oituh",
+        "R$ oito mil e trinta e cico reais",
+        "R$ quatorze mil e seicentos e dez",
+        "R$ centu e dez mil",
+        "novecentus e quinze reais e sete centavos",
+        "quarenta e oito reais e vintee centavos",
+        "cinqu mil reais e vinte e três centavos",
+    ],
+)
+def test_unknown_number_word_does_not_leave_a_fragment(phrase: str) -> None:
+    assert list(purchase_amounts(f"Tentei pagar a compra de {phrase}")) == []
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "No dia paguei R$ 73,20 ao todo",
+        "Foram R$ 230 no total",
+        "O total do meu pagamento era de 79 reais",
+        "Meu lanche deu um total de R$ 86,04!",
+        "No valor total de 28,61, lembra?",
+        "Essa tentativa totalizou 51,82",
+        "O total da compra foi 43,98",
+        "Custou 79,60 ao todo",
+        "R$ 114,31 no total.",
+        "A transação de 85,02 foi no débito",
+        "Gastei ao todo R$ 71 no almoço",
+        "Meu pedido custou ao todo 53,44",
+        "A compra de quarenta e três reais ficou pendente",
+        "A tentativa de trezentos e seis reais foi no mercado",
+        "Paguei dezenove mil e onze reais",
+        "A compra foi de sessenta reais e recebi quarenta centavos de troco",
+        "Com quatro reais de saldo paguei cinquenta centavos",
+        "Meu pagamento de R$ 61,98 tinha dois itens",
+        "O frete era grátis e o valor total foi de 83,19",
+        "Custou R$ 56,37 antes do estorno",
+        "A de R$ 3 mil e novecentos, viu?",
+        "Deu quase R$ 90, mas no fim paguei R$ 81,18",
+        "A soma era maior. Minha compra deu R$ 33,67",
+        "Paguei a compra de 57 reais em três parcelas",
+        "Usei uma nota de cem, o total da compra foi de R$ 63",
+        "Custou R$ 23,45 já com a taxa de embalagem",
+        "Cada item era barato mas paguei R$ 82,13",
+        "Em vez de troco, cobraram R$ 88,13",
+        "Eu tinha R$ 94 de saldo e paguei R$ 61,19",
+        "Paguei R$ 66,06 e depois vi o desconto",
+        "A compra de R$ 56,80 saiu a mais no extrato",
+    ],
+)
+def test_single_purchase_still_requires_confirmation(question: str) -> None:
+    assert conflict(question, 3912)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "O total das quatro tentativas foi R$ 92,11",
+        "Paguei R$ 108,08 no total das compras",
+        "No total de dois pagamentos foram R$ 82,23",
+        "R$ 80,12 ao todo em três compras",
+        "Minha compra deu um total de R$ 39,12",
+        "O pagamento foi no valor total de 39,12",
+    ],
+)
+def test_explicit_aggregate_or_matching_total(question: str) -> None:
+    assert not conflict(question, 3912)
+
+
+@pytest.mark.parametrize(
+    ("question", "actual"),
+    [
+        ("Ela falou que o pagamento foi recusado", "APPROVED"),
+        ("Uai, por que a compra da cantina foi negada?", "APPROVED"),
+        ("Minha compra da Farmácia foi rejeitada!", "APPROVED"),
+        ("O pagamento do lanche apareceu como aprovado.", "DECLINED"),
+        ("Essa transação do atacado foi negada por quê?", "APPROVED"),
+        ("O cartão da alimentação foi recusado outra vez", "APPROVED"),
+        ("O aplicativo informou que ela foi recusada.", "APPROVED"),
+        ("A atendente me avisou que ele foi aprovado", "DECLINED"),
+        ("Ele apareceu como negado no visor", "APPROVED"),
+        ("O leitor rejeitou na hora.", "APPROVED"),
+        ("Recusaram! O que faço?", "APPROVED"),
+        ("O caixa aprovou, e agora?", "DECLINED"),
+        ("Negou de novo lá na feira", "APPROVED"),
+        ("Eles aprovaram a minha transação.", "DECLINED"),
+        ("O seu aplicativo rejeitou meu pagamento", "APPROVED"),
+        ("Na maquininha deu recusado de novo.", "APPROVED"),
+        ("Vixe, recusou e eu nem entendi", "APPROVED"),
+        ("Aprovou mas cadê o recibo?", "DECLINED"),
+        ("O meu cartão negou agora há pouco", "APPROVED"),
+        ("O pagamento do pedido foi recusado.", "APPROVED"),
+        ("Na compra do Centro deu negado", "APPROVED"),
+        ("A moça comentou que deu aprovada", "DECLINED"),
+        ("O banco recusou meu cartão com cupom", "APPROVED"),
+        ("O mercado negou meu pagamento do pedido", "APPROVED"),
+        ("A compra foi recusada apesar do empréstimo", "APPROVED"),
+        ("Minha colega disse que minha compra foi aprovada", "DECLINED"),
+        ("Eu pensei no desconto, mas meu pagamento foi recusado", "APPROVED"),
+        ("A máquina recusou minha compra e não deu o motivo", "APPROVED"),
+        ("A compra da Feira foi negada", "APPROVED"),
+        ("A compra do Quiosque foi recusada", "APPROVED"),
+        ("O pagamento da Floricultura foi aprovado", "DECLINED"),
+        ("A máquina do meu primo negou minha compra", "APPROVED"),
+        ("A Joana avisou que meu pagamento foi recusado", "APPROVED"),
+        ("Meu cartão do Banco foi rejeitado", "APPROVED"),
+        ("O terminal aprovou meu pagamento em vez do cadastro", "DECLINED"),
+        ("A compra com desconto foi negada na saída", "APPROVED"),
+        ("Ela disse que o pagamento deu aprovado", "DECLINED"),
+    ],
+)
+def test_own_or_implicit_purchase_still_requires_confirmation(question: str, actual: str) -> None:
+    assert conflict(question, 3912, actual)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "O vendedor não aceitou e recusou meu cupom",
+        "A financeira recusou o empréstimo",
+        "O app negou o meu pedido",
+        "Minha amiga teve a transação recusada",
+        "A compra do meu colega foi negada",
+        "O cartão de uma amiga foi rejeitado",
+        "O pagamento da Marina foi negado",
+        "A compra do meu tio foi negada",
+        "A Joana fez uma compra e o cartão dela foi recusado",
+        "Eu achava que ela tinha sido recusada",
+    ],
+)
+def test_clear_other_object_or_opinion(question: str) -> None:
+    assert not conflict(question, 3912, "APPROVED")

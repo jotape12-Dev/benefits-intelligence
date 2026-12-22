@@ -59,33 +59,11 @@ _SEQUENCE = re.compile(rf"\b{_TOKEN}(?: (?:e )*{_TOKEN})*\b")
 _GROUP = re.compile(rf"(?:[0-9]{{1,3}}|{_WORDS})")
 
 
-def _thousands(match: re.Match[str]) -> str:
-    value = match[0]
-    if "mil" not in value:
-        return value
-    if "mil" not in value.split():
-        return "?"
-    prefix, _, suffix = value.partition("mil")
-    high, low = prefix.strip(), suffix.strip().removeprefix("e ")
-    if (high and not _GROUP.fullmatch(high)) or (low and not _GROUP.fullmatch(low)):
-        return "?"
-    multiplier = _number(high) if high else 1
-    if not multiplier:
-        return "?"
-    before, after = match.string[: match.start()], match.string[match.end() :]
-    if low and re.match(rf" *{_CENT}\b", after):
-        # Sem a unidade de reais, a escala do último grupo é ambígua.
-        return "?"
-    amount = str(multiplier * 1000 + (_number(low) if low else 0))
-    if not after.strip(" .!?") and (not before or _PURCHASE.search(before)):
-        return amount + " reais"
-    return amount
-
-
 _PURCHASE = re.compile(
     r"\b(?:compra|tentativa|pagamento|transa[çc][ãa]o|recusa|paguei|pagar|passei|passar|"
-    r"cobraram|gastei|comprei|tentei|valor|aquela|essa|a de|os)"
-    r"(?: (?:de|dos|por|no valor de|foi de|era de|os))? *[:=]? *$"
+    r"cobraram|gastei|comprei|tentei|valor|aquela|essa|a de|os|total|ao todo|"
+    r"custou|deu|totalizou)"
+    r"(?: (?:de|dos|por|no valor de|foi(?: de)?|era(?: de)?|os))? *[:=]? *$"
 )
 _OTHER_VALUE = re.compile(
     r"\b(?:saldo|tinha|tenho|ter|havia|sobr\w+|falt\w+|dispon[ií]vel|cr[eé]dito|limite|taxa|"
@@ -95,15 +73,17 @@ _OTHER_VALUE = re.compile(
     r"(?: (?:de|era|foi|em|é|atual|agora|ainda|só|mais|apenas|dispon[ií]vel))* *[:=]? *$"
     r"|\b\d+ *x(?: de)? *$"
 )
-# Totais podem incluir um complemento intercalado, como o número de compras.
+# "Total" também pode ser o preço de uma só compra. Exigir soma ou plural.
+_MULTIPLE = r"(?:compras|pagamentos|tentativas|transa[çc][õo]es)\b"
 _AGGREGATE = re.compile(
-    r"\b(?:total|soma|somando|somaram|juntando|ao todo|"
-    r"(?:compras|pagamentos|tentativas|transa[çc][õo]es) (?:deram|custaram|ficaram|junt[ao]s))"
-    r"(?: (?!mas\b|e\b|paguei\b|comprei\b)\w+){0,6} *[:=]? *$"
+    r"\b(?:soma|somando|somaram|juntando|"
+    rf"(?:total|ao todo) (?:\w+ ){{0,3}}{_MULTIPLE}|"
+    rf"{_MULTIPLE} (?:deram|custaram|ficaram|junt[ao]s|totalizaram))"
+    r"(?: (?!mas\b|e\b|paguei\b|comprei\b)\w+){0,4} *[:=]? *$"
 )
 _OTHER_UNIT = re.compile(
-    r" *(?:%|a (?:mais|menos)\b|cada\b|ao todo\b|no total\b|"
-    r"(?:em|nas|nos) (?:\w+ )?(?:compras|pagamentos|tentativas|transa[çc][õo]es)\b|"
+    r" *(?:%|a (?:mais|menos)\b|cada\b|"
+    rf"(?:(?:ao todo|no total) )?(?:em|nas|nos|das|dos) (?:\w+ )?{_MULTIPLE}|"
     r"por (?:item|unidade|parcela)\b|"
     r"(?:(?:de|em|pela|por) )?(?:embalagem|saldo|dispon[ií]veis|na carteira|taxa|frete|"
     r"desconto|troco|juros|cashback|km|kg|litros?|metros?|parcelas?|vezes|dias?)\b)"
@@ -116,11 +96,60 @@ def _number(value: str) -> int:
     return sum(_VALUES[word] for word in value.split(" e "))
 
 
+_LEFT = re.compile(rf"\b(?:de|do|da|dos|das|os|a|as|o|por|em|foi|era|{_REAIS})$")
+_RIGHT = re.compile(rf"^(?:{_REAIS}|{_CENT}|de|os|a|falhou|passou|foi|custou)\b")
+
+
+def _unknown_neighbor(before: str, after: str) -> bool:
+    # Em “... e <erro> e ...”, olhar além do “e” nos dois lados.
+    left = before.rstrip().removesuffix(" e")
+    right = after.lstrip().removeprefix("e ")
+    if left and left[-1].isalpha() and not (_LEFT.search(left) or _PURCHASE.search(left)):
+        return True
+    return bool(right and right[0].isalpha() and not _RIGHT.match(right))
+
+
+def _normalize_sequence(match: re.Match[str]) -> str:
+    """Descarta a sequência malformada antes que _MONEY possa ler um fragmento."""
+    value = match[0]
+    if not any(char.isalpha() for char in value):
+        return value
+    before, after = match.string[: match.start()], match.string[match.end() :]
+    # Contagens ("três compras") e artigos ("um total") são contexto, não moeda.
+    if (
+        "mil" not in value
+        and not re.search(r"r\$ *$", before)
+        and not re.match(rf" *(?:{_REAIS}|{_CENT})\b", after)
+    ):
+        return value
+    if _unknown_neighbor(before, after):
+        return "?"
+    if "mil" not in value.split():
+        return value if _GROUP.fullmatch(value) else "?"
+    prefix, _, suffix = value.partition("mil")
+    high, low = prefix.strip(), suffix.strip().removeprefix("e ")
+    if (high and not _GROUP.fullmatch(high)) or (low and not _GROUP.fullmatch(low)):
+        return "?"
+    multiplier = _number(high) if high else 1
+    if not multiplier or (low and re.match(rf" *{_CENT}\b", after)):
+        return "?"
+    amount = str(multiplier * 1000 + (_number(low) if low else 0))
+    if not after.strip(" .!?") and (not before or _PURCHASE.search(before)):
+        return amount + " reais"
+    return amount
+
+
+# Uma quantia composta válida já é capturada por inteiro por _MONEY.
+# Se restou uma parte solta junto da outra unidade, nenhuma delas é confiável.
+_FRAGMENT = r"(?!(?:paguei|gastei|comprei|recebi|sobrou|faltou|mas|mais|menos|de)\b)[\w?]+ "
+_DANGLING_CENTS = re.compile(rf" (?:{_FRAGMENT}){{1,6}}{_CENT}\b")
+_DANGLING_REAIS = re.compile(rf"\b{_REAIS} (?:{_FRAGMENT}){{0,5}}$")
+
+
 def purchase_amounts(text: str) -> Iterator[int]:
     """Só vincula decimal sem moeda à compra por contexto ou como valor isolado."""
     text = " ".join(text.lower().split())
-    if "mil" in text:
-        text = _SEQUENCE.sub(_thousands, text)
+    text = _SEQUENCE.sub(_normalize_sequence, text)
     for match in _MONEY.finditer(text):
         before, after = text[: match.start()], text[match.end() :]
         if _OTHER_VALUE.search(before) or _AGGREGATE.search(before) or _OTHER_UNIT.match(after):
@@ -135,7 +164,7 @@ def purchase_amounts(text: str) -> Iterator[int]:
             elif not (
                 _PURCHASE.search(before)
                 or re.match(
-                    r" *(?:da compra|da tentativa|n[ãa]o pass|"
+                    r" *(?:da compra|da tentativa|n[ãa]o pass|no total|ao todo|"
                     r"(?:foi|foram) (?:neg|recus|rejeit|aprov))",
                     after,
                 )
@@ -144,10 +173,11 @@ def purchase_amounts(text: str) -> Iterator[int]:
                 continue
         whole = _number(match["whole"])
         if unit and re.fullmatch(_CENT, unit):
-            yield whole
+            if not _DANGLING_REAIS.search(before):
+                yield whole
         elif match["change"]:
             yield whole * 100 + _number(match["change"])
-        else:
+        elif not (unit and _DANGLING_CENTS.match(after)):
             yield whole * 100 + int((fraction or "").ljust(2, "0"))
 
 
@@ -162,17 +192,30 @@ _BELIEF = re.compile(
     r"\b(?:ach(?:ei|o|ava)|pens(?:ei|o|ava)|supus|imagin(?:ei|ava|o)|"
     r"acredit(?:ei|ava|o)|tinha a impress[ãa]o)\b"
 )
-_THIRD_PARTY = re.compile(
-    r"\b(?:d?el[ae]s?|seu|sua|d[oa]s? (?:meu|minha)|"
-    r"(?:meu|minha) \w+ (?:teve|fez|disse|tentou))\b"
-)
 _PURCHASE_OBJECT = r"(?:compra|tentativa|pagamento|transa[çc][ãa]o|cart[ãa]o)\b"
-_POSSESSIVE = re.compile(rf"\b{_PURCHASE_OBJECT} (?:da|do) \w+")
-_DIRECT_OBJECT = re.compile(rf"(?:(?:[oa]|meu|minha|ess[ae]|est[ae]) )*{_PURCHASE_OBJECT}")
-_SUBJECT = re.compile(rf"(?<!da )(?<!do )(?<!da minha )(?<!do meu )\b{_PURCHASE_OBJECT}")
-_IMPLICIT = re.compile(
-    r"(?:(?:por ?que|por qual motivo) )?(?:foi|era|consta como|aparece como|"
-    r"(?:\w+ ){0,4}(?:diz|disse|mostra|informou) que foi)?"
+# Uma inicial maiúscula ou "da/do" também pode indicar um estabelecimento.
+# Use apenas sinais positivos de pessoa. Para nomes desconhecidos, confirmar.
+_PERSON = (
+    r"(?:amig[ao]|colega|irm[ãa]o?|pai|m[ãa]e|filh[ao]|vizinh[ao]|espos[ao]|"
+    r"marido|namorad[ao]|prim[ao]|ti[ao]|av[óô]|senhor[a]?|dona)"
+)
+_GIVEN_NAME = (
+    r"(?:ana|beatriz|bruno|carlos|daniel|fernanda|gabriel|helena|joana|joão|josé|"
+    r"laura|lucas|luísa|marcos|maria|marina|paulo|pedro|rafael|sofia)"
+)
+_THIRD_PARTY = re.compile(
+    rf"\b{_PURCHASE_OBJECT} (?:del[ae]s?|d[aeo] (?:(?:meu|minha|uma?|outr[ao]) )?{_PERSON}"
+    rf"|d[ao] {_GIVEN_NAME})\b"
+    rf"|\b(?:{_PERSON}|{_GIVEN_NAME}) (?:teve|fez|realizou|tentou) (?:[ao] )?{_PURCHASE_OBJECT}"
+)
+_OTHER_OBJECT = (
+    r"(?:cupom|voucher|empr[ée]stimo|pedido|reembolso|troca|cadastro|"
+    r"financiamento|desconto|estorno|cancelamento|devolu[çc][ãa]o)\b"
+)
+_DIRECT_OTHER = re.compile(rf"(?:(?:[ao]|meu|minha|um|uma) )*{_OTHER_OBJECT}")
+_PASSIVE_OTHER = re.compile(
+    rf"(?<!do )(?<!da )\b{_OTHER_OBJECT}(?: d[ao] (?:(?:meu|minha) )?{_PURCHASE_OBJECT})?"
+    r"(?: (?:foi|está|era|consta como|aparece como))? *$"
 )
 _CAUSE = re.compile(r"\b(?:por ?qu[eê]|por qual motivo|por qual raz[ãa]o|motivo d[ao])\b")
 
@@ -182,26 +225,24 @@ def status_conflicts(text: str, status: Status | None) -> bool:
     if status is None or status not in _OPPOSITE:
         return False
     # A vírgula decimal e o separador de milhar não encerram uma pergunta.
-    text = re.sub(r"(?<=\d)[.,](?=\d)", "", text.lower())
-    for clause in re.findall(r"[^.!?;,]+[.!?;,]?", " ".join(text.split())):
+    text = re.sub(r"(?<=\d)[.,](?=\d)", "", text)
+    for clause in re.findall(r"[^.!?;,]+[.!?;,]?", " ".join(text.lower().split())):
         assertion = _OPPOSITE[status].search(clause)
         if not assertion:
             continue
         before, after = clause[: assertion.start()], clause[assertion.end() :]
         if _UNCERTAIN.search(before) or _BELIEF.search(before) or " ou " in clause:
             continue
-        if _THIRD_PARTY.search(clause) or _POSSESSIVE.search(clause):
+        if _THIRD_PARTY.search(clause):
             continue
-        tail = after.strip(" .!?;,")
-        if assertion[0].endswith(("ou", "aram")):
-            # Na voz ativa, o objeto direto é o que foi aceito ou recusado.
-            if not _DIRECT_OBJECT.match(tail):
+        # Sujeito e objeto podem estar implícitos. Só excluir o objeto de
+        # outra operação quando ele estiver ligado diretamente ao verbo.
+        if _DIRECT_OTHER.match(after.strip()):
+            continue
+        if not assertion[0].endswith(("ou", "aram")):
+            other = _PASSIVE_OTHER.search(before)
+            if other and not re.search(_PURCHASE_OBJECT, before[: other.start()]):
                 continue
-        elif not _SUBJECT.search(before) and not _DIRECT_OBJECT.match(tail):
-            if not _IMPLICIT.fullmatch(before.strip()):
-                continue
-            if tail and not re.match(r"(?:n[oa]|por|em|e|se|mas|agora|ontem|hoje)\b", tail):
-                continue
-        if not clause.endswith("?") or _CAUSE.search(clause):
+        if not clause.endswith("?") or _CAUSE.search(clause) or " mas " in after:
             return True
     return False
