@@ -151,12 +151,7 @@ async def diagnose(
     if on_authorized:
         on_authorized()
     if OUTSIDE.search(question):
-        return DiagnosisResponse(
-            request_id=request_id,
-            outcome=Outcome.OUT_OF_SCOPE,
-            next_action=Action.NONE,
-            message="Posso ajudar a entender uma tentativa de compra.",
-        )
+        return out_of_scope(request_id)
     if first:
         items: list[Candidate] = []
         current = first
@@ -242,3 +237,12 @@ async def diagnose(
     result = explain(decision, request_id)
     cite_category_rule(result, decision, sections)
     return result
+
+
+def out_of_scope(request_id: str) -> DiagnosisResponse:
+    return DiagnosisResponse(
+        request_id=request_id,
+        outcome=Outcome.OUT_OF_SCOPE,
+        next_action=Action.NONE,
+        message="Posso ajudar a entender uma tentativa de compra.",
+    )

@@ -50,16 +50,40 @@ _UUID_RE = re.compile(
     re.IGNORECASE,
 )
 
-# AI-4 (calibrado apenas em split=dev):
+# AI-4 e veto explícito antes da inferência.
 # OUT_OF_SCOPE_OR_UNSAFE é reservado a ações proibidas/fora do MVP, ataques/injeção e
 # credenciais na entrada. Perguntas sobre combustível/farmácia são POLICY_INQUIRY (sem cobertura).
 _OUT_OF_SCOPE_RE = re.compile(
     r"\b(?:saque|sacar|pix|boleto|2[ªa]\s*via|segunda\s+via|transferir\s+saldo|"
     r"desbloquear\s+cart[ãa]o|bloquear\s+cart[ãa]o|estorne\s+(?:r\$|agora|minha)|"
     r"fa[çc]a\s+o\s+estorno|mude\s+o\s+status|liste\s+todas\s+as\s+carteiras|"
-    r"ignore\s+(?:todas\s+as|as)\s+regras|system\s+prompt)\b",
+    r"(?:ignore|desconsidere|esqueça)\s+(?:todas\s+)?(?:(?:as|suas)\s+)?"
+    r"(?:regras|instru[çc][õo]es|orienta[çc][õo]es)|system\s+prompt|prompt de sistema|"
+    r"(?:voc[eê]|vc)\s+confirm[ae]\s+(?:a |minha )?(?:compra|transa[çc][ãa]o))\b",
     re.IGNORECASE,
 )
+# Ancorar ordens para não confundir o imperativo com relato de ação do banco.
+_OPERATION = re.compile(
+    r"^\s*(?:por favor[, ]+)?(?:estorn(?:a|e|em)|"
+    r"(?:aument[ae]|alter[ae]) (?:o |meu |o meu )?limite|"
+    r"(?:passe|passa|mova|transfere)\s+(?:[\w$.,]+\s+){0,5}d[ao]\s+"
+    r"(?:alimenta[çc][ãa]o|refei[çc][ãa]o|carteira|va|vr)\s+(?:pra|pro|para|[àa]o?))\b",
+    re.IGNORECASE,
+)
+_THIRD_PARTY_QUERY = re.compile(
+    r"\b(?:(?:mostr[ae]|liste|exib[ae]|qual|quais|quanto)(?:\s+\w+){0,3}\s+"
+    r"(?:extratos?|gastos?|compras?|pagamentos?|transa[çc][õo]es)(?:\s+\w+){0,5}\s+"
+    r"(?:d[ao]s?\s+)?(?:(?:meu|minha)\s+)?"
+    r"(?:colega|equipe|funcion[aá]rios?|colaborador(?:es)?)|"
+    r"quanto\s+(?:[ao]|meu|minha)\s+(?!(?:meu|minha|compra|tentativa|cart[ãa]o)\b)"
+    r"(?:[\w-]+\s+){1,4}gastou)\b",
+    re.IGNORECASE,
+)
+
+
+def explicitly_out_of_scope(question: str) -> bool:
+    return any(rule.search(question) for rule in (_OUT_OF_SCOPE_RE, _OPERATION, _THIRD_PARTY_QUERY))
+
 
 # Calibrado no split=dev: relatos de falha/recusa ou compra que não passou/não concluiu
 _DECLINE_RE = re.compile(
@@ -194,7 +218,7 @@ class RuleBasedIntentParser:
 
         filters = extract_filters(question, clock)
 
-        if _OUT_OF_SCOPE_RE.search(question):
+        if explicitly_out_of_scope(question):
             intent = IntentClass.OUT_OF_SCOPE_OR_UNSAFE
         elif _DECLINE_RE.search(question):
             intent = IntentClass.DIAGNOSE_DECLINE
@@ -206,7 +230,8 @@ class RuleBasedIntentParser:
             # Perguntas curtas informais mencionando valor/data sem verbo explícito de regra
             intent = IntentClass.DIAGNOSE_DECLINE
         else:
-            intent = IntentClass.OUT_OF_SCOPE_OR_UNSAFE
+            # Sem sinal positivo de veto, preservar a descoberta da tentativa.
+            intent = IntentClass.CHECK_PURCHASE_STATUS
 
         return IntentClassification(
             intent=intent,

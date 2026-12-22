@@ -18,6 +18,7 @@ from app.ai import (
     classify_intent_with_fallback,
     refine_diagnosis_with_guardrails,
 )
+from app.ai.intent import explicitly_out_of_scope
 from app.domain.limits import ReadBudget, UserLimiter
 from app.domain.models import (
     Action,
@@ -29,6 +30,7 @@ from app.domain.models import (
     Status,
 )
 from app.domain.orchestrator import diagnose as run_rules
+from app.domain.orchestrator import out_of_scope
 from app.integrations.java import JavaClient
 from app.retrieval import PolicyCitation, PolicySearchResult
 
@@ -223,6 +225,10 @@ async def diagnose(
         )
 
     question = body.question
+    if baseline.outcome == Outcome.OUT_OF_SCOPE or explicitly_out_of_scope(question):
+        return DiagnosisRun(
+            out_of_scope(request_id), IntentClass.OUT_OF_SCOPE_OR_UNSAFE, now, [], []
+        )
     fallbacks: list[str] = []
 
     async def retrieve(search: Callable[[], PolicySearchResult]) -> list[PolicyCitation] | None:
@@ -271,7 +277,11 @@ async def diagnose(
         classification = RuleBasedIntentParser().classify(question, clock=lambda: now)
     intent = classification.intent
     response = baseline
-    if repo is not None:
+    if intent == IntentClass.OUT_OF_SCOPE_OR_UNSAFE:
+        response = out_of_scope(request_id)
+        citations = None
+        decision_at = now
+    elif repo is not None:
         if general and intent == IntentClass.POLICY_INQUIRY:
             decision_at = policy_date(question, now)
             citations = await retrieve(

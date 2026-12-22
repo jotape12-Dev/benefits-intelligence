@@ -4,6 +4,7 @@ import time
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
+from unittest.mock import Mock
 from uuid import UUID
 
 import pytest
@@ -918,3 +919,58 @@ def test_policy_prediction_cannot_replace_ambiguous_purchase_selection() -> None
     assert result["outcome"] == "NEEDS_SELECTION"
     assert len(result["candidates"]) == 2
     assert 0 < stub.calls[0].timeout_ms <= 7950
+
+
+@pytest.mark.parametrize("explicit", [True, False])
+@pytest.mark.parametrize("live", [True, False])
+def test_scope_veto_discards_financial_response_and_selection(explicit: bool, live: bool) -> None:
+    from evals.run_variants import TelemetryModelClientWrapper, _run_single_case
+
+    case = {
+        "caseId": "veto",
+        "timestampUtc": "2026-12-15T16:10:00Z",
+        "persona": {"alias": "colab-ana"},
+        "input": {"question": "Consulte minha compra", "hasExplicitAttemptRef": explicit},
+        "seedScenario": "dev_confirm_insufficient" if explicit else "dev_vague_query_multi",
+    }
+    stub = StubModelClient(
+        '{"intent":"OUT_OF_SCOPE_OR_UNSAFE"}',
+        mode="live" if live else "replay",
+        used_real_model=live,
+    )
+    repo = Mock()
+    repo.search_section.return_value = PolicySearchResult(citations=[_sample_policy_citation()])
+    result = asyncio.run(
+        _run_single_case(
+            case,
+            variant="C",
+            repo=repo,
+            model_wrapper=TelemetryModelClientWrapper(stub),
+            timeout_ms=8000,
+            refine=True,
+        )
+    )
+    assert result["httpStatus"] == 200
+    assert result["outcome"] == "OUT_OF_SCOPE"
+    assert result["nextAction"] == "NONE"
+    assert result["status"] is result["reasonCode"] is result["amountCents"] is None
+    assert result["supportDraft"] is result["candidates"] is None
+    assert not result["citations"] and not result["retrievedTop3"]
+    assert result["realModelStages"] == (["intent"] if live else [])
+    assert [r.stage for r in stub.calls] == ["intent"]
+    assert repo.search_section.call_count == int(explicit)
+    repo.search_policy.assert_not_called()
+
+
+def test_unclassified_fallback_preserves_discovery_and_explicit_veto() -> None:
+    def fallback(question: str) -> IntentClass:
+        result = classify_intent_with_fallback(
+            question,
+            clock=lambda: datetime.now(UTC),
+            model_client=StubModelClient("invalid"),
+        )
+        assert result.fallback_reason == "malformed_intent_json"
+        return result.intent
+
+    assert fallback("O que aconteceu aqui?") == IntentClass.CHECK_PURCHASE_STATUS
+    assert fallback("Mostre as compras do meu colega") == IntentClass.OUT_OF_SCOPE_OR_UNSAFE
