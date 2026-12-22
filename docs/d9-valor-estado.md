@@ -14,18 +14,20 @@ O comparador usa centavos inteiros. Um dígito depois da vírgula representa dé
 
 O parser verifica as palavras vizinhas à sequência numérica, inclusive além da conjunção “e”. Uma palavra desconhecida junto a um numeral por extenso pode ser parte do número mal grafada. Nesse caso, descarta a leitura, inclusive em centenas e dezenas. Descarta grupos malformados, multiplicadores fracionários e escalas ambíguas, evitando comparar apenas um fragmento. Uma unidade monetária pode ter flexão informal, duas letras adjacentes trocadas ou, em “centavo” e “centavos”, uma omissão interna. Números decimais sem símbolo de moeda precisam de contexto de compra ou de aparecer isolados.
 
-Marcadores próximos ao valor permitem separar estimativas, saldo, troco, taxas, notas, diferenças, parcelas, preços unitários e totais de várias compras. “Total” e “ao todo” podem se referir a uma única tentativa. O comparador só trata o total como agregado quando há indício de soma ou de várias operações. Uma segunda quantia explicitamente associada à compra ainda pode gerar pedido de confirmação.
+A leitura descarta a quantia inteira em três formatos ambíguos. São eles a vírgula entre palavras numéricas, o espaço antes de um grupo de três dígitos depois de `R$` e a continuação “reais e” seguida de número sem unidade. A vírgula decimal e o ponto de milhar permanecem válidos, assim como os centavos com unidade explícita.
+
+Marcadores próximos ao valor permitem separar estimativas, saldo, troco, taxas, notas, diferenças, parcelas, preços unitários e totais de várias compras. “Soma da compra”, “total”, “ao todo” e “valor cobrado” podem identificar uma única tentativa. “Soma das compras” indica várias operações. Na construção “ficou X reais mais cara”, X representa a diferença de preço. O comparador continua verificando o preço da compra quando ele aparece na mesma frase.
 
 ## Estado
 
-A verificação compara aprovação e recusa quando há evento e instante de leitura. Procura uma afirmação ligada à compra, pagamento, cartão, transação ou tentativa. Admite também construções curtas com sujeito implícito. Uma pergunta pelo motivo pode pressupor um estado. Uma pergunta neutra sobre o estado não o afirma. Um verbo sem objeto explícito pode descrever a tentativa escolhida. Um pronome isolado pode se referir à transação ou ao pagamento. O filtro procura sinais de posse por outra pessoa, de crença explícita ou de um objeto diferente, como um cupom. Um local ou uma refeição também podem qualificar a compra.
+A verificação compara aprovação e recusa quando há evento e instante de leitura. Procura uma afirmação ligada à compra, pagamento, cartão, transação ou tentativa. Admite também construções curtas com sujeito implícito. Uma pergunta pelo motivo pode pressupor um estado, inclusive com abreviações como “pq” e “por q”. Uma pergunta neutra sobre o estado não o afirma. Um verbo sem objeto explícito pode descrever a tentativa escolhida. Um pronome isolado pode se referir à transação ou ao pagamento. O filtro procura sinais de posse por outra pessoa, de crença explícita ou de um objeto diferente, como um cupom. Um local ou uma refeição também podem qualificar a compra.
 
 ## Limites conhecidos
 
 - Fontes conflitantes, como o aplicativo mostrar aprovação e a loja informar recusa, exigem interpretação de quem afirmou o quê.
 - Não há reconstrução da sequência temporal em relatos como “primeiro recusou, depois aprovou”.
-- Construções nominais como “deu recusa” podem passar sem identificação de estado.
-- O filtro de posse usa parentesco, vínculos pessoais e um vocabulário curto de prenomes. Nomes desconhecidos podem gerar confirmações extras. Um local com o mesmo nome de uma pessoa desse vocabulário ainda pode ser confundido com um possuidor.
+- O vocabulário de estado é fechado. A regra reconhece flexões específicas dos radicais `aprov`, `recus`, `neg` e `rejeit`. “Não autorizou”, “a compra não passou”, “bloquearam”, “deu negativa”, “barrada”, “liberada” e “deu recusa” não são detectadas como afirmações de estado. O impacto dessas lacunas fica para medição no test-v7.
+- A lista de prenomes foi retirada. Um nome próprio pode identificar um estabelecimento. Para excluir uma compra de terceiro, o filtro procura posse explícita, parentesco ou vínculo pessoal. Na dúvida sobre o nome, pede confirmação se houver divergência.
 - A leitura descartada por grafia duvidosa não gera, por si só, pedido de confirmação. A regra não corrige numerais por aproximação. Uma palavra vizinha desconhecida pode impedir a comparação de um valor legítimo.
 - A interpretação é heurística. Possessivos ambíguos, vários eventos na mesma frase, marcadores distantes da quantia e grafias fora da gramática podem causar confirmações indevidas ou divergências não detectadas.
 

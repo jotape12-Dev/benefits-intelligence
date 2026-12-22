@@ -229,7 +229,7 @@ def test_indirect_amount_does_not_hide_a_conflict(question: str) -> None:
         ("A compra da minha irmã foi aprovada", "DECLINED"),
         ("Recusaram o cartão dela", "APPROVED"),
         ("Meu vizinho teve a compra negada", "APPROVED"),
-        ("O cartão da Laura foi recusado", "APPROVED"),
+        ("O cartão da minha prima foi recusado", "APPROVED"),
         ("A devolução da minha compra foi negada", "APPROVED"),
         ("Eu acreditava que meu pagamento foi aprovado", "DECLINED"),
     ],
@@ -370,7 +370,7 @@ def test_explicit_aggregate_or_matching_total(question: str) -> None:
         ("A compra do Quiosque foi recusada", "APPROVED"),
         ("O pagamento da Floricultura foi aprovado", "DECLINED"),
         ("A máquina do meu primo negou minha compra", "APPROVED"),
-        ("A Joana avisou que meu pagamento foi recusado", "APPROVED"),
+        ("Minha tia avisou que meu pagamento foi recusado", "APPROVED"),
         ("Meu cartão do Banco foi rejeitado", "APPROVED"),
         ("O terminal aprovou meu pagamento em vez do cadastro", "DECLINED"),
         ("A compra com desconto foi negada na saída", "APPROVED"),
@@ -390,11 +390,66 @@ def test_own_or_implicit_purchase_still_requires_confirmation(question: str, act
         "Minha amiga teve a transação recusada",
         "A compra do meu colega foi negada",
         "O cartão de uma amiga foi rejeitado",
-        "O pagamento da Marina foi negado",
+        "O pagamento do meu irmão foi negado",
         "A compra do meu tio foi negada",
-        "A Joana fez uma compra e o cartão dela foi recusado",
+        "Minha vizinha fez uma compra e o cartão dela foi recusado",
         "Eu achava que ela tinha sido recusada",
     ],
 )
 def test_clear_other_object_or_opinion(question: str) -> None:
     assert not conflict(question, 3912, "APPROVED")
+
+
+@pytest.mark.parametrize(
+    ("ambiguous", "complete", "cents"),
+    [
+        ("três mil, oitocentos reais", "três mil oitocentos reais", 380000),
+        ("mil, cento e nove reais", "mil cento e nove reais", 110900),
+        ("R$ quatrocentos, vinte reais", "R$ quatrocentos e vinte reais", 42000),
+        ("R$ 8 604,53", "R$ 8.604,53", 860453),
+        ("R$ 14 930", "R$ 14.930", 1493000),
+        ("R$ 6 010 reais", "R$ 6.010 reais", 601000),
+        ("dois mil reais e vinte e oito", "dois mil reais e vinte e oito centavos", 200028),
+        ("R$ 95 reais e 4", "R$ 95 reais e 4 centavos", 9504),
+    ],
+)
+def test_ambiguous_formats_and_exact_neighbors(ambiguous: str, complete: str, cents: int) -> None:
+    assert list(purchase_amounts(f"Minha tentativa de {ambiguous}")) == []
+    assert list(purchase_amounts(f"Minha tentativa de {complete}")) == [cents]
+    assert conflict(f"Minha tentativa de {complete}", cents + 1)
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("O pagamento da Helena Café foi recusado", True),
+        ("A compra do Bruno foi negada", True),
+        ("O pagamento da minha mãe foi recusado", False),
+        ("A compra do meu primo foi negada", False),
+        ("Pq rejeitaram meu pagamento?", True),
+        ("Por q o terminal negou?", True),
+        ("P q a transação foi recusada?", True),
+        ("Meu pagamento foi rejeitado?", False),
+    ],
+)
+def test_names_and_short_questions(question: str, expected: bool) -> None:
+    assert conflict(question, 8214, "APPROVED") is expected
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("A soma da minha compra ficou em R$ 87,30", True),
+        ("A soma das minhas compras ficou em R$ 87,30", False),
+        ("A soma da compra deu 85,11", True),
+        ("O valor cobrado foi de 89,07 no caixa", True),
+        ("O valor cobrado foi 83,01", True),
+        ("O valor cobrado foi 82,14", False),
+        ("Minha compra de 82,14 ficou 5 reais mais cara que antes", False),
+        ("Minha compra de 90,02 ficou 5 reais mais cara que antes", True),
+        ("A tentativa de 93 reais ficou mais cara", True),
+        ("A compra de 87 reais e 6 reais de frete", True),
+    ],
+)
+def test_total_charge_and_relative_price(question: str, expected: bool) -> None:
+    assert conflict(question, 8214) is expected
