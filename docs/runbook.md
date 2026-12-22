@@ -40,7 +40,7 @@ O orçamento externo é fixado em zero. O modo padrão dispensa Ollama. Replay �
 
 Em live, `/health/ready` mostra `lastModelResult` do último diagnóstico concluído neste processo. Começa em `unknown`, passa a `live` quando o modelo participa ou `fallback_rules` ao retornar por regras. Esse campo não faz sondagem ativa. O status continua pronto se Java e banco estiverem disponíveis.
 
-Procure no log da API o aviso `Contingência live para RULES`. O código `model_timeout` indica prazo, `model_unavailable` inclui configuração ou transporte indisponível e `model_fallback` cobre outros recuos. Confira autorização, modelo instalado e resolução do host Docker. O aviso `Busca semântica indisponível` indica que a busca de normas caiu para a textual. A API tenta indexar de novo após um minuto. Veja [busca híbrida](busca-hibrida.md). Não abra o serviço na rede pública. Para política de saldo, confirme a pertinência da seção manualmente devido a QA-T1 e QA-T2.
+Procure no log da API o aviso `Contingência live para RULES`. O código `model_timeout` indica prazo, `model_unavailable` inclui configuração ou transporte indisponível e `model_fallback` cobre outros recuos. Confira autorização, modelo instalado e resolução do host Docker. O aviso `Segunda verificação falhou` indica que uma recusa do modelo foi mantida sem ser confirmada: `scope_timeout` por prazo, `scope_unavailable` por outra falha. Veja [segunda verificação](intencao-escopo.md). O aviso `Busca semântica indisponível` indica que a busca de normas caiu para a textual. A API tenta indexar de novo após um minuto. Veja [busca híbrida](busca-hibrida.md). Não abra o serviço na rede pública. Para política de saldo, confirme a pertinência da seção manualmente devido a QA-T1 e QA-T2.
 
 ## Reinício e reversão
 

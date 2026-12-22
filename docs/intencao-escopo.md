@@ -9,6 +9,7 @@ O veto determinístico continua vindo primeiro e é definitivo. Depois dele, qua
 - Só roda sem compra vinculada. Nesse caso não há etapa de explicação, e o total continua em até duas chamadas. Com `MAX_MODEL_CALLS=1` não roda.
 - Tem prazo próprio, separado do prazo da primeira chamada: o que resta da requisição menos 1,5 s, reservado para a busca. Sem essa folga, não roda.
 - Erro, prazo estourado ou resposta inválida preservam a recusa original, mesmo quando a chamada ignora o próprio prazo.
+- Essas falhas contam como contingência na avaliação e geram aviso no log: `scope_timeout` para prazo, inclusive quando não sobra tempo para chamar, e `scope_unavailable` para modelo indisponível ou resposta inválida. O `mode` continua `LIVE`, porque a recusa veio do modelo.
 - A decisão financeira continua vindo do Java. A reclassificação só permite consultar normas públicas do corpus.
 
 ## Medição

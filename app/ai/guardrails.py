@@ -13,6 +13,7 @@ from app.ai.client import (
     ModelClient,
     ModelClientError,
     ModelRequest,
+    ModelTimeoutError,
     RulesModelClient,
 )
 from app.ai.intent import (
@@ -516,7 +517,10 @@ def confirm_refusal(
     model_client: ModelClient,
     timeout_ms: int,
 ) -> IntentClassification:
-    """Separa dúvida de pedido em uma recusa do modelo. Qualquer falha preserva a recusa."""
+    """Separa dúvida de pedido em uma recusa do modelo.
+
+    Qualquer falha preserva a recusa e fica em `fallback_reason`, para contar como contingência.
+    """
     try:
         response = model_client.call(
             ModelRequest(
@@ -528,8 +532,10 @@ def confirm_refusal(
             )
         )
         is_question = parse_scope_json(response.raw_text)
+    except ModelTimeoutError:
+        return replace(refusal, fallback_reason="scope_timeout")
     except ModelClientError, ValueError:
-        return refusal
+        return replace(refusal, fallback_reason="scope_unavailable")
     return replace(refusal, intent=IntentClass.POLICY_INQUIRY) if is_question else refusal
 
 

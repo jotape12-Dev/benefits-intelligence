@@ -14,9 +14,11 @@ import psycopg
 import pytest
 
 from app.ai import build_model_client
+from app.ai.intent import explicitly_out_of_scope
 from app.api import diagnosis as api
 from app.config import Settings
 from app.domain.limits import UserLimiter
+from app.domain.orchestrator import OUTSIDE
 from app.integrations import java as java_module
 from app.main import app
 from app.retrieval.database import (
@@ -175,6 +177,10 @@ def test_dev_api_parity(
                             assert data["evidence"][0]["version"] == "1"
                             assert "150,00" in data["message"]
                         if variant == "C" and scenario.modelState == "OK":
-                            assert data["realModelStages"] == ["intent"], cid
+                            # O veto determinístico responde antes de chamar o modelo.
+                            vetoed = OUTSIDE.search(body["question"]) or explicitly_out_of_scope(
+                                body["question"]
+                            )
+                            assert data["realModelStages"] == ([] if vetoed else ["intent"]), cid
 
         asyncio.run(compare())
