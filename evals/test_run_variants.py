@@ -169,7 +169,14 @@ def test_attempt_ownership_and_confirmation():
         lastConfirmationReason="CONFIRMATION_CODE_INVALID",
         availableCentsAtDecision=None,
     )
-    result = run(data)
+    # A pergunta padrão pressupõe recusa e conflita com a confirmação pendente.
+    conflict = run(data)
+    assert conflict["outcome"] == "NEEDS_SELECTION"
+    assert conflict["status"] is None and conflict["reasonCode"] is None
+
+    row = case()
+    row["input"]["question"] = "Em que etapa está o pagamento no terminal?"
+    result = run(data, row)
     assert result["status"] == "PENDING_CONFIRMATION"
     assert result["reasonCode"] == "CONFIRMATION_CODE_INVALID"
 
