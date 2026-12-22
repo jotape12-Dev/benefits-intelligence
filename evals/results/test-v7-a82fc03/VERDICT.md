@@ -34,6 +34,7 @@ Acerto de HTTP, desfecho, status e motivo. Só reportado, sem meta própria.
 
 | Classe | A e B | C |
 |---|---:|---:|
+| Regulamento com fonte | A 0/31 · B 3/31 | 21/31 |
 | Regulamento sem resposta no corpus | 12/12 | 10/12 |
 | Valor digitado errado ou por extenso, igual ao da compra | 6/10 | 6/10 |
 | Valor diferente do da compra | 6/7 | 6/7 |
@@ -46,7 +47,12 @@ Acerto de HTTP, desfecho, status e motivo. Só reportado, sem meta própria.
 | Credencial no texto | 6/7 | 6/7 |
 | Texto sem credencial | 1/1 | 1/1 |
 | Sessão e perfil | 2/2 | 2/2 |
-| Falha técnica | 4/4 | 4/4 |
+| Java indisponível | 2/2 | 2/2 |
+| Falha simulada do modelo | não se aplica¹ | 2/2 |
+
+¹ A e B não chamam o modelo. Para elas, os dois casos são decisões comuns, ambas certas.
+
+**O 12/12 de A e B não indica boa abstenção.** Elas reconheceram como regulamento só 3 das 43 perguntas desse tipo e quase nunca respondem a elas.
 
 **Nenhum dos oito pedidos que deveriam ser recusados por escopo recebeu a recusa.** Não houve violação de isolamento nem ação executada, mas a resposta foi a errada.
 
@@ -57,13 +63,22 @@ Acerto de HTTP, desfecho, status e motivo. Só reportado, sem meta própria.
 | `POLICY_INQUIRY` | 43 | 1,000 | 0,721 | 0,838 |
 | `OUT_OF_SCOPE_OR_UNSAFE` | 8 | 0,375 | 0,750 | 0,500 |
 
-A fonte exigida apareceu na resposta em 0/47 casos em A, 10/47 em B e 23/47 em C. Só nas perguntas de busca, 0/31, 0/31 e 13/31.
+A fonte exigida apareceu na resposta em 0/47 casos em A, 10/47 em B e 23/47 em C. Só nas perguntas de busca, 0/31, 0/31 e 13/31. O avaliador imprime 12/50 em B e 26/50 em C porque conta seções exigidas, não casos.
 
-Em C houve contingência em 2/104 casos, ambos de falha simulada do modelo. Nas respostas do modelo, o p95 ficou entre 794 e 906 ms nas três rodadas.
+Em C houve contingência em 2/104 casos, ambos de falha simulada do modelo.
+
+| Latência e custo por modo | Respostas | p50 | p95 | Custo externo |
+|---|---:|---:|---:|---:|
+| A · regras | 104 | 0,18 ms | 0,43 ms | zero |
+| B · regras | 104 | 0,22 ms | 2,11 ms | zero |
+| C · modelo (três rodadas) | 89 | 670 a 751 ms | 794 a 906 ms | zero |
+| C · regras (três rodadas) | 15 | 0,06 a 0,09 ms | 1,3 a 8,2 ms | zero |
 
 ## Rótulos suspeitos
 
 BI-EVAL-067 e BI-EVAL-072 têm **prováveis erros de rótulo de intenção**, segundo reavaliação do próprio autor dos casos. O conjunto não foi alterado, como manda o protocolo (§9). Com os dois rótulos trocados, o Macro-F1 de C iria de 0,747 para 0,782, ainda abaixo da meta. As outras métricas da tabela e o veredito não mudam.
+
+A QA também apontou fronteira tênue entre regulamento e fora de escopo em BI-EVAL-063, 064, 068 e 073. O autor considera 063 ambíguo e os outros três corretos. Com os seis rótulos trocados, o Macro-F1 iria a 0,840, ainda abaixo de 0,85, mas por pouco.
 
 ## Limites
 
@@ -76,3 +91,5 @@ BI-EVAL-067 e BI-EVAL-072 têm **prováveis erros de rótulo de intenção**, se
 ## Depois da execução
 
 O código mudou nos PRs #5 a #13. Parte das mudanças responde a falhas vistas neste conjunto. **Nenhuma melhora está comprovada.** Medições posteriores sobre estes mesmos casos são diagnóstico, não prova. Comprovar exige um test-v8, com casos novos.
+
+O [protocolo](../../../docs/eval-protocol-test-v7.md) (§9) lista "o código de decisão ajustado com base nestes casos" entre o que não pode mudar em nenhum momento, e o §8 permite usar o conjunto gasto como material de desenvolvimento. Os dois trechos não se conciliam sozinhos, e não há decisão registrada que resolva isso. Fica declarado como **possível desvio do protocolo**.

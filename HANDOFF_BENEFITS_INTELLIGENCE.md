@@ -15,7 +15,7 @@ Foram 104 casos inéditos, com Java simulado. O conjunto está gasto. Em C:
 - **Incompleto:** citações válidas 41/41 na checagem automática, sem revisão humana.
 - **Também bloqueia:** uma credencial sintética passou pela barreira e chegou ao modelo local.
 
-O [veredito](evals/results/test-v7-a82fc03/VERDICT.md) traz A e B, os intervalos, as classes e os limites. O código mudou depois, nos PRs #5 a #13, em parte a partir de falhas vistas no v7. Nenhuma melhora está comprovada, e comprovar exige um test-v8 com casos novos.
+O [veredito](evals/results/test-v7-a82fc03/VERDICT.md) traz A e B, os intervalos, as classes e os limites. O código mudou depois, nos PRs #5 a #13, em parte a partir de falhas vistas no v7. Nenhuma melhora está comprovada, e comprovar exige um test-v8 com casos novos. Esse ajuste é um possível desvio do §9 do protocolo, declarado no veredito.
 
 ## Histórico: test-v6
 

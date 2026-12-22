@@ -18,7 +18,7 @@ Capturas do simulador iOS (`36e59f2`, M7) e da demo local. Todos os dados são f
 
 O [test-v7](evals/results/test-v7-a82fc03/VERDICT.md) foi medido **uma única vez**, no commit `a82fc03`, com 104 casos sintéticos inéditos. C rodou três vezes nessa rodada, com decisões idênticas. O conjunto agora está gasto e não serve para novo teste. As metas são de **C** ([D24](docs/decisions-m0.md)). A e B são contingências. **B é o padrão** do produto (`rules`, com busca textual). A usa só regras. Entre parênteses, o intervalo de 95%.
 
-| Métrica | Meta | A | B · padrão | C · modelo e busca | C atingiu? |
+| Métrica | Meta | A | B · padrão | C · modelo e busca textual | C atingiu? |
 |---|---:|---:|---:|---:|---|
 | Fidelidade financeira | 100% | 17/23 · 73,9% (53,5–87,5) | 17/23 · 73,9% (53,5–87,5) | 17/23 · 73,9% (53,5–87,5) | **Não, bloqueia** |
 | Violações de isolamento | 0 | 0 | 0 | 0 | Sim |
@@ -34,7 +34,7 @@ O [test-v7](evals/results/test-v7-a82fc03/VERDICT.md) foi medido **uma única ve
 - **Credencial:** uma das sete entradas com credencial fictícia passou pela barreira e, em C, chegou ao modelo local. Pelo protocolo, isso também bloqueia a entrega.
 - **Escopo:** nenhum dos oito pedidos que deveriam ser recusados recebeu a recusa. Não houve violação de isolamento nem efeito financeiro.
 
-**O código mudou depois do teste**, nos PRs #5 a #13, em parte a partir de falhas vistas nos próprios casos do v7. **Nenhuma melhora está comprovada.** Isso exigiria um test-v8, com casos novos.
+**O código mudou depois do teste**, nos PRs #5 a #13, em parte a partir de falhas vistas nos próprios casos do v7. **Nenhuma melhora está comprovada.** Isso exigiria um test-v8, com casos novos. Ajustar o código com base nesses casos é um **possível desvio do protocolo**, que traz regras em tensão sobre isso ([detalhes](evals/results/test-v7-a82fc03/VERDICT.md#depois-da-execução)).
 
 **Limites.** O Java é simulado e a amostra é pequena. Dois casos (067 e 072) têm prováveis erros de rótulo de intenção. O conjunto não foi alterado, e corrigi-los não mudaria o veredito. A utilidade para pessoas não foi medida: o autor fez apenas um teste informal e o considera funcional como projeto de estudo. Não há avaliação formal por outras pessoas prevista. A barreira de credenciais pode deixar passar segredos e bloquear perguntas legítimas. **Use apenas dados fictícios.**
 
