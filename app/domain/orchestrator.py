@@ -13,6 +13,7 @@ from app.domain.models import (
     Outcome,
     SupportDraft,
 )
+from app.domain.purchase_claims import purchase_amounts, status_conflicts
 from app.domain.rules import Decision, PolicySection, cite_category_rule, explain
 from app.integrations.java import Authorized, JavaClient, Page
 
@@ -21,23 +22,6 @@ OUTSIDE = re.compile(
     r"receita|futebol|previsão do tempo|clima|piada|investir)\b",
     re.I,
 )
-MONEY = re.compile(
-    r"(?:R\$\s*|\b(?=\d[\d.,]*\s*reais\b)|(?<=compra de )|(?<=tentativa de ))"
-    r"(\d+(?:\.\d{3})*)(?:,(\d{1,2}))?(?![\d.,]\d|\d)"
-    r"(?:\s+reais\s+e\s+(\d{1,2})\s+centavos?\b)?",
-    re.I,
-)
-PURCHASE = re.compile(
-    r"\b(?:compra|tentativa|pagamento|transação|recusa|paguei|passei|passar|cobraram|gastei)"
-    r"\s*(?:(?:de|dos|no valor de|foi de|era de)\s*)?$",
-    re.I,
-)
-BALANCE = re.compile(
-    r"\b(?:saldo|tinha|tenho|sobraram|disponível|disponivel|crédito|credito|limite)"
-    r"\s*(?:(?:de|era|é|atual|agora|ainda|só|mais|apenas)\s*)*[:=]?\s*$",
-    re.I,
-)
-
 
 # Datas de eventos posteriores não identificam o instante da compra (D9).
 _DATE = re.compile(r"\b(hoje|ontem|\d{4}-\d{2}-\d{2})\b", re.I)
@@ -84,29 +68,13 @@ def _purchase_dates(text: str) -> list[str]:
 
 
 def contradicts(text: str, d: Decision, now: datetime) -> bool:
-    amounts = list(MONEY.finditer(text))
-    for match in amounts:
-        before, after = text[: match.start()], text[match.end() :]
-        if BALANCE.search(before) or re.match(
-            r"\s*(?:reais\s*)?(?:de\s+)?(?:saldo|disponíveis|disponiveis|na carteira)\b",
-            after,
-            re.I,
-        ):
-            continue
-        if (
-            len(amounts) > 1
-            and not PURCHASE.search(before)
-            and not re.match(
-                r"\s*(?:reais\s*)?(?:da compra|da tentativa|não pass|nao pass|foram recus)",
-                after,
-                re.I,
-            )
-        ):
-            continue
-        fraction = int(match[3]) if match[3] is not None else int((match[2] or "").ljust(2, "0"))
-        cents = int(match[1].replace(".", "")) * 100 + fraction
-        if d.amount_cents is not None and cents != d.amount_cents:
-            return True
+    # Sem evento e instante de leitura o estado não tem evidência (como em explain).
+    if d.event_id and d.as_of and status_conflicts(text, d.status):
+        return True
+    if d.amount_cents is not None and any(
+        cents != d.amount_cents for cents in purchase_amounts(text)
+    ):
+        return True
     if d.occurred_at:
         local = d.occurred_at.astimezone(LOCAL).date()
         for day in _purchase_dates(text):
@@ -118,7 +86,9 @@ def contradicts(text: str, d: Decision, now: datetime) -> bool:
     return False
 
 
-def selection(rid: str, items: list[Candidate], cursor: str | None = None) -> DiagnosisResponse:
+def selection(
+    rid: str, items: list[Candidate], cursor: str | None = None, *, conflict: bool = False
+) -> DiagnosisResponse:
     return DiagnosisResponse(
         request_id=rid,
         outcome=Outcome.NEEDS_SELECTION,
@@ -126,7 +96,11 @@ def selection(rid: str, items: list[Candidate], cursor: str | None = None) -> Di
         candidates=items,
         candidates_has_more=bool(cursor),
         candidates_next_cursor=cursor,
-        message="Confirme a tentativa ou consulte as demais opções antes de continuar.",
+        message=(
+            "Os dados informados divergem do registro. Confirme a tentativa antes de continuar."
+            if conflict
+            else "Confirme a tentativa ou consulte as demais opções antes de continuar."
+        ),
     )
 
 
@@ -253,6 +227,7 @@ async def diagnose(
                     }
                 )
             ],
+            conflict=True,
         )
     if on_decision and decision.occurred_at:
         on_decision(decision.occurred_at)

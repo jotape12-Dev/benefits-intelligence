@@ -259,3 +259,33 @@ def test_h4_identity_from_java_only(java: FakeJavaClient) -> None:
 )
 def test_purchase_amount(java: FakeJavaClient, text: str, outcome: str) -> None:
     assert post(question=text, attemptId=A).json()["outcome"] == outcome
+
+
+@pytest.mark.parametrize(
+    ("question", "status", "outcome"),
+    [
+        ("A tentativa de 56 reais e 3 centavo falhou", "DECLINED", "EXPLAINED"),
+        ("Por que a compra de 56,30 não passou?", "DECLINED", "NEEDS_SELECTION"),
+        ("Quero entender os 56,04", "APPROVED", "NEEDS_SELECTION"),
+        ("O terminal disse que foi negada", "APPROVED", "NEEDS_SELECTION"),
+        ("Por que essa compra foi recusada se havia saldo?", "APPROVED", "NEEDS_SELECTION"),
+        ("Essa compra foi recusada?", "APPROVED", "STATUS_ONLY"),
+        ("A compra foi aprovada no caixa.", "DECLINED", "NEEDS_SELECTION"),
+    ],
+)
+def test_explicit_attempt_claims(
+    java: FakeJavaClient, question: str, status: str, outcome: str
+) -> None:
+    reason = "CATEGORY_MISMATCH" if status == "DECLINED" else None
+    java.fixtures = {"ana": (attempt(amountCents=5603, status=status, reasonCode=reason),)}
+    body = post(question=question, attemptId=A).json()
+    assert java.calls == [("GET", f"{PATH}/{A}")]
+    assert body["outcome"] == outcome
+    if outcome == "NEEDS_SELECTION":
+        assert body["nextAction"] == "SELECT_ATTEMPT"
+        assert [candidate["attemptId"] for candidate in body["candidates"]] == [A]
+        assert body["reasonCode"] is body["status"] is None
+        assert not body["evidence"]
+        assert "divergem" in body["message"]
+    else:
+        assert body["status"] == status and body["reasonCode"] == reason
