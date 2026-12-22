@@ -597,6 +597,16 @@ def run_evaluation(
             "overall": overall,
             "byMode": by_mode,
             "modelOnlyExcludingRulesAndContingency": model_only,
+            # O que saiu do Model-Only por contingência, e por quê.
+            "contingencyReasons": dict(
+                sorted(
+                    Counter(
+                        contingency_reason(pred) or "UNSPECIFIED"
+                        for _, pred in pairs
+                        if is_contingency_triggered(pred)
+                    ).items()
+                )
+            ),
         }
 
     live_status = "EVALUATED" if "LIVE" in modes_seen else "LIVE_NOT_EVALUATED"
@@ -686,6 +696,8 @@ def render_markdown(summary: dict[str, Any]) -> str:
         lines.append(
             f"| **Model-Only (excl. RULES/contingência)** | {mo['executedCases']} | {fmt_ratio(mom['financialFidelity'])} | {mo_iso} | {mo_f1} | {fmt_ratio(mom['contingencyRate'])} |"
         )
+        reasons = ", ".join(f"`{r}` {n}" for r, n in data["contingencyReasons"].items())
+        lines.extend(["", f"Contingência por motivo, fora do Model-Only: {reasons or 'nenhuma'}."])
 
         # Suporte por classe de intenção
         f1_block = data["overall"]["metrics"]["intentMacroF1"]

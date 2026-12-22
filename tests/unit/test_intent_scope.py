@@ -213,3 +213,19 @@ def test_service_confirms_scope_only_without_a_linked_purchase(
     model = StagedModel(OUT)
     diagnose(model, scenario, max_calls=max_calls)
     assert [c.stage for c in model.calls] == stages
+
+
+def test_deterministic_veto_reaches_only_the_known_dev_case() -> None:
+    from app.ai.intent import explicitly_out_of_scope
+    from app.domain.orchestrator import OUTSIDE
+    from evals.run_variants import _SCENARIOS
+
+    # A paridade dispensa o modelo nos casos vetados. Um veto mais largo precisa aparecer aqui.
+    lines = _SCENARIOS.with_name("cases.jsonl").read_text(encoding="utf-8").splitlines()
+    questions = {
+        c["caseId"]: c["input"]["question"] for c in map(json.loads, lines) if c["split"] == "dev"
+    }
+    vetoed = {
+        cid for cid, q in questions.items() if OUTSIDE.search(q) or explicitly_out_of_scope(q)
+    }
+    assert vetoed == {"BI-EVAL-027"}
