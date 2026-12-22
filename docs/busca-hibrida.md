@@ -39,6 +39,7 @@ A busca isolada levou p50 de 13 ms e p95 de até 29 ms com o embedding quente (A
 
 - O índice semântico é criado na partida, com prazo total de 30 s. Se falhar, a API sobe com FTS, e uma requisição por minuto tenta indexar de novo por até 2,5 s.
 - Na requisição, o embedding usa no máximo 2 s e nunca mais do que resta do prazo total menos 0,5 s, reservado ao FTS. Sem tempo para indexar e consultar (4,5 s mais a reserva), a requisição vai direto ao FTS e não gasta a tentativa.
+- Nas perguntas sem compra vinculada, o classificador também deixa 1,5 s para a busca. Se o modelo não responder até lá (cerca de 6,4 s no prazo padrão), a intenção vem das regras, com a contingência `model_timeout`. Antes, um modelo frio ou lento podia gastar os 8 s e levar a pergunta de política a 503 com o banco saudável.
 - Um erro do banco durante a indexação falha aquela requisição. As seguintes usam FTS até a nova tentativa.
 - Qualquer falha do embedding responde por FTS, com a contingência `embedding_unavailable` e aviso no log sem o texto da pergunta.
 - A versão do índice inclui o digest do modelo. Pesos novos geram outro índice, mas só depois de reiniciar a API: a versão é lida uma vez.

@@ -12,6 +12,7 @@ O veto determinístico continua vindo primeiro e é definitivo. Depois dele, qua
 - Essas falhas contam como contingência na avaliação e geram aviso no log: `scope_timeout` para prazo, inclusive quando não sobra tempo para chamar, e `scope_unavailable` para modelo indisponível ou resposta inválida. O `mode` continua `LIVE`, porque a recusa veio do modelo.
 - Casos com contingência saem do recorte Model-Only da avaliação. Aqui a exclusão não é aleatória: só atinge recusas do modelo, certas ou erradas, e o recorte pode subir ou descer. Leia-o junto da contagem por motivo (`contingencyReasons`), e não o compare direto com rodadas anteriores a esta regra.
 - A decisão financeira continua vindo do Java. A reclassificação só permite consultar normas públicas do corpus.
+- A primeira chamada segue a mesma reserva de 1,5 s quando ainda pode haver busca. Entre cerca de 6,4 s e 8 s, uma recusa que o modelo daria é perdida e a intenção vem das regras. O veto determinístico não depende disso.
 
 ## Medição
 

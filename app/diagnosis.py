@@ -52,7 +52,7 @@ def java_status(status: int) -> int:
     return status if status in MESSAGES else 503
 
 
-# Se a segunda verificação liberar a pergunta, ainda precisa sobrar prazo para a busca.
+# Nenhuma chamada ao modelo antes da busca de normas pode gastar este prazo.
 _SEARCH_RESERVE_S = 1.5
 
 
@@ -285,10 +285,12 @@ async def diagnose(
     client = None
     classification = None
     if model_factory is not None:
+        # Com compra vinculada, a norma já foi lida acima e o modelo pode usar todo o prazo.
+        reserve_s = _SEARCH_RESERVE_S if general and repo is not None else 0
         try:
             client = model_factory()
-            budget_ms = remaining_ms()
-            if not budget_ms:
+            budget_ms = remaining_ms() - int(reserve_s * 1000)
+            if budget_ms <= 0:
                 raise TimeoutError
             classification = await bounded(
                 lambda: classify_intent_with_fallback(
@@ -296,7 +298,8 @@ async def diagnose(
                     clock=lambda: now,
                     model_client=client,
                     timeout_ms=budget_ms,
-                )
+                ),
+                reserve_s=reserve_s,
             )
             # Sem compra vinculada não há etapa de explicação, e o teto de chamadas vale.
             if (
