@@ -63,7 +63,7 @@ A demo também instala dependências Python na `.venv`, baixa imagens e cria con
 
 ## Como ligar o modelo local
 
-`make demo` roda em `rules` e não usa nenhum modelo. Para o modo live, instale no Ollama do host o `qwen2.5:7b-instruct` (intenção) e o `embeddinggemma:300m` (busca) com `ollama pull`. Confira com `ollama list`. A stack não baixa modelos. Sem o segundo, a busca de normas volta a ser só textual e registra a contingência `embedding_unavailable`. Para dispensá-lo, use `ENABLE_SEMANTIC_SEARCH=false`. O ambiente Docker precisa resolver `host.docker.internal` e alcançar a porta local do Ollama. Mantenha o serviço em rede privada. No mesmo terminal, depois da demo por regras, execute
+`make demo` roda em `rules` e não usa nenhum modelo. Para o modo live, instale no Ollama do host o `qwen2.5:7b-instruct` (intenção) e o `embeddinggemma:300m` (busca) com `ollama pull`. Confira com `ollama list`. A stack não baixa modelos. Sem o segundo, a busca de normas volta a ser só textual e registra a contingência `embedding_unavailable`. Para dispensá-lo, use `ENABLE_SEMANTIC_SEARCH=false`. O `compose.yaml` mapeia `host.docker.internal` para o host pelo `host-gateway` do Docker. O contêiner ainda precisa alcançar a porta local do Ollama; veja [como conferir](docs/runbook.md#ia-opcional-e-custo). Mantenha o serviço em rede privada. No mesmo terminal, depois da demo por regras, execute
 
 ```sh
 export AI_MODE=live ENABLE_LOCAL_LIVE_MODEL=true LIVE_EXPLANATION=false
@@ -77,7 +77,7 @@ O acesso ao host exige a autorização acima. Confira `realModelStages=["intent"
 
 ## Verificação
 
-Na verificação local original do autor deste PR, 496 testes passaram e 9 foram pulados. A Mira reproduziu parte da verificação, incluindo a demo limpa, repetição, desligamento e falhas de pré-requisitos; essa revisão não é uma reprodução independente dos 496 testes. Com Docker, `make ci` reúne `make test`, `make test-db` (PostgreSQL temporário), `make eval-offline` (replay) e `make mutation-check`.
+Em 22/12/2026, no commit `c1c903d`, `make test` teve 935 testes aprovados e 9 pulados. Com Docker, `make ci` reúne `make test`, `make test-db` (PostgreSQL temporário), `make eval-offline` (replay) e `make mutation-check`.
 
 `make mutation-check` exige **100% de fidelidade, Hit@3 e cobertura de fonte** na execução de referência de B em desenvolvimento. Uma queda nessas métricas reprova o alvo e a CI. O teste altera a categoria do cenário A e a versão da seção 2.1 em cópias, confere a detecção das duas mudanças e verifica se a reversão reproduz a base. O [resultado agregado](evals/results/mutation-check/summary.json) vale para esse conjunto. Tanto o replay quanto `EVAL_LIVE=1 make eval-live` (Ollama) usam apenas o conjunto de desenvolvimento.
 

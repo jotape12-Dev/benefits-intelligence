@@ -12,7 +12,8 @@ textual em PostgreSQL real, o modo padrão) sobre o split dev em quatro fases:
 4. reversão: confere que nenhum arquivo do repositório mudou e repete a base.
 
 Cada fase usa um PostgreSQL temporário e limpo, com migrações aplicadas do
-zero. Só o resultado agregado vai para `evals/results/mutation-check/`. Sai
+zero. Só o resultado agregado vai para `evals/results/mutation-check/`, sem data
+nem commit: repetir no mesmo código não altera o arquivo versionado. Sai
 com código 1 se a base falhar, se uma mutação não for detectada ou se a
 reversão não reproduzir a base.
 """
@@ -24,7 +25,6 @@ import copy
 import hashlib
 import json
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -167,12 +167,8 @@ def main() -> int:
         "repositoryUnchanged": before == after,
         "revertedEqualsBaseline": rev == base,
     }
-    commit = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=False
-    ).stdout.strip()
     result = {
         "procedure": "evals/mutation_fixture_check.py (variante B, split dev, Java simulado)",
-        "codeCommit": commit or None,
         "guardedFilesSha256": before,
         "mutations": {
             "fixtureCategory": f"cenário {FIXTURE_SCENARIO}: walletCategory := acceptedCategory, "

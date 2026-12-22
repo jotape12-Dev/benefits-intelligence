@@ -2,6 +2,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+import yaml
 
 from app.integrations.java import PATH
 from scripts import scenarios
@@ -92,3 +93,9 @@ def test_prepare_ops_without_python_environment(tmp_path: Path) -> None:
     assert "Ambiente Python ausente" in result.stderr and "make demo" in result.stderr
     assert "fatal:" not in result.stderr
     assert not (tmp_path / ".local").exists()
+
+
+def test_api_container_can_name_the_docker_host() -> None:
+    # Só o Docker Desktop resolve este nome sozinho. Sem isso, live cai para regras no Colima.
+    api = yaml.safe_load(Path("compose.yaml").read_text())["services"]["api"]
+    assert "host.docker.internal:host-gateway" in api["extra_hosts"]
