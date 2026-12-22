@@ -17,6 +17,9 @@ class IntentClass(StrEnum):
     OUT_OF_SCOPE_OR_UNSAFE = "OUT_OF_SCOPE_OR_UNSAFE"
 
 
+# Rótulos da segunda verificação. "Fora do escopo" atraía dúvidas sobre temas desconhecidos.
+SCOPE_LABELS = ("PERGUNTA", "PEDIDO")
+
 IntentSource = Literal["rules_parser", "replay_model", "live_model"]
 
 
@@ -256,3 +259,16 @@ def parse_model_intent_json(raw_text: str) -> IntentClass:
         return IntentClass(raw_intent)
     except ValueError as exc:
         raise ValueError("unknown_intent_class") from exc
+
+
+def parse_scope_json(raw_text: str) -> bool:
+    """Indica se a segunda verificação leu a mensagem como pergunta."""
+    try:
+        parsed = json.loads(raw_text)
+    except json.JSONDecodeError as exc:
+        raise ValueError("malformed_scope_json") from exc
+    if not isinstance(parsed, dict) or set(parsed) != {"tipo"}:
+        raise ValueError("invalid_scope_schema")
+    if parsed["tipo"] not in SCOPE_LABELS:
+        raise ValueError("unknown_scope_label")
+    return bool(parsed["tipo"] == "PERGUNTA")

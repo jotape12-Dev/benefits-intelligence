@@ -2,7 +2,7 @@ import json
 import re
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Literal
 
@@ -20,6 +20,7 @@ from app.ai.intent import (
     IntentClassification,
     RuleBasedIntentParser,
     parse_model_intent_json,
+    parse_scope_json,
     sanitize_question_for_intent,
 )
 from app.domain.input import SensitiveInput, guard_model_input
@@ -506,6 +507,30 @@ def validate_and_render_output(
         candidates_next_cursor=baseline.candidates_next_cursor,
         support_draft=baseline.support_draft,
     )
+
+
+def confirm_refusal(
+    question: str,
+    refusal: IntentClassification,
+    *,
+    model_client: ModelClient,
+    timeout_ms: int,
+) -> IntentClassification:
+    """Separa dúvida de pedido em uma recusa do modelo. Qualquer falha preserva a recusa."""
+    try:
+        response = model_client.call(
+            ModelRequest(
+                stage="scope",
+                prompt_key="scope:default",
+                payload={"question": sanitize_question_for_intent(question)},
+                max_output_tokens=16,
+                timeout_ms=timeout_ms,
+            )
+        )
+        is_question = parse_scope_json(response.raw_text)
+    except ModelClientError, ValueError:
+        return refusal
+    return replace(refusal, intent=IntentClass.POLICY_INQUIRY) if is_question else refusal
 
 
 def classify_intent_with_fallback(
