@@ -1,5 +1,7 @@
 # Validação de produto
 
+> Documento histórico, baseado no test-v5. O resultado mais recente é o do [test-v7](../evals/results/test-v7-a82fc03/VERDICT.md), **não aprovado**.
+
 ## O que a evidência permite afirmar
 
 Na avaliação sintética, o modelo local classificou melhor a intenção. A fidelidade financeira foi igual nas variantes. Os fatos e a próxima ação continuam sob controle do servidor. A busca ainda perde fontes obrigatórias e uma citação válida pode ser irrelevante para a pergunta.

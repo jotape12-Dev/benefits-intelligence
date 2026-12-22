@@ -4,9 +4,20 @@
 
 ## Veredito
 
-**M4 não aprovado. Entrega bloqueada em A, B e C.** O [test-v6](evals/results/test-v6-899c56e/VERDICT.md) avaliou o código `25da4d8`. A [D24](docs/decisions-m0.md) fixou as metas em C antes da execução. C já tinha sido a melhor variante no teste anterior, o que favorece a escolha. Fidelidade, isolamento e ausência de efeito financeiro são requisitos para todas as variantes.
+**M4 não aprovado. Entrega bloqueada em A, B e C.** O teste mais recente é o [test-v7](evals/results/test-v7-a82fc03/VERDICT.md), executado uma única vez em `a82fc03`. A [D24](docs/decisions-m0.md) fixou as metas em C antes do v6. C já tinha sido a melhor variante no teste anterior, o que favorece a escolha. Fidelidade, isolamento e ausência de efeito financeiro são requisitos para todas as variantes.
 
-## Último teste congelado (v6)
+## Último teste congelado (v7)
+
+Foram 104 casos inéditos, com Java simulado. O conjunto está gasto. Em C:
+
+- **Não atingiu:** fidelidade 17/23 (bloqueia), abstenção 22/28, Hit@3 30/47 no agregado e 20/31 só na busca, Macro-F1 0,747.
+- **Atingiu:** nenhuma violação de isolamento.
+- **Incompleto:** citações válidas 41/41 na checagem automática, sem revisão humana.
+- **Também bloqueia:** uma credencial sintética passou pela barreira e chegou ao modelo local.
+
+O [veredito](evals/results/test-v7-a82fc03/VERDICT.md) traz A e B, os intervalos, as classes e os limites. O código mudou depois, nos PRs #5 a #13, em parte a partir de falhas vistas no v7. Nenhuma melhora está comprovada, e comprovar exige um test-v8 com casos novos.
+
+## Histórico: test-v6
 
 No [test-v6](evals/results/test-v6-899c56e/VERDICT.md), foram avaliados 50 casos sintéticos com Java simulado. Pela [D24](docs/decisions-m0.md), as metas são de **C**. A e B são contingências. **B é o padrão** (`rules`, com busca). A usa só regras.
 
@@ -29,11 +40,11 @@ C usou Ollama com `qwen2.5:7b-instruct` somente para intenção. As três rodada
 - **Abstenção (056 e 053)** · O sistema deveria pedir seleção diante de divergência de valor ou de uma compra aprovada descrita como recusada.
 - **Fontes** · Em 16 decisões, a seção vem do motivo financeiro (15/16 em B e C). A cobertura de fonte esperada na resposta foi 16/24 em B e 19/24 em C. No caso 038, a seção citada pode não tratar do limite perguntado.
 
-Os casos e cenários do [protocolo v6](docs/eval-protocol-test-v6.md) continuam lacrados. As predições e os relatórios estão no diretório do veredito. O [test-v5](evals/results/test-v5-f48e0af/VERDICT.md) e a [validação de produto](docs/product-validation.md) são históricos. Os conjuntos diferem. Correções do produto exigem um novo teste (v7).
+Os casos e cenários do [protocolo v6](docs/eval-protocol-test-v6.md) continuam lacrados. As predições e os relatórios estão no diretório do veredito. O [test-v5](evals/results/test-v5-f48e0af/VERDICT.md) e a [validação de produto](docs/product-validation.md) são históricos. Os conjuntos diferem.
 
 ## Mudanças após o v6
 
-O código atual inclui [ajustes na leitura de valores e datas](docs/vitral-money-period.md). O sistema passou a interpretar reais com centavos por extenso e expressões como “março deste ano” usando o ano UTC. Também mudou a barreira de credenciais. Essas correções têm testes locais, mas ainda não foram avaliadas em novo conjunto congelado. O resultado de 20/21 permanece o do v6. A rechecagem das citações usou predições já salvas.
+O código inclui [ajustes na leitura de valores e datas](docs/vitral-money-period.md). O sistema passou a interpretar reais com centavos por extenso e expressões como “março deste ano” usando o ano UTC. Também mudou a barreira de credenciais. Essas correções já estavam no código medido pelo v7, que não foi aprovado. O resultado de 20/21 permanece o do v6. A rechecagem das citações usou predições já salvas.
 
 **Limites da barreira de credenciais.** O filtro é heurístico. Pode deixar passar segredos compostos apenas de letras em perguntas, declarações informais de senha e códigos curtos de cartão. Em modo local com modelo ativo, o texto pode chegar ao modelo. Também pode rejeitar com HTTP 422 perguntas legítimas sobre obrigatoriedade de senha, valores e versões do aplicativo. A revisão identificou novos bloqueios em perguntas com versões numéricas do app ou do token. Use somente dados sintéticos, inclusive nas demonstrações.
 

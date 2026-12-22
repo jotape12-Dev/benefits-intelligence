@@ -1,6 +1,6 @@
 # test-v7: estrutura dos arquivos lacrados (sem conteúdo de casos)
 
-Este documento descreve **só a forma** dos arquivos do test-v7. Os casos estão fora do repositório, e os hashes estão em `docs/eval-protocol-test-v7.md` §4. Nenhuma pergunta, valor ou cenário do v7 aparece aqui.
+Este documento descreve **só a forma** dos arquivos do test-v7. Os casos estão fora do repositório, e os hashes estão em `docs/eval-protocol-test-v7.md` §4. Nenhuma pergunta, valor ou cenário do v7 aparece aqui. O conjunto foi executado em 22/12/2026 e está gasto. Veja o [veredito](../evals/results/test-v7-a82fc03/VERDICT.md).
 
 ## Arquivos
 
