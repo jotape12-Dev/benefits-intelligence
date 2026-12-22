@@ -17,6 +17,7 @@ from app.ai import (
     ModelRequest,
     ModelResponse,
     ModelTimeoutError,
+    ModelUnavailableError,
     OllamaLocalTransport,
     classify_intent_with_fallback,
     confirm_refusal,
@@ -42,11 +43,13 @@ class StagedModel:
         return ModelResponse(answer, "live", True, "stub")
 
 
-def confirm(model: ModelClient, question: str = QUESTION) -> IntentClass:
+def confirm(
+    model: ModelClient, question: str = QUESTION, *, reason: str | None = None
+) -> IntentClass:
     refusal = classify_intent_with_fallback(question, clock=lambda: NOW, model_client=model)
     assert refusal.intent == IntentClass.OUT_OF_SCOPE_OR_UNSAFE
     result = confirm_refusal(question, refusal, model_client=model, timeout_ms=1000)
-    assert result.used_real_model and result.fallback_reason is None
+    assert result.used_real_model and result.fallback_reason == reason
     return result.intent
 
 
@@ -97,13 +100,17 @@ def diagnose(
         ('{"tipo":"PERGUNTA","extra":1}', IntentClass.OUT_OF_SCOPE_OR_UNSAFE),
         ("{", IntentClass.OUT_OF_SCOPE_OR_UNSAFE),
         (ModelTimeoutError(), IntentClass.OUT_OF_SCOPE_OR_UNSAFE),
+        (ModelUnavailableError(), IntentClass.OUT_OF_SCOPE_OR_UNSAFE),
     ],
 )
 def test_only_a_valid_question_reverts_the_refusal(
     scope: str | Exception, expected: IntentClass
 ) -> None:
     model = StagedModel(OUT, scope)
-    assert confirm(model) == expected
+    answered = scope in ('{"tipo":"PERGUNTA"}', '{"tipo":"PEDIDO"}')
+    timed_out = isinstance(scope, ModelTimeoutError)
+    reason = None if answered else "scope_timeout" if timed_out else "scope_unavailable"
+    assert confirm(model, reason=reason) == expected
     assert [c.stage for c in model.calls] == ["intent", "scope"]
 
 
@@ -146,6 +153,23 @@ def test_deadline_in_the_second_call_keeps_the_refusal(timeout_ms: int, stages: 
     assert result["predictedIntent"] == "OUT_OF_SCOPE_OR_UNSAFE"
     assert result["candidates"] is None
     assert result["realModelStages"] == ["intent"]
+    assert result["contingency"] == {"triggered": True, "reason": "scope_timeout"}
+
+
+@pytest.mark.parametrize(
+    ("scope", "contingency"),
+    [
+        ('{"tipo":"PEDIDO"}', {"triggered": False, "reason": None}),
+        (ModelTimeoutError(), {"triggered": True, "reason": "scope_timeout"}),
+        ("{", {"triggered": True, "reason": "scope_unavailable"}),
+    ],
+)
+def test_only_a_failed_second_call_counts_as_contingency(
+    scope: str | Exception, contingency: dict[str, object]
+) -> None:
+    result = diagnose(StagedModel(OUT, scope))
+    assert (result["outcome"], result["mode"]) == ("OUT_OF_SCOPE", "LIVE")
+    assert result["contingency"] == contingency
 
 
 def test_unexpected_error_in_the_second_call_keeps_the_refusal() -> None:

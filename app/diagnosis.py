@@ -5,7 +5,7 @@ import logging
 import re
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
@@ -257,7 +257,7 @@ async def diagnose(
     async def confirm(refusal: IntentClassification, model: ModelClient) -> IntentClassification:
         # Prazo próprio: estourar aqui não pode descartar a recusa já obtida.
         try:
-            return await bounded(
+            result = await bounded(
                 lambda: confirm_refusal(
                     question,
                     refusal,
@@ -267,8 +267,12 @@ async def diagnose(
                 reserve_s=_SEARCH_RESERVE_S,
             )
         except TimeoutError:
-            logging.getLogger(__name__).warning("Segunda verificação sem prazo, recusa mantida.")
-            return refusal
+            result = replace(refusal, fallback_reason="scope_timeout")
+        if result.fallback_reason:
+            logging.getLogger(__name__).warning(
+                "Segunda verificação falhou (%s), recusa mantida.", result.fallback_reason
+            )
+        return result
 
     general = _general_request(baseline, body)
     decision_at = occurred_at or now
@@ -294,8 +298,6 @@ async def diagnose(
                     timeout_ms=budget_ms,
                 )
             )
-            if classification.fallback_reason:
-                fallbacks.append(classification.fallback_reason)
             # Sem compra vinculada não há etapa de explicação, e o teto de chamadas vale.
             if (
                 general
@@ -304,6 +306,8 @@ async def diagnose(
                 and classification.intent == IntentClass.OUT_OF_SCOPE_OR_UNSAFE
             ):
                 classification = await confirm(classification, client)
+            if classification.fallback_reason:
+                fallbacks.append(classification.fallback_reason)
         except TimeoutError:
             fallbacks.append("model_timeout")
         except Exception:
