@@ -262,7 +262,12 @@ async def diagnose(
                 raise TimeoutError
             classification = await bounded(
                 lambda: classify_intent_with_fallback(
-                    question, clock=lambda: now, model_client=client, timeout_ms=budget_ms
+                    question,
+                    clock=lambda: now,
+                    model_client=client,
+                    timeout_ms=budget_ms,
+                    # Sem compra vinculada não há etapa de explicação, e o teto de chamadas vale.
+                    confirm_scope=general and max_model_calls >= 2,
                 )
             )
             if classification.fallback_reason:
