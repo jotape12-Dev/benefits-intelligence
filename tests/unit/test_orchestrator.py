@@ -289,3 +289,78 @@ def test_explicit_attempt_claims(
         assert "divergem" in body["message"]
     else:
         assert body["status"] == status and body["reasonCode"] == reason
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "A compra de R$ 8 200,00 foi aceita?",
+        "Falo do pagamento de R$ 82,032",
+        "A compra de 5 800 reais não apareceu",
+        "O caixa cobrou dois mil, cento e quatro reais",
+        "A tentativa era de oitennta mil reais",
+        "A compra de oito mil e novesentos reais sumiu",
+        "A compra de oitenta e doiz reais sumiu",
+        "Minha compra de R$ duzentus e sete mil",
+        "O valor era de doiz mil centavos",
+        "Estou falando de oitenta e dois reais e dez",
+        "O pagamento foi de oitenta e dois reais e trinta e seiti centavos",
+        "A compra deu oitenta e dois reais, quarenta centavos",
+        "Era de nove mil , oitenta e dois reais",
+        "Minha compra foi de R$ 82. Também apareceu R$ 1,5 mil.",
+    ],
+)
+def test_explicit_attempt_with_unreadable_money(java: FakeJavaClient, question: str) -> None:
+    body = post(question=question, attemptId=A).json()
+    assert java.calls == [("GET", f"{PATH}/{A}")]
+    assert body["outcome"] == "NEEDS_SELECTION"
+    assert body["nextAction"] == "SELECT_ATTEMPT"
+    assert [c["attemptId"] for c in body["candidates"]] == [A]
+    assert body["status"] is body["reasonCode"] is None
+    assert not body["evidence"] and body["supportDraft"] is None
+    assert "valor" in body["message"] and "divergem" not in body["message"]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Mil desculpas, o que houve?",
+        "Mil desculpas. Minha tentativa foi de R$ 82.",
+        "A compra foi de oitenta e dois reais. Mil desculpas!",
+        "Tenho mil dúvidas e o saldo era de R$ 520,00",
+        "O valor foi R$ 82,00.",
+        "Mil desculpas, oitenta e dois reais foi o valor",
+        "A tentativa de 82,032 apareceu?",
+        "Cobraram oitenta e dois reais e zero centavos",
+        "A compra de R$ 82 teve taxa de R$ 5,00",
+        "O limite em reais mudou?",
+        "O valor real é o do recibo?",
+    ],
+)
+def test_unmarked_discard_or_valid_value(java: FakeJavaClient, question: str) -> None:
+    body = post(question=question, attemptId=A).json()
+    assert body["outcome"] == "EXPLAINED"
+    assert body["reasonCode"] == "CATEGORY_MISMATCH"
+
+
+def test_unreadable_value_without_explicit_attempt(java: FakeJavaClient) -> None:
+    body = post(question="Minha compra de R$ 4 000,00 sumiu", filters=FILTERS).json()
+    assert body["outcome"] == "EXPLAINED"
+    assert body["reasonCode"] == "CATEGORY_MISMATCH"
+
+
+def test_unreadable_money_before_explaining_approval(java: FakeJavaClient) -> None:
+    java.fixtures = {"ana": (attempt(status="APPROVED", reasonCode=None),)}
+    body = post(question="O valor foi oitenta e dois reais e 7", attemptId=A).json()
+    assert body["outcome"] == "NEEDS_SELECTION"
+    assert body["status"] is None and not body["evidence"]
+
+
+@pytest.mark.parametrize("missing", ["occurredAt", "amountCents"])
+def test_unreadable_money_without_candidate_data(java: FakeJavaClient, missing: str) -> None:
+    record = attempt(occurredAt=None) if missing == "occurredAt" else attempt(amountCents=None)
+    java.fixtures = {"ana": (record,)}
+    body = post(question="Tentei pagar R$ 5 800,00", attemptId=A).json()
+    assert body["outcome"] == "INSUFFICIENT_EVIDENCE"
+    assert not body["candidates"] and not body["evidence"]
+    assert body["status"] is body["reasonCode"] is None

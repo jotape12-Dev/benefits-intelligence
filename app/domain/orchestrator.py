@@ -13,7 +13,7 @@ from app.domain.models import (
     Outcome,
     SupportDraft,
 )
-from app.domain.purchase_claims import purchase_amounts, status_conflicts
+from app.domain.purchase_claims import AmountReading, read_amounts, status_conflicts
 from app.domain.rules import Decision, PolicySection, cite_category_rule, explain
 from app.integrations.java import Authorized, JavaClient, Page
 
@@ -67,13 +67,14 @@ def _purchase_dates(text: str) -> list[str]:
     return dates
 
 
-def contradicts(text: str, d: Decision, now: datetime) -> bool:
+def contradicts(
+    text: str, d: Decision, now: datetime, *, reading: AmountReading | None = None
+) -> bool:
     # Sem evento e instante de leitura o estado não tem evidência (como em explain).
     if d.event_id and d.as_of and status_conflicts(text, d.status):
         return True
-    if d.amount_cents is not None and any(
-        cents != d.amount_cents for cents in purchase_amounts(text)
-    ):
+    reading = reading or read_amounts(text)
+    if d.amount_cents is not None and any(cents != d.amount_cents for cents in reading.values):
         return True
     if d.occurred_at:
         local = d.occurred_at.astimezone(LOCAL).date()
@@ -87,7 +88,11 @@ def contradicts(text: str, d: Decision, now: datetime) -> bool:
 
 
 def selection(
-    rid: str, items: list[Candidate], cursor: str | None = None, *, conflict: bool = False
+    rid: str,
+    items: list[Candidate],
+    cursor: str | None = None,
+    *,
+    message: str = "Confirme a tentativa ou consulte as demais opções antes de continuar.",
 ) -> DiagnosisResponse:
     return DiagnosisResponse(
         request_id=rid,
@@ -96,11 +101,7 @@ def selection(
         candidates=items,
         candidates_has_more=bool(cursor),
         candidates_next_cursor=cursor,
-        message=(
-            "Os dados informados divergem do registro. Confirme a tentativa antes de continuar."
-            if conflict
-            else "Confirme a tentativa ou consulte as demais opções antes de continuar."
-        ),
+        message=message,
     )
 
 
@@ -208,7 +209,9 @@ async def diagnose(
             or decision.occurred_at != items[0].occurred_at
         ):
             raise JavaFailure(500)
-    if contradicts(question, decision, now):
+    reading = read_amounts(question)
+    unreadable = body.attempt_id is not None and reading.unreadable_money
+    if unreadable or contradicts(question, decision, now, reading=reading):
         if decision.occurred_at is None or decision.amount_cents is None:
             return DiagnosisResponse(
                 request_id=request_id,
@@ -227,7 +230,12 @@ async def diagnose(
                     }
                 )
             ],
-            conflict=True,
+            message=(
+                "Não consegui interpretar o valor informado. Confirme a tentativa."
+                if unreadable
+                else "Os dados informados divergem do registro. "
+                "Confirme a tentativa antes de continuar."
+            ),
         )
     if on_decision and decision.occurred_at:
         on_decision(decision.occurred_at)

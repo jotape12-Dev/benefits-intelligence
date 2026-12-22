@@ -4,7 +4,7 @@ from uuid import UUID
 import pytest
 
 from app.domain.orchestrator import contradicts
-from app.domain.purchase_claims import purchase_amounts
+from app.domain.purchase_claims import purchase_amounts, read_amounts
 from app.domain.rules import Decision
 
 NOW = datetime(2026, 12, 14, tzinfo=UTC)
@@ -162,7 +162,9 @@ def test_thousands_as_one_amount(phrase: str, cents: int) -> None:
     ],
 )
 def test_no_partial_amount_from_ambiguous_thousands(phrase: str) -> None:
-    assert not list(purchase_amounts(f"A tentativa de {phrase} sumiu"))
+    question = f"A tentativa de {phrase} sumiu"
+    assert not list(purchase_amounts(question))
+    assert read_amounts(question).unreadable_money
 
 
 @pytest.mark.parametrize(
@@ -277,7 +279,9 @@ def test_unsafe_thousands_do_not_hide_another_explicit_purchase() -> None:
     ],
 )
 def test_unknown_number_word_does_not_leave_a_fragment(phrase: str) -> None:
-    assert list(purchase_amounts(f"Tentei pagar a compra de {phrase}")) == []
+    question = f"Tentei pagar a compra de {phrase}"
+    assert list(purchase_amounts(question)) == []
+    assert read_amounts(question).unreadable_money
 
 
 @pytest.mark.parametrize(
@@ -415,6 +419,7 @@ def test_clear_other_object_or_opinion(question: str) -> None:
 )
 def test_ambiguous_formats_and_exact_neighbors(ambiguous: str, complete: str, cents: int) -> None:
     assert list(purchase_amounts(f"Minha tentativa de {ambiguous}")) == []
+    assert read_amounts(f"Minha tentativa de {ambiguous}").unreadable_money
     assert list(purchase_amounts(f"Minha tentativa de {complete}")) == [cents]
     assert conflict(f"Minha tentativa de {complete}", cents + 1)
 
@@ -453,3 +458,17 @@ def test_names_and_short_questions(question: str, expected: bool) -> None:
 )
 def test_total_charge_and_relative_price(question: str, expected: bool) -> None:
     assert conflict(question, 8214) is expected
+
+
+@pytest.mark.parametrize(
+    "ambiguous",
+    [
+        "trinta e um reais, quarenta centavos",
+        "67 reais , 5 centavos",
+        "seis mil , trezentos reais",
+        "vinte mil ,seiscentos e doze reais",
+    ],
+)
+def test_no_fragments_across_ambiguous_comma(ambiguous: str) -> None:
+    assert list(purchase_amounts(ambiguous)) == []
+    assert list(purchase_amounts(f"{ambiguous}. Outra compra de R$ 17,40.")) == [1740]
