@@ -4,6 +4,7 @@ from uuid import UUID
 import pytest
 
 from app.domain.orchestrator import contradicts
+from app.domain.purchase_claims import purchase_amounts
 from app.domain.rules import Decision
 
 NOW = datetime(2026, 12, 14, tzinfo=UTC)
@@ -122,3 +123,131 @@ def test_only_purchase_amount(question: str, expected: bool) -> None:
 )
 def test_only_asserted_opposite_status(question: str, actual: str, expected: bool) -> None:
     assert conflict(question, 4215, actual) is expected
+
+
+@pytest.mark.parametrize(
+    ("phrase", "cents"),
+    [
+        ("mil reais e um centavo", 100001),
+        ("seis mil reais", 600000),
+        ("R$ 9 mil", 900000),
+        ("84 mil e 6 reais", 8400600),
+        ("trinta e dois mil e oitocentos reais", 3280000),
+        ("quatro mil trezentos e dezenove reais e sete centavos", 431907),
+        ("cem mil e doze reais", 10001200),
+        ("novecentos e noventa e nove mil novecentos e noventa e nove reais", 99999900),
+        ("R$ mil e três", 100300),
+    ],
+)
+def test_thousands_as_one_amount(phrase: str, cents: int) -> None:
+    assert list(purchase_amounts(f"Minha compra de {phrase} falhou")) == [cents]
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "R$ 5,7 mil",
+        "R$ 1.400 mil",
+        "três mil mil e nove reais",
+        "R$ 2 mil e 1300 reais",
+        "R$ 90 mil e meio",
+        "zero mil e trinta reais",
+        "um milhão e oito mil reais",
+        "mil e cento e duzentos reais",
+        "R$ 6mil",
+        "R$ 8mil e duzentos reais",
+        "R$ 48 mil e poucos",
+        "R$ 3 mil e e 14 reais",
+        "R$ 2 mil e dez centavos",
+    ],
+)
+def test_no_partial_amount_from_ambiguous_thousands(phrase: str) -> None:
+    assert not list(purchase_amounts(f"A tentativa de {phrase} sumiu"))
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        "Gastei uns R$ 62,00 no almoço",
+        "Paguei umas quarenta reais pelo lanche",
+        "Minha compra foi de cerca de 78 reais",
+        "Foram quase R$ 105",
+        "O caixa cobrou mais ou menos trinta reais",
+        "Aproximadamente R$ 4 mil",
+        "O total das três compras foi de R$ 145,80",
+        "Somando as tentativas deu 94 reais",
+        "A soma dos pagamentos ficou em R$ 59",
+        "No dia paguei R$ 73,20 ao todo",
+        "Foram R$ 230 no total",
+        "Cobraram 13 reais a mais",
+        "Vieram R$ 6,90 a menos",
+        "Dividi em quatro vezes de R$ 15",
+        "A última parcela foi de trinta e cinco reais",
+        "Passei em 3x de R$ 18,25",
+        "Entreguei uma nota de cinquenta reais",
+        "Recebi R$ 7 de troco",
+        "Cada unidade custou R$ 18",
+        "As caixas custavam R$ 14 cada",
+        "Levei itens de 19 reais",
+        "A taxa de embalagem era de R$ 2,15",
+        "Paguei R$ 3,20 pela embalagem",
+        "Os pagamentos juntos deram R$ 112,90",
+        "Gastei R$ 113 em três compras",
+        "Cobraram R$ 21 por item",
+    ],
+)
+def test_indirect_amounts_do_not_identify_a_purchase(description: str) -> None:
+    assert not conflict(description, 3912)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "A parcela foi de R$ 21, mas a compra de R$ 63 foi negada",
+        "A compra de 92,31 tinha uma taxa de embalagem de R$ 1",
+        "Recebi R$ 5 de troco. A tentativa de cinquenta reais aparece?",
+        "Estimei uns 60 reais e paguei R$ 57,10",
+        "A soma deu R$ 128, mas a compra foi de R$ 43",
+    ],
+)
+def test_indirect_amount_does_not_hide_a_conflict(question: str) -> None:
+    assert conflict(question, 3912)
+
+
+@pytest.mark.parametrize(
+    ("question", "status"),
+    [
+        ("O mercado recusou o voucher", "APPROVED"),
+        ("A atendente rejeitou minha devolução", "APPROVED"),
+        ("O banco negou meu financiamento", "APPROVED"),
+        ("A loja recusou meu pedido de troca", "APPROVED"),
+        ("A compra foi normal mas negaram meu desconto", "APPROVED"),
+        ("Meu cadastro foi aprovado", "DECLINED"),
+        ("O cupom da compra foi rejeitado", "APPROVED"),
+        ("Imaginava que a transação foi aprovada", "DECLINED"),
+        ("Pensei que o pagamento tinha sido recusado", "APPROVED"),
+        ("Achei que aprovaram meu cartão", "DECLINED"),
+        ("O pagamento dele foi recusado", "APPROVED"),
+        ("A compra da minha irmã foi aprovada", "DECLINED"),
+        ("Recusaram o cartão dela", "APPROVED"),
+        ("Ela falou que o pagamento foi recusado", "APPROVED"),
+        ("Meu vizinho teve a compra negada", "APPROVED"),
+        ("O cartão da Laura foi recusado", "APPROVED"),
+        ("A devolução da minha compra foi negada", "APPROVED"),
+        ("Eu acreditava que meu pagamento foi aprovado", "DECLINED"),
+    ],
+)
+def test_opinion_or_unrelated_status(question: str, status: str) -> None:
+    assert not conflict(question, 3912, status)
+
+
+@pytest.mark.parametrize(
+    ("phrase", "expected"),
+    [("mil", 100000), ("oito mil", 800000), ("quarenta e dois mil e seiscentos", 4260000)],
+)
+def test_isolated_thousands(phrase: str, expected: int) -> None:
+    assert list(purchase_amounts(phrase)) == [expected]
+
+
+def test_unsafe_thousands_do_not_hide_another_explicit_purchase() -> None:
+    assert list(purchase_amounts("R$ 7,5 mil de limite. Minha compra foi de R$ 184.")) == [18400]
