@@ -65,9 +65,12 @@ _WEAK = r"(?:\s+(?:[ée]|eh|is|vale|seria|fica|igual(?: a)?))?(?:\s+(?:a|o|um|um
 _DURATION = r"\d+(?:[.,]\d+)?(?:s|seg|segundos?|min|mins|minutos?|h|hs|horas?|d|dias?)\b"
 _VALUE = rf"(?<![\w,./])(?!{_DURATION})(?=[^\s]*\d)[\w@#$%&*!+.\-]{{4,}}(?<![.])(?![,./]?\d)"
 
+# Finalidade curta antes de atribuição explícita. Não atravessar pontuação
+# nem ampliar conectores fracos de perguntas sobre o uso da credencial.
+_PURPOSE = r"(?:\s+(?:para|pra)(?:\s+[^\W\d_]+){1,4})?"
 _KEYED = re.compile(
     r"\bbearer\s+[\w.~/+=-]+"
-    rf"|\b{_KEY}{_FILL}\s*[:=]\s*\S+"
+    rf"|\b{_KEY}{_FILL}{_PURPOSE}\s*[:=]\s*\S+"
     rf"|\b{_KEY}{_FILL}{_WEAK}\s+['\"“”‘’]\S+?['\"“”‘’]"
     rf"|\b{_KEY}{_FILL}{_WEAK}\s+{_VALUE}"
     rf"|\b{_KEY}{_FILL}\s*[,;]\s*{_VALUE}"
