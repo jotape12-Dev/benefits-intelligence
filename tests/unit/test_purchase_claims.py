@@ -472,3 +472,54 @@ def test_total_charge_and_relative_price(question: str, expected: bool) -> None:
 def test_no_fragments_across_ambiguous_comma(ambiguous: str) -> None:
     assert list(purchase_amounts(ambiguous)) == []
     assert list(purchase_amounts(f"{ambiguous}. Outra compra de R$ 17,40.")) == [1740]
+
+
+@pytest.mark.parametrize("actual", ["PENDING_CONFIRMATION", "EXPIRED", "EXHAUSTED"])
+def test_unfinished_confirmation(actual: str) -> None:
+    assert conflict("Aprovaram o cartão.", 6791, actual)
+    assert conflict("A tentativa foi negada.", 6791, actual)
+    assert not conflict("O pagamento foi aprovado?", 6791, actual)
+    assert not conflict("Negaram meu cupom.", 6791, actual)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Estornaram o pagamento", "O estorno foi concluído", "O estorno já caiu", "Compra estornada"],
+)
+def test_completed_reversal(text: str) -> None:
+    assert conflict(text, 6791, "APPROVED")
+    assert not conflict(text, 6791, "REVERSED")
+    assert not conflict(text, 6791, "UNKNOWN")
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["O estorno caiu?", "Pedi o estorno", "O estorno não caiu", "Talvez tenha sido estornada"],
+)
+def test_unconfirmed_reversal(text: str) -> None:
+    assert not conflict(text, 6791, "APPROVED")
+
+
+@pytest.mark.parametrize(
+    ("text", "cents"),
+    [
+        ("Negaram meus 67,91", 6791),
+        ("Aprovou trinta e quatro reais e oito centavos", 3408),
+        ("Paguei R$ 64.3", 6430),
+        ("Minha tentativa de R$29.17 falhou", 2917),
+    ],
+)
+def test_exact_purchase_and_neighbor(text: str, cents: int) -> None:
+    reading = read_amounts(text)
+    assert reading.values == [cents] and not reading.unreadable_money
+    assert conflict(text, cents + 1, "UNKNOWN")
+    assert not conflict(text, cents, "UNKNOWN")
+
+
+@pytest.mark.parametrize(
+    "amount",
+    ["R$ 34.5.9", "R$ 81.9999", "R$ 6.31,9", "R$ 4.9/2", "R$ 3.2 centavos", "Taxa de R$ 2.7"],
+)
+def test_invalid_grouping_remains_unreadable(amount: str) -> None:
+    reading = read_amounts(amount)
+    assert reading.unreadable_money and not reading.values

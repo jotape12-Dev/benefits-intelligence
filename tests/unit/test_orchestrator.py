@@ -264,6 +264,11 @@ def test_purchase_amount(java: FakeJavaClient, text: str, outcome: str) -> None:
 @pytest.mark.parametrize(
     ("question", "status", "outcome"),
     [
+        ("A loja aprovou o pagamento.", "EXPIRED", "NEEDS_SELECTION"),
+        ("Negaram o cartão no caixa.", "PENDING_CONFIRMATION", "NEEDS_SELECTION"),
+        ("Meu pagamento foi estornado.", "APPROVED", "NEEDS_SELECTION"),
+        ("O estorno de R$ 56,03 já entrou.", "APPROVED", "NEEDS_SELECTION"),
+        ("Por que rejeitaram meus 61,27?", "DECLINED", "NEEDS_SELECTION"),
         ("A tentativa de 56 reais e 3 centavo falhou", "DECLINED", "EXPLAINED"),
         ("Por que a compra de 56,30 não passou?", "DECLINED", "NEEDS_SELECTION"),
         ("Quero entender os 56,04", "APPROVED", "NEEDS_SELECTION"),
@@ -294,6 +299,9 @@ def test_explicit_attempt_claims(
 @pytest.mark.parametrize(
     "question",
     [
+        "Saldo de R$ 3 417,52",
+        "Taxa de R$ 6,147",
+        "O caixa exibiu quarenta e seis reais.",
         "A compra de R$ 8 200,00 foi aceita?",
         "Falo do pagamento de R$ 82,032",
         "A compra de 5 800 reais não apareceu",
