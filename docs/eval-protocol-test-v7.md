@@ -3,7 +3,7 @@
 Autor do protocolo e dos casos: Agente Trilho (IA). Base: `main@ced56a4`. Data: 2026-12-21.
 Status: **executado uma única vez em 22/12/2026, no commit `a82fc03`. NÃO APROVADO. Conjunto gasto (§8).** O resultado está no [veredito](../evals/results/test-v7-a82fc03/VERDICT.md).
 
-> O texto abaixo é o protocolo escrito antes da execução. Metas, denominadores, hashes e regras não foram alterados depois dela. O código de decisão mudou, em parte a partir de falhas destes casos: o veredito declara isso como possível desvio do §9. O futuro usado nas seções seguintes é o da redação original.
+> O texto abaixo é o protocolo escrito antes da execução. Metas, denominadores, hashes e regras não foram alterados depois dela. O código de decisão mudou, em parte a partir de falhas destes casos: isso foi um desvio do §9 ([D26](decisions-m0.md)). O futuro usado nas seções seguintes é o da redação original.
 
 ## 1. Por que um test-v7
 
