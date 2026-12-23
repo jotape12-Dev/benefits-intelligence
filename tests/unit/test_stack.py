@@ -99,3 +99,39 @@ def test_api_container_can_name_the_docker_host() -> None:
     # Só o Docker Desktop resolve este nome sozinho. Sem isso, live cai para regras no Colima.
     api = yaml.safe_load(Path("compose.yaml").read_text())["services"]["api"]
     assert "host.docker.internal:host-gateway" in api["extra_hosts"]
+
+
+def test_integrated_api_waits_for_both_dependencies() -> None:
+    services = yaml.safe_load(Path("compose.yaml").read_text())["services"]
+    for dependency in ("db", "beneficios-api"):
+        assert services["api"]["depends_on"][dependency]["condition"] == "service_healthy"
+    assert services["beneficios-api"]["ports"] == ["127.0.0.1:${JAVA_PORT:-18080}:8080"]
+
+
+@pytest.mark.parametrize(
+    ("target", "override", "expected"),
+    [("demo", None, ""), ("demo-ios", None, "8080"), ("demo-ios", "19081", "19081")],
+)
+def test_demo_java_port(tmp_path: Path, target: str, override: str | None, expected: str) -> None:
+    import os
+    import subprocess
+
+    # Intercepta o bootstrap antes de qualquer clone ou abertura de porta.
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts/demo_local.py").write_text(
+        "import os\nprint(os.getenv('JAVA_PORT', ''))\n"
+    )
+    env = os.environ.copy()
+    for name in ("JAVA_PORT", "MAKEFLAGS", "MAKEOVERRIDES", "MFLAGS"):
+        env.pop(name, None)
+    if override:
+        env["JAVA_PORT"] = override
+    result = subprocess.run(
+        ["make", "-s", "-f", str(Path("Makefile").resolve()), target],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.splitlines()[-1] == expected

@@ -43,6 +43,7 @@ services:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/v3/api-docs"]
       interval: 3s
       timeout: 5s
+      start_period: 120s
       retries: 30
   db:
     image: pgvector/pgvector:0.8.1-pg16@sha256:33198da2828a14c30348d2ccb4750833d5ed9a44c88d840a0e523d7417120337
@@ -66,6 +67,8 @@ services:
       - "host.docker.internal:host-gateway"
     depends_on:
       db:
+        condition: service_healthy
+      beneficios-api:
         condition: service_healthy
     secrets: [db_password, ops_token]
     ports:
