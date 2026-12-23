@@ -49,9 +49,10 @@ test-db:
 	@test -x $(PY) || { echo "Execute make install." >&2; exit 1; }
 	$(PY) -m scripts.test_db
 
-# Mutação de fixture e de fonte no ambiente de teste; salva resultado agregado.
+# Mutação do leitor Java (sem Docker) e, em seguida, de fixture e de fonte; esta salva resultado.
 mutation-check:
 	@test -x $(PY) || { echo "Execute make install." >&2; exit 1; }
+	$(PY) -m evals.reader_mutation_check
 	$(PY) -m evals.mutation_fixture_check
 
 # Tudo o que roda sem Java, sem Ollama e sem rede além do Docker.
