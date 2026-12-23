@@ -92,4 +92,4 @@ A QA também apontou fronteira tênue entre regulamento e fora de escopo em BI-E
 
 O código mudou nos PRs #5 a #13. Parte das mudanças responde a falhas vistas neste conjunto. **Nenhuma melhora está comprovada.** Medições posteriores sobre estes mesmos casos são diagnóstico, não prova. Comprovar exige um test-v8, com casos novos.
 
-O [protocolo](../../../docs/eval-protocol-test-v7.md) (§9) lista "o código de decisão ajustado com base nestes casos" entre o que não pode mudar em nenhum momento, e o §8 permite usar o conjunto gasto como material de desenvolvimento. Os dois trechos não se conciliam sozinhos, e não há decisão registrada que resolva isso. Fica declarado como **possível desvio do protocolo**.
+O [protocolo](../../../docs/eval-protocol-test-v7.md) (§9) lista "o código de decisão ajustado com base nestes casos" entre o que não pode mudar em nenhum momento, e o §8 permite usar o conjunto gasto como material de desenvolvimento. Os dois trechos estão em tensão. O dono do produto decidiu tratar o ajuste, feito nos PRs #5 a #9, como **desvio do protocolo** ([D26](../../../docs/decisions-m0.md)). O resultado acima não muda, porque foi medido antes dele.
