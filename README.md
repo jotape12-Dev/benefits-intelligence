@@ -46,6 +46,30 @@ O [test-v6](evals/results/test-v6-899c56e/VERDICT.md), de 16/12/2026, mediu uma 
 
 Testado em macOS; Linux não verificado. Use Python 3.15, JDK 17, Git, Make, Docker e Compose v2 ou superior com `up --wait`. A instalação inicial requer rede. Máquina sem caches e execução completa do bootstrap em Python 3.9 não foram testadas; em 3.9, verificou-se apenas `--help`.
 
+### Usar o iOS, o Java e o BI juntos
+
+O iOS Debug precisa entrar no **mesmo Java** que o BI consulta. O comando abaixo sobe os dois serviços e os bancos, prepara as compras fictícias e verifica a integração. O app roda pelo Xcode em um simulador de iPhone no mesmo Mac.
+
+1. Instale também Xcode e XcodeGen. Deixe livres as portas 8080 e 18000. O BI já obtém e compila o [Java](https://github.com/jotape12-Dev/beneficios-api). Se você iniciou uma API separada, encerre a sua instância antes de começar. Dois servidores podem ter usuários iguais e sessões incompatíveis.
+2. Na raiz deste repositório, em um checkout novo, execute
+
+   ```sh
+   make demo-ios
+   ```
+
+   Aguarde a mensagem `Demo conferida`. O Java atende em `localhost:8080` e o BI em `localhost:18000`, os padrões do [Debug do app](https://github.com/jotape12-Dev/beneficios-ios/blob/main/Config/Debug.xcconfig). O Compose aguarda o banco do BI e o Java ficarem saudáveis antes de iniciar a API Python. O Java tem 120 segundos de tolerância inicial a falhas de saúde. A espera pela prontidão da stack tem limite de 300 segundos, além da preparação e das verificações da demo.
+3. Em outro terminal, na raiz do [beneficios-ios](https://github.com/jotape12-Dev/beneficios-ios), execute `xcodegen generate` e `open BeneficiosApp.xcodeproj`. Selecione o esquema **BeneficiosApp**, a configuração **Debug** e um simulador de iPhone. Execute o app.
+4. Entre com `colaborador.demo@example.invalid` e a senha pública de teste `password`. Se já havia uma sessão de outro Java, saia e entre novamente. Em **Minha carteira → Tentativas recentes**, abra uma recusa de R$ 82,00 e toque em **Entender esta compra**. Há duas recusas desse valor, uma por saldo e outra por categoria.
+5. Na recusa por categoria, abra **Ver alternativas próximas**, digite **Bairro Aurora** por extenso e toque em **Buscar**. O catálogo fictício é separado dos estabelecimentos do Java.
+6. Para ver a fila simulada, abra [o painel local](http://127.0.0.1:18000/ops). Abra `.local/ops_token` no checkout do BI com um editor local e cole o conteúdo em **Token operacional**. Guarde esse valor fora de logs, capturas e commits. O painel usa um token próprio, separado da sessão do colaborador.
+7. Ao terminar, rode `make down` no BI. Os volumes são preservados. Para repetir a demonstração com dados novos, use outro checkout, sobretudo se já fez compras ou se a pendência de demonstração venceu.
+
+**Portas alternativas.** Se as portas estiverem ocupadas, use, por exemplo, `JAVA_PORT=19080 API_PORT=19000 make demo-ios`. Nesse caso, ajuste localmente as portas de `API_BASE_URL` e `DIAGNOSIS_BASE_URL` no Debug do app e use o painel na porta escolhida para o BI. Se estiver usando apenas a demo HTTP, `make demo` mantém Java em 18080 e BI em 18000.
+
+**Compose sem plugin.** Se `docker compose version` falhar, confira `docker-compose version` e `docker-compose up --help`. A demo detecta também o executável `docker-compose` no PATH. Use versão 2 ou superior com `--wait` e `--wait-timeout`. Nos comandos manuais, substitua `docker compose` por `docker-compose`.
+
+### Demo HTTP sem o app
+
 Na raiz do BI, execute
 
 ```sh
@@ -58,7 +82,7 @@ O Java usado é a revisão da **main** `42f0ddb1ae07a419483434d73e6969671740432f
 
 O detector continua fixado em `6faa597fc39b5284b1c95e821df2cea4f6921c92`. Se o objeto não existir no checkout, o comando o busca no repositório público em `.local/detector.git`. Assim, clone raso ou código extraído sem histórico Git também podem iniciar a demo, com rede disponível na preparação. Os clones auxiliares, dependências e arquivos locais ficam ignorados pelo Git.
 
-Com o limite padrão de **10 requisições por minuto**, a verificação pode receber HTTP 429 e aguardar 60 segundos. Abra o [painel local](http://127.0.0.1:18000/ops) e siga o [roteiro](docs/demo-m6.md). Ao terminar
+Com o limite padrão de **10 requisições por minuto**, a verificação pode receber HTTP 429 e aguardar 60 segundos. Abra o [painel local](http://127.0.0.1:18000/ops), use o token de `.local/ops_token` e siga o [roteiro](docs/demo-m6.md). Ao terminar
 
 ```sh
 python3 scripts/demo_local.py --down

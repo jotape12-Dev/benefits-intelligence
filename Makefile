@@ -27,11 +27,12 @@ compose-check:
 
 .PHONY: up-python
 up-python: compose-check .local/db_password .local/ops_token
-	STACK_HEALTH_PATH=live $(STACK) up --build --wait --wait-timeout 90 db api
+	$(STACK) up --wait --wait-timeout 90 db
+	STACK_HEALTH_PATH=live $(STACK) up --no-deps --build --wait --wait-timeout 90 api
 
 up: compose-check .local/db_password .local/ops_token
 	$(PY) -m scripts.build_java
-	STACK_JAVA_ENABLED=true $(STACK) up --build --wait --wait-timeout 90
+	STACK_JAVA_ENABLED=true $(STACK) up --build --wait --wait-timeout 300
 
 down: compose-check
 	$(STACK) down
@@ -72,7 +73,7 @@ demo-full: compose-check .local/db_password .local/ops_token
 	@test -x $(PY) || { echo "Execute make install." >&2; exit 1; }
 	sh scripts/prepare_ops.sh
 	$(PY) -m scripts.build_java
-	ENABLE_MERCHANTS=true ENABLE_STREAMING=true OPS_ALERTS_FILE=/ops-input/m6.jsonl STACK_JAVA_ENABLED=true $(STACK) up --build --wait --wait-timeout 90
+	ENABLE_MERCHANTS=true ENABLE_STREAMING=true OPS_ALERTS_FILE=/ops-input/m6.jsonl STACK_JAVA_ENABLED=true $(STACK) up --build --wait --wait-timeout 300
 	@$(PY) -m scripts.scenarios seed "$$($(STACK) port beneficios-api 8080)" "$$($(STACK) port api 8000)"
 	@$(PY) -m scripts.scenarios demo "$$($(STACK) port beneficios-api 8080)" "$$($(STACK) port api 8000)"
 	@$(PY) -m scripts.demo_ops before "$$($(STACK) port beneficios-api 8080)" "$$($(STACK) port api 8000)"
@@ -81,7 +82,8 @@ demo-full: compose-check .local/db_password .local/ops_token
 demo-ops: compose-check
 	@$(PY) -m scripts.demo_ops "$(PHASE)" "$$($(STACK) port beneficios-api 8080)" "$$($(STACK) port api 8000)"
 
-.PHONY: demo demo-local
-demo demo-local:
+.PHONY: demo demo-local demo-ios
+demo-ios: export JAVA_PORT ?= 8080
+demo demo-local demo-ios:
 	@command -v python3 >/dev/null 2>&1 || { echo "Falta python3. Instale Python 3.15 com venv/pip e inclua-o no PATH." >&2; exit 1; }
 	python3 scripts/demo_local.py
