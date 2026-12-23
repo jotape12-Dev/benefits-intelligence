@@ -1,6 +1,6 @@
 # Benefits Intelligence
 
-> **NÃO APROVADO no test-v7.** A fidelidade financeira ficou em 17/23 nas três variantes. Uma credencial fictícia chegou ao modelo local. As mudanças posteriores ainda não têm melhora comprovada. [Resultados, falhas e limites](#resultado-do-test-v7-não-aprovado).
+> **NÃO APROVADO no test-v7.** A fidelidade financeira ficou em 17/23 nas três variantes. Uma credencial fictícia chegou ao modelo local. C também ficou abaixo das metas de abstenção (22/28), Hit@3 agregado (30/47) e Macro-F1 (0,747). As mudanças posteriores ainda não têm melhora comprovada. [Resultados, falhas e limites](#resultado-do-test-v7-não-aprovado).
 
 **Por que meu cartão foi recusado se tenho saldo e a compra nem aparece no extrato?** Uma recusa não gera débito. O saldo também pode ter mudado desde a tentativa. O [app iOS](https://github.com/jotape12-Dev/beneficios-ios) permite selecionar a compra, e o Benefits Intelligence (BI) consulta o registro do [serviço Java](https://github.com/jotape12-Dev/beneficios-api) para explicar o que aconteceu naquele instante.
 
@@ -23,6 +23,7 @@ flowchart TB
         busca --> opcoes["iOS · alternativas próximas"]
         sinais["Atividade e relatos sintéticos"] --> fila["BI · alertas"]
         fila --> painel["Painel /ops · revisão humana"]
+        fila --> busca
     end
 ```
 
@@ -33,7 +34,7 @@ A demo executa o Java local com compras fictícias. As lojas sugeridas vêm de u
 | Pergunta | Resposta |
 |---|---|
 | O que roda por padrão? | Regras explicam a decisão e a busca textual encontra trechos do regulamento. O modo `rules` dispensa o modelo. |
-| O que o modelo local pode fazer? | No [modo opcional](#como-ligar-o-modelo-local), classificar a intenção, ajudar na busca semântica e, se habilitado, reformular a explicação. |
+| O que o modelo local pode fazer? | No [modo opcional](#como-ligar-o-modelo-local), classificar a intenção, ajudar na busca semântica e, se habilitado, escolher a redação entre frases pré-aprovadas. |
 | O que fica fora do assistente? | Autorizar ou recusar compras, movimentar saldo, confirmar pagamentos e executar estornos. O rascunho para atendimento fica para o usuário revisar ou descartar. |
 | O que não foi medido? | A utilidade para usuários em avaliação formal e a qualidade da versão atual em um novo teste independente. A checagem automática de citações não avaliou se cada trecho sustenta a resposta. |
 
