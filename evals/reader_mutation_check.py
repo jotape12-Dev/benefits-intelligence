@@ -98,6 +98,48 @@ MUTATIONS: dict[str, tuple[str, str, str]] = {
         'CATEGORY.get(self.accepted_category, "refeição")',
     ),
     "divergência sem aviso": (READER, "    if count:\n", "    if False:\n"),
+    "aviso ignora motivo novo em evento": (
+        READER,
+        "_unrecognized(e.reason_code) for e in self.events",
+        "False for _ in self.events",
+    ),
+    "saldo aceito fora da decisão": (READER, ' or event.type != "DECIDED"', ""),
+    "projeção de qualquer estado": (
+        READER,
+        "self.status != Status.EXPIRED\n                or ",
+        "",
+    ),
+    "projeção sobre qualquer evento": (
+        READER,
+        "or event.status != Status.PENDING_CONFIRMATION\n",
+        "\n",
+    ),
+    "projeção antes do prazo": (READER, "or self.pending_expires_at > self.as_of\n", "\n"),
+    "projeção sem prazo": (
+        READER,
+        "or not self.pending_expires_at\n                or self.pending_expires_at >",
+        "or (self.pending_expires_at or self.as_of) >",
+    ),
+    "estado de evento livre": (
+        READER,
+        "    ]\n    status: Status\n",
+        "    ]\n    status: str\n",
+    ),
+    "loja sem formato": (READER, "merchant_id: UUID", "merchant_id: str"),
+    "id de evento sem formato": (READER, "event_id: UUID", "event_id: str"),
+    "sequência convertida": (READER, "sequence: StrictInt", "sequence: int"),
+    "versão convertida": (READER, "version: StrictInt", "version: int"),
+    "registro do evento sem fuso": (READER, "recorded_at: AwareDatetime", "recorded_at: datetime"),
+    "leitura da página sem fuso": (
+        READER,
+        "max_length=50)\n    as_of: AwareDatetime",
+        "max_length=50)\n    as_of: datetime",
+    ),
+    "cursor sem limite": (
+        READER,
+        "next_cursor: str | None = Field(min_length=1, max_length=200)",
+        "next_cursor: str | None",
+    ),
     "estado afirmado com motivo novo": (
         RULES,
         "decision.reason_unrecognized and status != Status.DECLINED",

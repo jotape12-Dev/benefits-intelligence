@@ -182,6 +182,16 @@ def test_one_new_item_does_not_take_the_page_down(caplog: pytest.LogCaptureFixtu
     assert not any(s in caplog.text for s in (NEW_REASON, NEW_CATEGORY, TOKEN))
 
 
+def test_new_reason_only_in_the_confirmation_event_warns(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    value = detail("pendenteSemSaldoNaConfirmacao")
+    value["events"][-1]["reasonCode"] = NEW_REASON
+    with caplog.at_level(logging.WARNING):
+        read(value)
+    assert "1 tentativa(s)" in caplog.text and NEW_REASON not in caplog.text
+
+
 def test_known_payload_does_not_warn(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.WARNING):
         read_page(listing())
@@ -225,6 +235,8 @@ ITEM_FAULTS: dict[str, Change] = {
     "categoria ausente": lambda v: v.pop("walletCategory"),
     "categoria nula": lambda v: v.update(acceptedCategory=None),
     "categoria em texto livre": lambda v: v.update(walletCategory="vale novo"),
+    "loja inválida": lambda v: v.update(merchantId="loja"),
+    "versão em texto": lambda v: v.update(version="1"),
     "versão zero": lambda v: v.update(version=0),
 }
 
@@ -285,6 +297,34 @@ DETAIL_FAULTS: dict[str, tuple[str, Change]] = {
     "saldo ausente": ("recusaSaldo", lambda v: v.pop("availableCentsAtDecision")),
     "saldo com motivo novo": ("recusaSaldo", lambda v: set_reason(v, NEW_REASON)),
     "saldo com outro motivo": ("recusaSaldo", lambda v: set_reason(v, "CATEGORY_MISMATCH")),
+    "saldo fora da decisão": (
+        "recusaSaldo",
+        lambda v: v["events"][-1].update(type="PENDING_CREATED"),
+    ),
+    "sequência em texto": ("recusaCategoria", lambda v: v["events"][0].update(sequence="1")),
+    "evento sem fuso": (
+        "recusaCategoria",
+        lambda v: v["events"][0].update(occurredAt="2026-12-15T12:00:00"),
+    ),
+    "registro do evento sem fuso": (
+        "recusaCategoria",
+        lambda v: v["events"][0].update(recordedAt="2026-12-15T12:00:00"),
+    ),
+    "id de evento inválido": ("recusaCategoria", lambda v: v["events"][0].update(eventId="1")),
+    "leitura sem fuso": ("recusaCategoria", lambda v: v.update(asOf="2026-12-15T12:00:00")),
+    "projeção de outro estado": ("expiradaProjetada", lambda v: v.update(status="DECLINED")),
+    "projeção sobre evento não pendente": (
+        "expiradaProjetada",
+        lambda v: v["events"][-1].update(status="APPROVED"),
+    ),
+    "projeção antes do prazo": (
+        "expiradaProjetada",
+        lambda v: v.update(pendingExpiresAt="2099-01-01T00:00:00Z"),
+    ),
+    "confirmação com estado novo": (
+        "pendenteSemSaldoNaConfirmacao",
+        lambda v: v["events"][-1].update(status="NOVO_ESTADO"),
+    ),
     "origem nova": ("recusaCategoria", lambda v: v.update(statusSource="NOVA_ORIGEM")),
     "projeção com motivo novo": ("expiradaProjetada", lambda v: v.update(reasonCode=NEW_REASON)),
     "projeção sem prazo": ("expiradaProjetada", lambda v: v.update(pendingExpiresAt=None)),
@@ -324,6 +364,15 @@ def test_new_reason_does_not_relax_identity() -> None:
     set_reason(value, NEW_REASON)
     with pytest.raises(JavaFailure):
         read(value, str(UUID(int=1)))
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("asOf", "2026-12-15T12:00:00"), ("nextCursor", ""), ("nextCursor", "x" * 201)],
+)
+def test_strict_page(field: str, value: str) -> None:
+    with pytest.raises(JavaFailure):
+        read_page(listing() | {field: value})
 
 
 def test_page_never_exceeds_the_requested_limit() -> None:

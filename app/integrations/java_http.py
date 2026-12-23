@@ -138,15 +138,14 @@ class Detail(Summary):
         ):
             raise ValueError
         last = self.events[-1]
-        failure = None
+        failure: Reason | None = None
         unrecognized = _unrecognized(self.reason_code)
         if self.status == Status.PENDING_CONFIRMATION and last != event:
+            # Se o último evento não é o decisivo, ele é uma das duas falhas filtradas acima.
             failure = {
                 "CONFIRMATION_DECLINED": Reason.INSUFFICIENT_FUNDS,
                 "CONFIRMATION_FAILED": Reason.CONFIRMATION_CODE_INVALID,
-            }.get(last.type)
-            if not failure:
-                raise ValueError
+            }[last.type]
             if _unrecognized(last.reason_code):
                 failure, unrecognized = None, True
             elif last.reason_code != failure:
