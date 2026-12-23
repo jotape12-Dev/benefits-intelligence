@@ -1,18 +1,70 @@
 # Benefits Intelligence
 
-**Por que meu cartão de benefícios foi recusado se a compra nem aparece no extrato?** O [Java](https://github.com/jotape12-Dev/beneficios-api) registra a tentativa. O serviço em FastAPI consulta o evento como titular, explica a decisão e cita o regulamento. O [app iOS](https://github.com/jotape12-Dev/beneficios-ios) mostra a resposta e alternativas por bairro.
+> **NÃO APROVADO no test-v7.** A fidelidade financeira ficou em 17/23 nas três variantes. Uma credencial fictícia chegou ao modelo local. C também ficou abaixo das metas de abstenção (22/28), Hit@3 agregado (30/47) e Macro-F1 (0,747). As mudanças posteriores ainda não têm melhora comprovada. [Resultados, falhas e limites](#resultado-do-test-v7-não-aprovado).
+
+**Por que meu cartão foi recusado se tenho saldo e a compra nem aparece no extrato?** Uma recusa não gera débito. O saldo também pode ter mudado desde a tentativa. O [app iOS](https://github.com/jotape12-Dev/beneficios-ios) permite selecionar a compra, e o Benefits Intelligence (BI) consulta o registro do [serviço Java](https://github.com/jotape12-Dev/beneficios-api) para explicar o que aconteceu naquele instante.
+
+[Rodar a demo local](#demo-local-sem-serviço-pago) · [Ver três respostas](#três-respostas-da-demo) · [Consultar as rotas](HANDOFF_BENEFITS_INTELLIGENCE.md)
+
+## De onde vem cada resposta
+
+```mermaid
+flowchart TB
+    subgraph integrada["Compra e diagnóstico · integração local"]
+        ios["App iOS"] -->|Login, compra e extrato| java["Java · beneficios-api"]
+        ios -->|Pergunta e tentativa escolhida| bi["BI · FastAPI"]
+        bi -->|Consulta autorizada do titular| java
+        java -->|Decisão registrada| bi
+        normas["Regulamento fictício"] --> bi
+        bi -->|Explicação e fontes| ios
+    end
+    subgraph simulada["Alternativas e operação · dados simulados"]
+        lojas["Catálogo fictício"] --> busca["BI · busca por bairro"]
+        busca --> opcoes["iOS · alternativas próximas"]
+        sinais["Atividade e relatos sintéticos"] --> fila["BI · alertas"]
+        fila --> painel["Painel /ops · revisão humana"]
+        fila --> busca
+    end
+```
+
+A demo executa o Java local com compras fictícias. As lojas sugeridas vêm de um [catálogo separado](fixtures/m5/units.json). Uma compra no Java não alimenta o painel, e revisar um alerta não muda a aceitação do cartão.
+
+## O que a IA faz e onde estão os limites
+
+| Pergunta | Resposta |
+|---|---|
+| O que roda por padrão? | Regras explicam a decisão e a busca textual encontra trechos do regulamento. O modo `rules` dispensa o modelo. |
+| O que o modelo local pode fazer? | No [modo opcional](#como-ligar-o-modelo-local), classificar a intenção, ajudar na busca semântica e, se habilitado, escolher a redação entre frases pré-aprovadas. |
+| O que fica fora do assistente? | Autorizar ou recusar compras, movimentar saldo, confirmar pagamentos e executar estornos. O rascunho para atendimento fica para o usuário revisar ou descartar. |
+| O que não foi medido? | A utilidade para usuários em avaliação formal e a qualidade da versão atual em um novo teste independente. A checagem automática de citações não avaliou se cada trecho sustenta a resposta. |
+
+## Três respostas da demo
+
+Consultas a `POST /v1/diagnoses` no modo `rules`, com o [cenário público de demonstração](scripts/scenarios.py), Java local `42f0ddb` e lógica do BI em `d02e22f`. As três respostas vieram sem chamadas a modelo. São exemplos de execução, sem valor de avaliação.
+
+**1. Recusa explicada.** Na tentativa de R$ 82,00 recusada por saldo, o colaborador pergunta “O que aconteceu com a compra?”.
+
+> A compra de R$ 82,00 foi recusada por saldo insuficiente na carteira naquele momento. Saldo na decisão: R$ 24,00.
+
+A resposta usa a decisão registrada e cita a [seção 1.1 sobre saldo](fixtures/policies/beneficios-demo_v1_s1.1_saldo.md). O crédito posterior não muda o motivo da recusa.
+
+**2. Regulamento com citação.** Sem selecionar compra, o colaborador pergunta “Quais são as regras para estorno de compra aprovada?”. A primeira frase da resposta é
+
+> Conforme beneficios-demo v1 §4.1: Uma compra já aprovada e debitada pode ser estornada pelo estabelecimento no fluxo autorizado da plataforma, gerando um lançamento de estorno (`ESTORNO`) vinculado ao identificador da compra original no livro-razão imutável.
+
+A [seção 4.1 do regulamento](fixtures/policies/beneficios-demo_v1_s4.1_estorno.md) descreve a regra geral. A consulta não verifica um estorno específico.
+
+**3. Quando o serviço não sabe.** Com o filtro de R$ 81,01 na data das tentativas da demo, a pergunta é “O que aconteceu com a compra?”.
+
+> Nenhuma tentativa correspondente foi encontrada na consulta.
+
+O resultado `INSUFFICIENT_EVIDENCE` oferece um rascunho para atendimento com a pergunta “O atendimento pode verificar a tentativa relatada?”.
 
 ![Recusa por saldo, seleção da tentativa e busca de alternativas no simulador iOS e na demo HTTP](docs/evidence/demo.gif)
 
-[Repositório público do BI](https://github.com/jotape12-Dev/benefits-intelligence) · [PR #1 do Java](https://github.com/jotape12-Dev/beneficios-api/pull/1) · [PR #1 do iOS](https://github.com/jotape12-Dev/beneficios-ios/pull/1)
+Capturas do simulador iOS (`36e59f2`, M7) e da demo local. O mapa não exibe pinos individuais. Todos os dados são fictícios.
 
-Capturas do simulador iOS (`36e59f2`, M7) e da demo local. Todos os dados são fictícios.
-
-## O que funciona e onde falha
-
-- **M0–M4** · Diagnóstico integrado ao Java. O modelo local classifica a intenção. Regras determinísticas explicam a decisão financeira. **M4 não aprovado.** No teste mais recente (v7), a fidelidade bloqueou as três variantes, e C também falhou em abstenção, Hit@3 e Macro-F1.
-- **M5–M6** · O painel agrupa relatos e sinaliza possíveis incidentes para revisão humana, sem mudar a elegibilidade das lojas.
-- **M7** · Fluxo demonstrado em simulador. Mapa sem pinos individuais. A demo HTTP dispensa o app.
+## Avaliação do diagnóstico
 
 ### Resultado do test-v7: NÃO APROVADO
 
