@@ -123,7 +123,9 @@ def _financial_section(response: DiagnosisResponse) -> str | None:
         return "3.1"
     if response.status == Status.REVERSED:
         return "4.1"
-    if response.status == Status.DECLINED and response.reason_code:
+    # Sem as duas categorias reconhecidas, a recusa por categoria não é explicada nem cita a norma.
+    explained = response.outcome == Outcome.EXPLAINED
+    if response.status == Status.DECLINED and explained and response.reason_code:
         return {
             Reason.CATEGORY_MISMATCH: "2.1",
             Reason.INSUFFICIENT_FUNDS: "1.1",

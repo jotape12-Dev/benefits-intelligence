@@ -35,6 +35,8 @@ class Decision(Contract):
     as_of: AwareDatetime | None = None
     status: Status | None = None
     reason_code: Reason | None = None
+    # O Java registrou um motivo que este serviço não conhece. Não é o mesmo que motivo ausente.
+    reason_unrecognized: bool = False
     amount_cents: Cents | None = None
     accepted_category: Literal["alimentação", "refeição"] | None = None
 
@@ -79,6 +81,9 @@ def explain(decision: Decision, request_id: str) -> DiagnosisResponse:
         or not decision.as_of
         or status in (None, Status.UNKNOWN)
         or (reason is not None and reason not in reasons.get(status, set()))
+        # A recusa é um fato e continua informada. Nos demais estados, o motivo novo pode
+        # mudar o sentido do estado, então nada é afirmado.
+        or (decision.reason_unrecognized and status != Status.DECLINED)
     ):
         return DiagnosisResponse(
             request_id=request_id,

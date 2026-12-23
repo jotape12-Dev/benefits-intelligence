@@ -2,12 +2,20 @@
 
 import base64
 import json
+import logging
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 import httpx
-from pydantic import AwareDatetime, Field, StrictInt, model_validator
+from pydantic import (
+    AwareDatetime,
+    ConfigDict,
+    Field,
+    StrictInt,
+    StringConstraints,
+    model_validator,
+)
 
 from app.config import Settings
 from app.domain.limits import JavaFailure
@@ -15,19 +23,32 @@ from app.domain.models import Candidate, Cents, Contract, Reason, Status
 from app.domain.rules import Decision
 from app.integrations.java import PATH, Authorized, Page
 
-type Category = Literal["ALIMENTACAO", "REFEICAO"]
+# Só motivo e categoria aceitam código novo, e apenas no formato das constantes do Java.
+# O valor desconhecido nunca sai deste módulo: não vai para resposta, log ou modelo.
+type Code = Annotated[str, StringConstraints(max_length=64, pattern=r"^[A-Z][A-Z0-9_]*$")]
+type ReasonCode = Annotated[Reason | Code | None, Field(union_mode="left_to_right")]
 CATEGORY = {"ALIMENTACAO": "alimentação", "REFEICAO": "refeição"}
 
 
-class Summary(Contract):
+def _unrecognized(reason: str | None) -> bool:
+    return reason is not None and not isinstance(reason, Reason)
+
+
+class Upstream(Contract):
+    """Leitura do Java. Campo novo é ignorado; campo conhecido ausente ou inválido falha."""
+
+    model_config = ConfigDict(extra="ignore")
+
+
+class Summary(Upstream):
     attempt_id: UUID
     status: Status
-    reason_code: Reason | None
+    reason_code: ReasonCode
     occurred_at: AwareDatetime
     amount_cents: Cents
     currency: Literal["BRL"]
-    wallet_category: Category
-    accepted_category: Category
+    wallet_category: Code
+    accepted_category: Code
     merchant_id: UUID
     version: StrictInt = Field(ge=1)
 
@@ -35,20 +56,25 @@ class Summary(Contract):
     def check_summary_reason(self) -> Summary:
         if (
             self.status == Status.PENDING_CONFIRMATION
-            and self.reason_code is not None
+            and isinstance(self.reason_code, Reason)
             or self.reason_code == Reason.CONFIRMATION_CODE_INVALID
         ):
             raise ValueError("Motivo inválido no resumo de tentativa")
         return self
 
+    def has_unrecognized_code(self) -> bool:
+        return _unrecognized(self.reason_code) or not (
+            {self.wallet_category, self.accepted_category} <= CATEGORY.keys()
+        )
 
-class Listing(Contract):
+
+class Listing(Upstream):
     items: list[Summary] = Field(max_length=50)
     as_of: AwareDatetime
     next_cursor: str | None = Field(min_length=1, max_length=200)
 
 
-class Event(Contract):
+class Event(Upstream):
     event_id: UUID
     sequence: StrictInt = Field(ge=1)
     type: Literal[
@@ -62,7 +88,7 @@ class Event(Contract):
         "REVERSED",
     ]
     status: Status
-    reason_code: Reason | None
+    reason_code: ReasonCode
     occurred_at: AwareDatetime
     recorded_at: AwareDatetime
 
@@ -76,6 +102,11 @@ class Detail(Summary):
     reversal_ledger_entry_id: StrictInt | None
     pending_expires_at: AwareDatetime | None
     events: list[Event] = Field(min_length=1)
+
+    def has_unrecognized_code(self) -> bool:
+        return super().has_unrecognized_code() or any(
+            _unrecognized(e.reason_code) for e in self.events
+        )
 
     def decision(self, key: UUID) -> Decision:
         if (
@@ -108,12 +139,17 @@ class Detail(Summary):
             raise ValueError
         last = self.events[-1]
         failure = None
+        unrecognized = _unrecognized(self.reason_code)
         if self.status == Status.PENDING_CONFIRMATION and last != event:
             failure = {
                 "CONFIRMATION_DECLINED": Reason.INSUFFICIENT_FUNDS,
                 "CONFIRMATION_FAILED": Reason.CONFIRMATION_CODE_INVALID,
             }.get(last.type)
-            if not failure or last.reason_code != failure:
+            if not failure:
+                raise ValueError
+            if _unrecognized(last.reason_code):
+                failure, unrecognized = None, True
+            elif last.reason_code != failure:
                 raise ValueError
         return Decision.model_validate(
             {
@@ -124,12 +160,22 @@ class Detail(Summary):
                 "asOf": self.as_of,
                 "occurredAt": self.occurred_at,
                 "status": self.status,
-                "reasonCode": self.reason_code,
+                "reasonCode": None if unrecognized else self.reason_code,
+                "reasonUnrecognized": unrecognized,
                 "amountCents": self.amount_cents,
-                "walletCategory": CATEGORY[self.wallet_category],
-                "acceptedCategory": CATEGORY[self.accepted_category],
+                "walletCategory": CATEGORY.get(self.wallet_category),
+                "acceptedCategory": CATEGORY.get(self.accepted_category),
                 "availableCentsAtDecision": self.available_cents_at_decision,
             }
+        )
+
+
+def _warn_unrecognized(items: list[Summary]) -> None:
+    """A tolerância não pode esconder a divergência de contrato de quem opera."""
+    count = sum(item.has_unrecognized_code() for item in items)
+    if count:
+        logging.getLogger(__name__).warning(
+            "Contrato Java: %d tentativa(s) com motivo ou categoria desconhecidos.", count
         )
 
 
@@ -194,7 +240,10 @@ class HttpJavaClient:
     async def get_my_attempt(self, *, token: str, attempt_id: UUID) -> Authorized[Decision]:
         subject, raw = await self._get(token, attempt_id, {})
         try:
-            return Authorized(subject, Detail.model_validate_json(raw).decision(attempt_id))
+            detail = Detail.model_validate_json(raw)
+            decision = detail.decision(attempt_id)
+            _warn_unrecognized([detail])
+            return Authorized(subject, decision)
         except ValueError:
             raise JavaFailure(500) from None
 
@@ -231,6 +280,7 @@ class HttpJavaClient:
                 )
                 for i in listing.items
             )
+            _warn_unrecognized(listing.items)
             return Authorized(subject, Page(items, listing.as_of, listing.next_cursor))
         except ValueError:
             raise JavaFailure(500) from None

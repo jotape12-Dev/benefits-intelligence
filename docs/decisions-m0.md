@@ -104,3 +104,22 @@ O M4 fica encerrado com o resultado do test-v6, sem nova rodada: **não aprovado
 - **Nenhuma melhora está comprovada.** O #8 e o #9 trazem medições feitas de novo sobre os casos do v7. Elas são diagnóstico, não prova.
 - Só um test-v8, com casos novos escritos por quem não escreveu o código medido, pode provar melhora.
 - A tensão entre o §8 e o §9 continua no texto do protocolo do v7, que não foi alterado. O protocolo do v8 precisa resolvê-la.
+
+## D27 (CTO, 22/12/2026; proposta e registro do Trilho) — leitor do Java tolera código novo
+**Decisão:** o leitor do contrato Java ignora campo desconhecido e aceita motivo ou categoria desconhecidos sem derrubar a consulta. Antes, qualquer novidade virava HTTP 503, e um item novo derrubava a lista inteira.
+
+| Novidade no Java | Resposta do BI |
+|---|---|
+| Campo novo | Ignorado, sem aviso |
+| Motivo novo numa recusa | Informa a recusa e o valor. Diz que não foi possível confirmar o motivo |
+| Motivo novo em outro estado ou na confirmação | `INSUFFICIENT_EVIDENCE`: não afirma estado nem valor |
+| Categoria nova em `CATEGORY_MISMATCH` | `STATUS_ONLY`: informa a recusa por categoria, sem nomear a categoria nova nem citar a norma |
+| Categoria nova com outro motivo ou estado | Resposta normal, porque a categoria não participa dela |
+
+**Continuam estritos (HTTP 503):** valor, moeda, saldo, estado, tipo e sequência de eventos, datas, identificadores, titular, limite da página e coerência entre resumo e evento. Campo conhecido ausente também falha. Saldo na decisão só é aceito com `INSUFFICIENT_FUNDS`, então um motivo novo que traga saldo continua falhando. Código novo precisa ter o formato das constantes do Java (`A-Z`, `0-9`, `_`, até 64 caracteres).
+
+**Contrato publicado:** não muda. O código desconhecido não vai para resposta, log ou modelo. O log registra só a quantidade de tentativas afetadas.
+
+**Prova:** `python -m evals.reader_mutation_check` afrouxa o código uma regra por vez e exige que a suíte reprove. Roda em `make mutation-check`.
+
+**Risco aceito:** um campo novo que mude o sentido de um campo antigo passa sem ser notado. Uma mudança assim exige versão nova do contrato.
