@@ -87,19 +87,20 @@ O M4 fica encerrado com o resultado do test-v6, sem nova rodada: **não aprovado
 ## D26 (dono do produto, 22/12/2026; registrado pelo Trilho) — houve desvio do §9 do protocolo do test-v7
 **Decisão:** ajustar o código de decisão a partir dos casos do test-v7 foi um **desvio do protocolo**. O §9 do [protocolo](eval-protocol-test-v7.md) lista "o código de decisão ajustado com base nestes casos" entre o que não pode mudar em nenhum momento. O §8 permite usar o conjunto gasto como material de desenvolvimento. Os dois trechos estão em tensão, e a decisão é tratar o caso como desvio.
 
-**O que mudou depois da execução em `a82fc03`.** A origem foi conferida no despacho das tarefas, nos PRs e nos arquivos alterados:
+**O que mudou depois da execução em `a82fc03`.** A origem foi conferida no despacho das tarefas, nos PRs e nos arquivos alterados. O despacho não está no repositório, e os textos do #5, #6 e #7 não declaram que partiram do v7:
 
 | PRs | Origem | Desvio |
 |---|---|---|
 | #5 (credencial), #6 (valor e estado), #7 (escopo), #8 (busca híbrida), #9 (segunda verificação de escopo) | Falhas vistas nos casos do v7, que os autores foram autorizados a ler. O #6 também resolve pendências do #4, sem relação com o v7. | **Sim** |
-| #10 (contingência da segunda verificação) | Teste de paridade que falhava desde o #7 e revisão do #9. Altera `app/`, mas não partiu diretamente dos casos. Existe por causa do #7 e do #9. | Não diretamente |
+| #10 (contingência da segunda verificação) | Teste de paridade que falhava desde o #7 e revisão do #9. Altera `app/`, mas só o registro da contingência, sem mudar respostas. Complementa o #7 e o #9. | Não |
 | #12 (reserva de prazo para a busca) | QA posterior, feita com frases novas. Altera `app/`. | Não |
 | #11 (relatório de avaliação) e #13 (stack e `mutation-check`) | Revisão do #10 e a mesma QA. Não alteram `app/`. | Não |
 
-**Responsabilidade:** o CTO despachou as correções sem conferir o §9. O Trilho, autor do protocolo, do #8 e do #9, também não apontou o conflito ao receber a tarefa. Ele foi apontado na revisão do #14.
+**Responsabilidade:** o CTO despachou as correções sem conferir o §9. O Trilho, autor do protocolo, do #8 e do #9, também não apontou o conflito ao receber a tarefa. A revisão (Mira), do #5 ao #11, também não o apontou. Ela suspeitou da origem no v7 antes do merge do #5 ao #7 e não levou a suspeita ao CTO. O conflito foi apontado na revisão do #14.
 
 **Consequências:**
 - O [resultado do v7](../evals/results/test-v7-a82fc03/VERDICT.md) não muda: **não aprovado**. Ele foi medido em `a82fc03`, antes dessas correções.
 - As correções ficam.
 - **Nenhuma melhora está comprovada.** O #8 e o #9 trazem medições feitas de novo sobre os casos do v7. Elas são diagnóstico, não prova.
 - Só um test-v8, com casos novos escritos por quem não escreveu o código medido, pode provar melhora.
+- A tensão entre o §8 e o §9 continua no texto do protocolo do v7, que não foi alterado. O protocolo do v8 precisa resolvê-la.
