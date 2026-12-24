@@ -29,6 +29,14 @@ function coverageNote(e) {
     (e.hiddenWindows === 1 ? " hora oculta" : " horas ocultas") + " com 1 a 4 tentativas)";
 }
 
+// Contagem fica como veio. Taxa vira percentual, com o tamanho da amostra ao lado.
+function measured(e, number, sample) {
+  if (number === null || number === undefined) return "indisponível";
+  if (e.metric !== "RATE") return String(number);
+  const percent = number.toLocaleString("pt-BR", {style: "percent", maximumFractionDigits: 2});
+  return percent + " de " + (sample ?? "amostra indisponível");
+}
+
 const $ = (id) => document.getElementById(id);
 const label = (value) => LABELS[value] || String(value);
 $("back").addEventListener("click", () => {
@@ -119,7 +127,8 @@ function show(alert) {
     ["Próxima verificação", alert.nextCheck],
     ["Janela", e.windowStartUtc + " a " + e.windowEndUtc],
     ["Observado / referência (" + label(e.metric) + ")",
-      value(e.observedValue) + coverageNote(e) + " / " + value(e.referenceValue)],
+      measured(e, e.observedValue, alert.sampleSize) + coverageNote(e) + " / " +
+      measured(e, e.referenceValue, e.referenceSampleSize)],
     ["Amostra atual / de referência", alert.sampleSize + coverageNote(e) + " / " + value(e.referenceSampleSize)],
     ["Cobertura dos dados", value(e.dataCoverageRatio)],
     ["Falhas técnicas confirmadas", value(e.confirmedTechnicalFailures)],

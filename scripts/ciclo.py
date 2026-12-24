@@ -86,9 +86,10 @@ def alert_record(
     record["observedFact"] = (
         "Nas horas publicadas pelo Java, as recusas por categoria passaram da referência, um "
         "histórico sintético. A taxa não é a do dia: horas com 1 a 4 tentativas ficam fora "
-        f"(ocultas: {today.suppressed_windows}). {count} relatos sintéticos citam categoria. "
-        + LINK
+        f"(ocultas: {today.suppressed_windows}). Os {count} relatos são sintéticos e saem do mesmo "
+        "roteiro das recusas: não são confirmação independente."
     )
+    record["nextCheck"] += " " + LINK
     record["evidence"].update(
         referenceSource="SYNTHETIC",
         reportSource="SYNTHETIC",

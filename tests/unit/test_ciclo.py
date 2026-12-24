@@ -125,7 +125,9 @@ def test_six_declines_and_two_reports_open_one_labelled_alert(run: Run) -> None:
     assert evidence["dataCoverageRatio"] is None
     assert evidence["confirmedTechnicalFailures"] is None
     assert "histórico sintético" in alert["observedFact"]
-    assert "relatos sintéticos" in alert["observedFact"]
+    assert "relatos são sintéticos e saem do mesmo roteiro das recusas" in alert["observedFact"]
+    assert "não são confirmação independente" in alert["observedFact"]
+    assert "ligação com o estabelecimento do Java é fixa" in alert["nextCheck"]
     assert rows[MARKET]["displayStatus"] == "INSUFFICIENT_DATA"
     assert status(SHOP, list(rows.values()))[0] == "UNDER_VERIFICATION"
 
@@ -179,8 +181,13 @@ def test_alert_says_the_rate_leaves_hidden_hours_out(
 
 def test_panel_puts_the_note_next_to_each_number() -> None:
     script = Path("app/operations/static/panel.js").read_text()
-    for number in ("value(e.observedValue)", "alert.sampleSize", "value(e.categoryDeclines)"):
-        assert script.count(number) == script.count(number + " + coverageNote(")
+    for number in (
+        "measured(e, e.observedValue, alert.sampleSize)",
+        "alert.sampleSize",
+        "value(e.categoryDeclines)",
+    ):
+        assert number + " + coverageNote(" in script
+    assert "value(e.observedValue)" not in script and "value(e.referenceValue)" not in script
 
 
 @pytest.mark.parametrize("offset", range(7))
