@@ -78,14 +78,22 @@ def synthetic_history(aggregates: Path, day: date) -> list[WindowAggregate]:
     ]
 
 
-def alert_record(alert: MerchantAlert, collected: datetime) -> dict[str, Any]:
+def alert_record(
+    alert: MerchantAlert, today: DailyUnitSummary, collected: datetime
+) -> dict[str, Any]:
     record = alert_to_ops_record(alert, source="JAVA_API", observed_until=collected)
     count = alert.evidence["convergentDistinctReports"]
     record["observedFact"] = (
-        "As recusas por categoria contadas no Java neste dia ficaram acima da referência, "
-        f"que é um histórico sintético. {count} relatos sintéticos citam categoria. " + LINK
+        "Nas horas publicadas pelo Java, as recusas por categoria passaram da referência, um "
+        "histórico sintético. A taxa não é a do dia: horas com 1 a 4 tentativas ficam fora "
+        f"(ocultas: {today.suppressed_windows}). {count} relatos sintéticos citam categoria. "
+        + LINK
     )
-    record["evidence"].update(referenceSource="SYNTHETIC", reportSource="SYNTHETIC")
+    record["evidence"].update(
+        referenceSource="SYNTHETIC",
+        reportSource="SYNTHETIC",
+        hiddenWindows=today.suppressed_windows,
+    )
     return record
 
 
@@ -138,6 +146,7 @@ def no_signal_record(
             "categoryDeclines": today.category_declines if seen else None,
             "personalDeclines": today.personal_declines if seen else None,
             "partialWindow": True,
+            "hiddenWindows": today.suppressed_windows,
         },
     }
 
@@ -161,7 +170,7 @@ def evaluate(
         )
     }
     records = [
-        alert_record(alerts[mid], collected)
+        alert_record(alerts[mid], daily[(mid, day)], collected)
         if mid in alerts
         else no_signal_record(unit, daily[(mid, day)], collected)
         for mid, unit in shops.items()

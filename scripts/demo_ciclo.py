@@ -228,7 +228,8 @@ class Cycle:
         )
         print(
             f"Alerta {row['id']} · {row['unitName']} · {evidence['categoryDeclines']} recusas por "
-            f"categoria em {row['sampleSize']} tentativas (Java, dia em curso) · "
+            f"categoria em {row['sampleSize']} aprovações e recusas por categoria (Java, só horas "
+            f"publicadas, {evidence['hiddenWindows']} ocultas) · "
             f"{evidence['reportCount']} relatos sintéticos · referência "
             f"{evidence['referenceValue']:.1%} (histórico sintético)"
         )

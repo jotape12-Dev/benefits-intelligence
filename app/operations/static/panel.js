@@ -23,6 +23,12 @@ function comparison(e) {
   return origin(e) + (e.referenceSource === "SYNTHETIC" ? " x histórico sintético" : "");
 }
 
+function coverageNote(e) {
+  if (e.hiddenWindows === undefined) return "";
+  return " (só horas publicadas; " + e.hiddenWindows +
+    (e.hiddenWindows === 1 ? " hora oculta" : " horas ocultas") + " com 1 a 4 tentativas)";
+}
+
 const $ = (id) => document.getElementById(id);
 const label = (value) => LABELS[value] || String(value);
 $("back").addEventListener("click", () => {
@@ -70,7 +76,7 @@ async function list() {
     row.append(name);
     const suggested = [...new Set(members(alert.id).map(r => label(r.suggestedClass)))];
     const signal = label(alert.signal) + (suggested.length ? " · sugestão automática de " + suggested.join(", ") : "");
-    for (const value of [comparison(alert.evidence), label(alert.category), signal, label(alert.displayStatus), alert.sampleSize,
+    for (const value of [comparison(alert.evidence), label(alert.category), signal, label(alert.displayStatus), alert.sampleSize + coverageNote(alert.evidence),
       label(alert.trend), new Date(alert.evidence.windowStartUtc).toLocaleDateString("pt-BR", zone),
       new Date(alert.updatedAt).toLocaleString("pt-BR", zone),
       actionable ? label(alert.state) : (alert.evidence.personalDeclines ?? "indisponível")]) {
@@ -113,12 +119,12 @@ function show(alert) {
     ["Próxima verificação", alert.nextCheck],
     ["Janela", e.windowStartUtc + " a " + e.windowEndUtc],
     ["Observado / referência (" + label(e.metric) + ")",
-      value(e.observedValue) + " / " + value(e.referenceValue)],
-    ["Amostra atual / de referência", alert.sampleSize + " / " + value(e.referenceSampleSize)],
+      value(e.observedValue) + coverageNote(e) + " / " + value(e.referenceValue)],
+    ["Amostra atual / de referência", alert.sampleSize + coverageNote(e) + " / " + value(e.referenceSampleSize)],
     ["Cobertura dos dados", value(e.dataCoverageRatio)],
     ["Falhas técnicas confirmadas", value(e.confirmedTechnicalFailures)],
     ["Recusas pessoais fora da taxa técnica", value(e.personalDeclines)],
-    ["Recusas por categoria", value(e.categoryDeclines)],
+    ["Recusas por categoria", value(e.categoryDeclines) + coverageNote(e)],
     ["Relatos distintos", value(e.reportCount) + (e.reportSource === "SYNTHETIC" ? " (sintéticos)" : "")],
     ["Origem do observado", origin(e)],
     ["Origem da referência", e.referenceValue === null || e.referenceValue === undefined ? "sem referência" :

@@ -153,6 +153,36 @@ def test_hidden_count_is_not_published_as_zero(run: Run) -> None:
     assert evidence["categoryDeclines"] is None and evidence["observedValue"] is None
 
 
+@pytest.mark.parametrize("hidden", [0, 1, 3, 14])
+def test_alert_says_the_rate_leaves_hidden_hours_out(
+    generated: Path, tmp_path: Path, hidden: int
+) -> None:
+    """Achado da revisão: 4 aprovações ocultas e 5 recusas davam 100% sem aviso (real 5/9)."""
+    body = payload(categoryDeclines=5)
+    shop = [w for w in body["windows"] if w["merchantId"] == ciclo.RESTAURANT]
+    for window in shop[:hidden]:
+        window.update(dict.fromkeys(ZEROS), suppressedBelowMinDisclosure=True)
+    # Horas ocultas de outra loja não entram na contagem desta.
+    other = next(w for w in body["windows"] if w["merchantId"] == ciclo.MARKET)
+    other.update(dict.fromkeys(ZEROS), suppressedBelowMinDisclosure=True)
+    windows = ciclo.java_windows(body, DAY, tmp_path / "java.jsonl")
+    history = ciclo.synthetic_history(generated, DAY)
+    rows = by_shop(ciclo.evaluate(windows, history, reports(*TEXTS), UNIT_PROFILES, DAY, NOW))
+    alert = rows[SHOP]
+    assert alert["displayStatus"] == "UNDER_VERIFICATION"
+    assert alert["evidence"]["observedValue"] == 1.0
+    assert alert["evidence"]["hiddenWindows"] == hidden
+    assert "A taxa não é a do dia" in alert["observedFact"]
+    assert f"1 a 4 tentativas ficam fora (ocultas: {hidden})" in alert["observedFact"]
+    assert rows[MARKET]["evidence"]["hiddenWindows"] == 1
+
+
+def test_panel_puts_the_note_next_to_each_number() -> None:
+    script = Path("app/operations/static/panel.js").read_text()
+    for number in ("value(e.observedValue)", "alert.sampleSize", "value(e.categoryDeclines)"):
+        assert script.count(number) == script.count(number + " + coverageNote(")
+
+
 @pytest.mark.parametrize("offset", range(7))
 def test_every_weekday_has_reference(run: Run, offset: int) -> None:
     now = NOW + timedelta(days=offset)
