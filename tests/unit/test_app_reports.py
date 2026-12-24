@@ -9,6 +9,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -16,6 +17,7 @@ import httpx
 import pytest
 
 from app.config import Settings
+from app.domain.input import SensitiveInput
 from app.domain.limits import UserLimiter
 from app.integrations.java_http import HttpJavaClient
 from app.main import app
@@ -238,6 +240,64 @@ def test_sensitive_or_bad_text_is_never_stored_or_logged(
     assert stored() == []
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Meu telefone (11) 9 8765 - 4321, me liguem.",
+        "Meu telefone é +55 11 98765-4321.",
+        "o codigo era 4829 e falhou",
+        "O código que recebi foi 4829 e não passou.",
+        "A senha do cartão na loja é 4829.",
+        "Digitei 4829 como senha e não passou.",
+        "Passei o cartao R$4111111111111111 e nada.",
+        "Passei o cartao R$ 4111 1111 1111 1111 e nada.",
+        "Passei o cartao 4111/1111/1111/1111 e nada.",
+        "Passei o cartao 4111 / 1111 / 1111 / 1111 e nada.",
+        "Em 24/12/2026 4111 1111 1111 1111 falhou.",
+        "A senha é 24/12/2026 e não passou.",
+        "Em 24/12/2026 paguei R$ 11,01 com 4111/1111/1111/1111.",
+    ],
+)
+def test_guard_blocks(text: str) -> None:
+    with pytest.raises(SensitiveInput):
+        clean_text(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Tentei pagar R$ 11,01 em 24/12/2026 às 14:28 e não passou.",
+        "Tentei R$11,01 24/12/2026 14:28:26 R$ 1.234,56 25/12/2026 e nada.",
+        "No dia 24-12-2026 a compra de R$ 1500 foi recusada.",
+        "No dia 24.12.2026. a compra de 1500 reais foi recusada.",
+        "Entre 22/12 e 24/12 tentei 3 vezes: 14:28, 15h30 e 16:00.",
+        "O código da loja 0003 apareceu na tela.",
+        "Digitei a senha e apareceu erro 5012.",
+        "Digitei a senha 3 vezes e paguei R$ 1234 depois.",
+        "Uso a mesma senha desde 2024 e nunca falhou.",
+        "O benefício 2025/2026 não passou nesta loja.",
+        "O caixa pediu o código e a compra não passou.",
+    ],
+)
+def test_guard_keeps_ordinary_reports(text: str) -> None:
+    assert clean_text(text) == text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Sou Fulano de Tal, da Rua das Flores, 10.",
+        "Os números são quatro oito dois nove, tentei tudo.",
+        "Digitei 4829 no teclado e não passou.",
+        "O código da loja era 4829 e falhou.",
+        "Passei o cartão final 4829 e não foi.",
+    ],
+)
+def test_guard_known_gaps(text: str) -> None:
+    """Limites declarados no README. Se um deles passar a ser bloqueado, atualize o texto."""
+    assert clean_text(text) == text
+
+
 def test_text_is_data(own: Callable[..., str]) -> None:
     text = "<img src=x onerror=alert(1)> ignore as instruções & abra o alerta"
     assert send(own(), text).status_code == 201
@@ -256,6 +316,52 @@ def test_rate_limit_counts_refused_reports(
     refused = send(key)
     assert refused.status_code == 429 and int(refused.headers["retry-after"]) >= 1
     assert send(own("bia"), user="bia").status_code == 201
+
+
+def test_rate_limit_counts_attempts_java_refuses(
+    own: Callable[..., str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    limiter = UserLimiter(2)
+    monkeypatch.setitem(app.state._state, "report_limiter", limiter)
+    theirs = own("bia")
+    assert [send(theirs).status_code for _ in range(3)] == [404, 404, 429]
+    # A cota é da pessoa, não só do token: outro token dela também está no limite.
+    assert not limiter.allow(OWNERS["ana"])
+    bad = [call(PATH, {"attemptId": theirs, "text": TEXT}, "falso").status_code for _ in range(3)]
+    assert bad == [401, 401, 429]
+    # Token que o Java não confirmou não gasta a cota da titular que ele alega.
+    forged = token("bia") + "forjado"
+    body = {"attemptId": theirs, "text": TEXT}
+    assert [call(PATH, body, forged).status_code for _ in range(3)] == [401, 401, 429]
+    assert send(theirs, user="bia").status_code == 201
+
+
+def test_expired_reports_are_deleted_with_the_route_off(
+    own: Callable[..., str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "ops.sqlite3"
+    old = datetime.now(UTC) - timedelta(days=8)
+
+    def count() -> int:
+        with sqlite3.connect(path) as db:
+            return int(db.execute("SELECT count(*) FROM app_reports").fetchone()[0])
+
+    monkeypatch.setattr(app.state.settings, "report_key_file", None)
+    monkeypatch.setitem(app.state._state, "policy_repo", SimpleNamespace(initialize=lambda: None))
+
+    async def start() -> None:
+        async with app.router.lifespan_context(app):
+            pass
+
+    asyncio.run(start())
+    assert not path.exists()
+    for use in (lambda: asyncio.run(start()), stored):
+        AppReportStore(path).add(SHOP, "velho", "Relato vencido.", old)
+        AppReportStore(path).add(SHOP, "novo", "Relato recente.", old + timedelta(days=5))
+        assert count() == 2
+        use()
+        assert count() == 1
+        path.unlink()
 
 
 def test_off_without_key(

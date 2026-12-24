@@ -1,6 +1,9 @@
 import asyncio
+import logging
+import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
@@ -14,12 +17,19 @@ from app.api.reports import router as reports_router
 from app.config import Settings
 from app.domain.limits import UserLimiter
 from app.integrations.java_http import HttpJavaClient
+from app.operations.app_reports import AppReportStore
 from app.retrieval.database import DatabasePolicies
 
 
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     await asyncio.to_thread(application.state.policy_repo.initialize)
+    # Vale também fora do demo-ciclo: o volume é o mesmo e a rota de relatos fica desligada.
+    try:
+        store = AppReportStore(application.state.settings.ops_db_file)
+        await asyncio.to_thread(store.purge, datetime.now(UTC))
+    except (OSError, sqlite3.Error) as exc:
+        logging.getLogger(__name__).error("Relatos antigos não apagados: %s", type(exc).__name__)
     yield
 
 

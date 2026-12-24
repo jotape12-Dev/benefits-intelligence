@@ -1,6 +1,7 @@
 """Relato do colaborador sobre uma recusa própria. Vai para a fila local e nunca a um modelo."""
 
 import asyncio
+import hashlib
 import logging
 import sqlite3
 from datetime import UTC, date, datetime
@@ -132,16 +133,23 @@ async def send_report(
     if java is None:
         return refuse(503)
     token = credentials.credentials
+    limiter = request.app.state.report_limiter
+    # Antes do Java, conta pelo token. O titular ainda não foi confirmado: contar pelo uid lido
+    # do token deixaria um token forjado gastar a cota de outra pessoa.
+    sender = "token:" + hashlib.sha256(token.encode()).hexdigest()
+    if not limiter.allow(sender):
+        return refuse(429, None, limiter.retry_after(sender))
     try:
         async with asyncio.timeout(min(settings.diagnosis_timeout_ms, 8000) / 1000):
             attempt = await budget.read(
                 lambda: java.get_reported_attempt(token=token, attempt_id=body.attempt_id)
             )
     except JavaFailure as exc:
+        if exc.subject and not limiter.allow(exc.subject):
+            return refuse(429, None, limiter.retry_after(exc.subject))
         return refuse(exc.status if exc.status in MESSAGES else 503, None, exc.retry_after)
     except ReadLimitExceeded, TimeoutError, ConnectionError:
         return refuse(503)
-    limiter = request.app.state.report_limiter
     if not limiter.allow(attempt.subject):
         return refuse(429, None, limiter.retry_after(attempt.subject))
     now = datetime.now(UTC)
@@ -188,11 +196,9 @@ def app_reports(request: Request) -> Response:
     """Relatos guardados. O código da pessoa não sai: só a ordem dela dentro da loja."""
     settings = request.app.state.settings
     try:
-        rows = (
-            AppReportStore(settings.ops_db_file).recent(datetime.now(UTC))
-            if report_key(settings)
-            else []
-        )
+        store = AppReportStore(settings.ops_db_file)
+        store.purge(datetime.now(UTC))
+        rows = store.recent(datetime.now(UTC)) if report_key(settings) else []
     except OSError, sqlite3.Error:
         return refusal(503)
     people: dict[str, dict[str, int]] = {}

@@ -3,6 +3,7 @@
 import base64
 import json
 import logging
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
@@ -237,8 +238,13 @@ class HttpJavaClient:
             raise JavaFailure(503) from None
         if response.status_code != 200:
             status = response.status_code
+            subject = None
+            if status in {403, 404}:
+                with suppress(ValueError):
+                    subject = verified_subject(token)
             raise JavaFailure(
-                status if status in {400, 401, 403, 404} else (503 if status >= 500 else 500)
+                status if status in {400, 401, 403, 404} else (503 if status >= 500 else 500),
+                subject=subject,
             )
         try:
             return verified_subject(token), response.content
