@@ -146,7 +146,7 @@ async def send_report(
         return refuse(429, None, limiter.retry_after(attempt.subject))
     now = datetime.now(UTC)
     age = (now.astimezone(ZONE).date() - attempt.value.occurred_at.astimezone(ZONE).date()).days
-    shop = catalog_shop(attempt.value.merchant_id)
+    shop = catalog_shop(attempt.value.java_shop)
     if (
         shop is None
         or attempt.value.status != Status.DECLINED

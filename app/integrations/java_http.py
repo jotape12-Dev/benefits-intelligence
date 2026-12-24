@@ -172,7 +172,7 @@ class Detail(Summary):
 
 @dataclass(frozen=True)
 class ReportedAttempt:
-    merchant_id: UUID
+    java_shop: UUID
     occurred_at: datetime
     status: Status | None
     reason: Reason | None
