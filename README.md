@@ -27,7 +27,7 @@ flowchart TB
     end
 ```
 
-A demo executa o Java local com compras fictícias. As lojas sugeridas vêm de um [catálogo separado](fixtures/m5/units.json). Uma compra no Java não alimenta o painel, e revisar um alerta não muda a aceitação do cartão.
+A demo executa o Java local com compras fictícias. As lojas sugeridas vêm de um [catálogo separado](fixtures/m5/units.json). Em `make demo`, uma compra no Java não alimenta o painel. Em [`make demo-ciclo`](#ver-uma-recusa-virar-alerta), alimenta. Nos dois casos, o alerta não muda a aceitação do cartão.
 
 ## O que a IA faz e onde estão os limites
 
@@ -130,7 +130,7 @@ make demo
 
 O comando valida os pré-requisitos, instala a venv com dependências travadas, obtém o Java público em `.local/java`, compila e sobe a stack local em `AI_MODE=rules`, sem Ollama. Em seguida gera os dados fictícios e compara saldos, extrato e tentativas antes e depois das consultas. Se faltar um pré-requisito, informa o componente e como corrigir. O daemon Docker deve estar acessível pelo contexto ou `DOCKER_HOST` configurado na sua máquina.
 
-O Java usado é a revisão da **main** `42f0ddb1ae07a419483434d73e6969671740432f`, que contém a migração V9 e `/carteiras/me/tentativas`. O PR #1 foi integrado em `b4c9c0515bb6b8cc100f38ea2e10e5347854fb2b`. Não é preciso clonar a branch antiga ou exportar `JAVA_API_CLONE`. A revisão é fixa para reprodução, não acompanha automaticamente futuros commits da main.
+O Java usado é a revisão da **main** `255ae57b5ef345d0ab5d5aac2eca40c20decfc97`, que contém a migração V9 e `/carteiras/me/tentativas`. O PR #1 foi integrado em `b4c9c0515bb6b8cc100f38ea2e10e5347854fb2b`. Não é preciso clonar a branch antiga ou exportar `JAVA_API_CLONE`. A revisão é fixa para reprodução, não acompanha automaticamente futuros commits da main.
 
 O detector continua fixado em `6faa597fc39b5284b1c95e821df2cea4f6921c92`. Se o objeto não existir no checkout, o comando o busca no repositório público em `.local/detector.git`. Assim, clone raso ou código extraído sem histórico Git também podem iniciar a demo, com rede disponível na preparação. Os clones auxiliares, dependências e arquivos locais ficam ignorados pelo Git.
 
@@ -141,6 +141,25 @@ python3 scripts/demo_local.py --down
 ```
 
 Esse comando derruba somente a stack do checkout e preserva seus volumes. Também é possível usar `make down`. Para instâncias simultâneas, escolha portas livres por `API_PORT` e `JAVA_PORT`. A primeira execução requer rede para repositórios públicos, dependências e imagens. O teste de reprodução e suas limitações estão em [demo em um comando](docs/demo-um-comando.md).
+
+### Ver uma recusa virar alerta
+
+```sh
+make demo-ciclo
+```
+
+O comando sobe a mesma stack com um banco Java separado do da demo. As etapas:
+
+1. O roteiro faz 4 recusas por categoria no Java. O Java oculta horas com 1 a 4 tentativas, e não há alerta.
+2. Faz mais 2 recusas e 6 aprovações. As contagens aparecem, mas sem relatos não há alerta.
+3. Registra 2 relatos sintéticos distintos. O detector abre um alerta de categoria no [painel](http://127.0.0.1:18000/ops), e a loja passa a "informação em verificação" nas alternativas de **Bairro Aurora**.
+4. Repete uma recusa e uma aprovação com o alerta aberto. O resultado das compras é o mesmo.
+
+Rodar de novo no mesmo dia só refaz a coleta, sem compras nem relatos novos. Para usar com o app, rode `JAVA_PORT=8080 make demo-ciclo`. No app, a recusa de R$ 13,01, feita com refeição no mercado, é a que leva às alternativas de refeição, onde a loja aparece. Esse caminho no app não foi testado nesta mudança.
+
+**O que é real e o que é inventado.** As recusas são contadas pelo Java a partir de compras fictícias de um único colaborador. A referência de 4 semanas é gerada, com as datas deslocadas para antes da semana atual. Os relatos saem do mesmo roteiro que faz as recusas, então não confirmam nada de forma independente. O Java só tem identificador e categoria das lojas, e a ligação de cada uma com um nome do catálogo é fixa. O painel mostra a origem de cada parte. É uma demonstração de integração e não mede a qualidade do detector.
+
+**Limites.** O dia está em curso: a janela termina na coleta. O Java não mede falha técnica, então esses dados nunca geram alerta de terminal ou de queda de volume. A coleta acontece só quando o comando roda. O token de serviço fica em `.local/operacao_token`, fora do Git, e a rota de agregados continua desligada em `make demo` e `make demo-ios`. Se as recusas caírem em horas diferentes, parte fica oculta e o comando avisa como recomeçar. Durante a troca do arquivo, o painel pode responder 503 por um instante.
 
 ### O que a demo executa na sua máquina
 

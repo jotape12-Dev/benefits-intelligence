@@ -76,8 +76,12 @@ def alert_to_ops_record(
     *,
     detector_version: str = DEFAULT_DETECTOR_VERSION,
     source: str = "SYNTHETIC",
+    observed_until: datetime | None = None,
 ) -> dict[str, Any]:
-    """Converte MerchantAlert da REGRA para linha JSONL (D13: MAD roda só em sombra)."""
+    """Converte MerchantAlert da REGRA para linha JSONL (D13: MAD roda só em sombra).
+
+    `observed_until` marca um dia em curso: a janela termina na coleta, não na meia-noite futura.
+    """
     if alert.detector != "rule":
         raise ValueError(
             f"D13: apenas alertas da regra principal ('rule') podem ser emitidos na fila "
@@ -85,6 +89,10 @@ def alert_to_ops_record(
         )
     signal = _ALERT_TO_SIGNAL[alert.alert_class]
     window_start, window_end = daily_bounds(alert.local_date, "America/Sao_Paulo")
+    if observed_until is not None:
+        if not window_start < observed_until <= window_end:
+            raise ValueError("Coleta fora do dia analisado")
+        window_end = observed_until
     first_dt = window_end
     alert_id, episode_key = make_ops_alert_id(
         merchant_id=alert.merchant_id,
@@ -107,6 +115,7 @@ def alert_to_ops_record(
 
     cov_raw = alert.evidence.get("dataCoverageRatio")
     coverage = float(cov_raw) if isinstance(cov_raw, (int, float)) else 1.0
+    published_coverage = round(min(max(coverage, 0.0), 1.0), 4)
 
     evidence: dict[str, Any] = {
         "source": source,
@@ -116,12 +125,14 @@ def alert_to_ops_record(
         "observedValue": observed_val,
         "referenceValue": ref_val,
         "referenceSampleSize": alert.reference_size,
-        "dataCoverageRatio": round(min(max(coverage, 0.0), 1.0), 4),
+        "dataCoverageRatio": published_coverage if observed_until is None else None,
         "confirmedTechnicalFailures": alert.evidence.get("confirmedTechnicalFailures"),
         "categoryDeclines": alert.evidence.get("categoryDeclines"),
         "reportCount": alert.evidence.get("convergentDistinctReports"),
         "personalDeclines": alert.evidence.get("personalDeclinesExcluded"),
     }
+    if observed_until is not None:
+        evidence["partialWindow"] = True
 
     return {
         "schemaVersion": "1.0.0",
@@ -231,7 +242,7 @@ def insufficient_data_ops_record(
         "merchantId": summary.merchant_id.lower(),
         "category": unit.category,
         "signal": signal,
-        "sampleSize": summary.eligible_attempts,
+        "sampleSize": summary.eligible_attempts or 0,
         "trend": "UNKNOWN",
         "updatedAt": _iso_z(first_dt),
         "observedFact": observed_fact,
@@ -268,12 +279,14 @@ def activity_records(
         cur = daily.get((mid, day))
         if mid in flagged or cur is None or not cur.expected_open_hours:
             continue
+        if cur.eligible_attempts is None:  # Falha técnica não medida: não há taxa a informar.
+            continue
         refs = [
             r
             for r in _reference_days(daily, mid, day)
             if r.avg_data_coverage >= cfg.min_data_coverage
         ]
-        n = sum(r.eligible_attempts for r in refs)
+        n = sum(r.eligible_attempts or 0 for r in refs)
         record = insufficient_data_ops_record(cur, unit)
         rate = cur.operational_rate.rate
         if (
@@ -283,7 +296,7 @@ def activity_records(
             and cur.avg_data_coverage >= cfg.min_data_coverage
             and n >= cfg.min_reference_eligible
         ):
-            reference = sum(r.confirmed_technical_failures for r in refs) / n
+            reference = sum(r.confirmed_technical_failures or 0 for r in refs) / n
             if (rate - reference) * 100 >= cfg.min_delta_pp:
                 continue
             record.update(

@@ -50,7 +50,7 @@ O código inclui [ajustes na leitura de valores e datas](docs/vitral-money-perio
 
 ## Integração e reprodução
 
-- **Java M1** · O [PR #1 do Java](https://github.com/jotape12-Dev/beneficios-api/pull/1) foi integrado à main. `make demo` obtém o Java em `.local/java` e o Maven Wrapper compila uma exportação temporária de `42f0ddb1ae07a419483434d73e6969671740432f`, revisão da main. Não exige clone manual. Consulte [o que é executado no host](docs/demo-um-comando.md).
+- **Java M1** · O [PR #1 do Java](https://github.com/jotape12-Dev/beneficios-api/pull/1) foi integrado à main. `make demo` obtém o Java em `.local/java` e o Maven Wrapper compila uma exportação temporária de `255ae57b5ef345d0ab5d5aac2eca40c20decfc97`, revisão da main. Não exige clone manual. Consulte [o que é executado no host](docs/demo-um-comando.md).
 - **iOS M7** · O [PR #1 do iOS](https://github.com/jotape12-Dev/beneficios-ios/pull/1) usa `feat/intelligence` reaplicada sobre `19bb8e2`. O cliente é opcional. Os testes históricos abaixo antecedem essa reaplicação.
 - **BI** · Consulte o [repositório público](https://github.com/jotape12-Dev/benefits-intelligence), o [README](README.md) e o [runbook](docs/runbook.md). `make demo` prepara a stack e busca separadamente o detector `6faa597` se faltar no checkout, sem exigir histórico completo. Com 10 requisições por minuto, um HTTP 429 pode causar espera automática de 60 segundos.
 - **Avaliação local** · `make eval-offline` e `EVAL_LIVE=1 make eval-live` usam só desenvolvimento e Java simulado. No replay offline, 26/30 casos de C repetem B por contingência. Isso não mede o modelo. SIGKILL pode deixar o PostgreSQL temporário ativo.

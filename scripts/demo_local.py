@@ -13,7 +13,7 @@ from typing import NoReturn
 
 ROOT = Path(__file__).resolve().parents[1]
 JAVA_URL = "https://github.com/jotape12-Dev/beneficios-api.git"
-JAVA_REF = "42f0ddb1ae07a419483434d73e6969671740432f"
+JAVA_REF = "255ae57b5ef345d0ab5d5aac2eca40c20decfc97"
 
 
 def fail(message: str) -> NoReturn:
@@ -121,12 +121,17 @@ def main() -> None:
         action="store_true",
         help="Derruba somente a stack deste checkout, preservando volumes.",
     )
+    parser.add_argument(
+        "--ciclo",
+        action="store_true",
+        help="Recusas no Java local viram alerta no painel, em dataset separado do da demo.",
+    )
     args = parser.parse_args()
     os.chdir(ROOT)
     env = dict(
         os.environ,
         JAVA_API_REF=JAVA_REF,
-        JAVA_DATASET="demo",
+        JAVA_DATASET=os.environ.get("CICLO_DATASET", "ciclo") if args.ciclo else "demo",
         AI_MODE="rules",
         ENABLE_LOCAL_LIVE_MODEL="false",
         LIVE_EXPLANATION="false",
@@ -141,7 +146,8 @@ def main() -> None:
     env["JAVA_API_CLONE"] = str(clone)
     env["PATH"] = str(Path(python).parent) + os.pathsep + env.get("PATH", "")
     run(["make", "install", "PYTHON=" + python], env)
-    run(["make", "demo-full", "COMPOSE=" + " ".join(compose)], env)
+    target = "demo-ciclo-full" if args.ciclo else "demo-full"
+    run(["make", target, "COMPOSE=" + " ".join(compose)], env)
     print("Demo conferida em modo regras, sem Ollama.")
     print("Painel http://127.0.0.1:" + env.get("API_PORT", "18000") + "/ops")
     print("Para derrubar preservando os volumes: python3 scripts/demo_local.py --down")

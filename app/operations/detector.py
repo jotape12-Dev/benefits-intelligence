@@ -25,6 +25,28 @@ _CATEGORY_REPORT_RE = re.compile(
 )
 
 
+_COUNTS = (
+    ("approvals", "approvals"),
+    ("confirmedTechnicalFailures", "confirmed_technical_failures"),
+    ("personalDeclines", "personal_declines"),
+    ("categoryDeclines", "category_declines"),
+    ("pendingOrExpiredCount", "pending_or_expired_count"),
+    ("unknownCauses", "unknown_causes"),
+)
+
+
+def _published_counts(window: WindowAggregate) -> dict[str, int]:
+    """Contagens da janela. Nulo só é aceito quando a fonte declara que não mede o campo."""
+    counts = {}
+    for name, attribute in _COUNTS:
+        value = getattr(window, attribute)
+        if value is not None:
+            counts[name] = value
+        elif name != "confirmedTechnicalFailures" or name not in window.not_measured:
+            raise ValueError(f"{name} nulo sem supressão nem declaração de não medido")
+    return counts
+
+
 def aggregate_daily_24h(
     aggregates: Sequence[WindowAggregate],
     units: dict[str, UnitProfile],
@@ -40,7 +62,9 @@ def aggregate_daily_24h(
     for (merchant_id, local_day), windows in grouped.items():
         unit = units[merchant_id]
         approvals = 0
-        tech_fail = 0
+        tech_fail: int | None = 0
+        if any("confirmedTechnicalFailures" in w.not_measured for w in windows):
+            tech_fail = None
         personal = 0
         cat_decl = 0
         pending = 0
@@ -54,15 +78,17 @@ def aggregate_daily_24h(
             if w.suppressed_below_min_disclosure:
                 suppressed += 1
                 continue
-            approvals += w.approvals or 0
-            tech_fail += w.confirmed_technical_failures or 0
-            personal += w.personal_declines or 0
-            cat_decl += w.category_declines or 0
-            pending += w.pending_or_expired_count or 0
-            unknown += w.unknown_causes or 0
+            counts = _published_counts(w)
+            approvals += counts["approvals"]
+            if tech_fail is not None:
+                tech_fail += counts["confirmedTechnicalFailures"]
+            personal += counts["personalDeclines"]
+            cat_decl += counts["categoryDeclines"]
+            pending += counts["pendingOrExpiredCount"]
+            unknown += counts["unknownCauses"]
 
-        eligible = approvals + tech_fail
-        total_events = approvals + tech_fail + personal + cat_decl + pending + unknown
+        eligible = None if tech_fail is None else approvals + tech_fail
+        total_events = approvals + (tech_fail or 0) + personal + cat_decl + pending + unknown
         daily[(merchant_id, local_day)] = DailyUnitSummary(
             merchant_id=merchant_id,
             local_date=local_day,
@@ -143,10 +169,12 @@ def _city_median_volume_ratio(
             continue
         if cur.expected_open_hours <= 0 or cur.avg_data_coverage < 0.85:
             continue
+        if not cur.technical_measured:
+            continue
         refs = [
             r
             for r in _reference_days(daily, merchant_id, local_day)
-            if r.expected_open_hours > 0 and r.avg_data_coverage >= 0.85
+            if r.expected_open_hours > 0 and r.avg_data_coverage >= 0.85 and r.technical_measured
         ]
         if len(refs) < 3:
             continue
@@ -201,12 +229,15 @@ class RuleAnomalyDetector:
                 refs = _reference_days(daily, merchant_id, local_day)
 
                 # 1. Falha operacional de terminal (SPEC §8 M5.4–M5.5)
-                ref_eligible = sum(r.eligible_attempts for r in refs)
-                ref_tech_fail = sum(r.confirmed_technical_failures for r in refs)
+                # Dia de fonte que não mede falha técnica (Java) não entra aqui nem como referência.
+                ref_eligible = sum(r.eligible_attempts or 0 for r in refs)
+                ref_tech_fail = sum(r.confirmed_technical_failures or 0 for r in refs)
                 cur_op = cur.operational_rate
                 if (
                     not cur_op.insufficient_data
                     and cur_op.rate is not None
+                    and cur.eligible_attempts is not None
+                    and cur.confirmed_technical_failures is not None
                     and cur.eligible_attempts >= self._cfg.min_window_eligible
                     and ref_eligible >= self._cfg.min_reference_eligible
                 ):
@@ -246,15 +277,18 @@ class RuleAnomalyDetector:
                             )
                         )
 
-                # 2. Queda de volume SEPARADA (loja aberta, dados íntegros, sem feriado global)
+                # 2. Queda de volume SEPARADA (loja aberta, dados íntegros, sem feriado global).
+                # Sem falhas técnicas medidas, o total é parcial e não se compara com a referência.
                 valid_vol_refs = [
                     r
                     for r in refs
                     if r.expected_open_hours > 0
                     and r.avg_data_coverage >= self._cfg.min_data_coverage
+                    and r.technical_measured
                 ]
                 if (
-                    cur.expected_open_hours > 0
+                    cur.technical_measured
+                    and cur.expected_open_hours > 0
                     and cur.avg_data_coverage >= self._cfg.min_data_coverage
                     and len(valid_vol_refs) >= 3
                     and city_ratios[local_day] >= self._cfg.city_holiday_ratio_floor
@@ -405,9 +439,9 @@ class RobustMadAnomalyDetector:
             if cur.avg_data_coverage < 0.85:
                 continue
             op = cur.operational_rate
-            if not op.insufficient_data and op.rate is not None and cur.eligible_attempts >= 15:
+            if op.rate is not None and (cur.eligible_attempts or 0) >= 15:
                 op_by_unit[merchant_id].append(op.rate)
-            if cur.expected_open_hours > 0:
+            if cur.expected_open_hours > 0 and cur.technical_measured:
                 vol_by_unit_wd[(merchant_id, cur.weekday)].append(
                     float(cur.total_non_suppressed_events)
                 )
@@ -452,6 +486,8 @@ class RobustMadAnomalyDetector:
                     op_prof is not None
                     and not op.insufficient_data
                     and op.rate is not None
+                    and cur.eligible_attempts is not None
+                    and cur.confirmed_technical_failures is not None
                     and cur.eligible_attempts >= self.min_window_eligible
                     and cur.confirmed_technical_failures >= self.min_technical_failures
                 ):
@@ -491,6 +527,7 @@ class RobustMadAnomalyDetector:
                 vol_prof = self._vol_profiles.get((merchant_id, cur.weekday))
                 if (
                     vol_prof is not None
+                    and cur.technical_measured
                     and vol_prof.median >= 20.0
                     and cur.expected_open_hours > 0
                     and cur.avg_data_coverage >= 0.85

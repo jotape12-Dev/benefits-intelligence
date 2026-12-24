@@ -10,7 +10,8 @@
 <body>
 <main>
 <h1>Fila de verificação</h1>
-<p>Dados sintéticos. Um alerta é um sinal para verificar. Ele não bloqueia loja nem altera cadastro.</p>
+<p>Dados sintéticos: as compras feitas no Java local também são fictícias. A coluna Origem separa o que foi
+  contado no Java do que foi gerado como histórico. Um alerta é um sinal para verificar. Ele não bloqueia loja nem altera cadastro.</p>
 <form id="login">
   <label for="token">Token operacional</label>
   <input id="token" type="password" autocomplete="off" required>
@@ -47,7 +48,7 @@
 <table id="queue" hidden>
   <caption>Alertas em ordem de prioridade</caption>
   <thead><tr>
-    <th scope="col">Unidade</th><th scope="col">Categoria</th><th scope="col">Sinal</th><th scope="col">Situação</th>
+    <th scope="col">Unidade</th><th scope="col">Origem</th><th scope="col">Categoria</th><th scope="col">Sinal</th><th scope="col">Situação</th>
     <th scope="col">Amostra</th><th scope="col">Tendência</th><th scope="col">Dia analisado (SP)</th><th scope="col">Atualização (SP)</th>
     <th scope="col">Revisão</th><th scope="col">Ação</th>
   </tr></thead>
@@ -56,7 +57,7 @@
 <table id="info" hidden>
   <caption>Informativos por dia analisado · somente leitura</caption>
   <thead><tr>
-    <th scope="col">Unidade</th><th scope="col">Categoria</th><th scope="col">Métrica</th>
+    <th scope="col">Unidade</th><th scope="col">Origem</th><th scope="col">Categoria</th><th scope="col">Métrica</th>
     <th scope="col">Situação</th><th scope="col">Amostra</th><th scope="col">Tendência</th>
     <th scope="col">Dia analisado (SP)</th><th scope="col">Atualização (SP)</th>
     <th scope="col">Recusas pessoais</th><th scope="col">Ação</th>

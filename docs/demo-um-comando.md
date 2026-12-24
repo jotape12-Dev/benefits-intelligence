@@ -1,5 +1,7 @@
 # Reprodução da demo em um comando
 
+> Registro de 21/12/2026, com o Java em `42f0ddb`. A revisão fixada hoje é `255ae57b5ef345d0ab5d5aac2eca40c20decfc97`.
+
 Em 21/12/2026, a main pública do Java estava em `42f0ddb1ae07a419483434d73e6969671740432f`. O PR #1 foi integrado em `b4c9c0515bb6b8cc100f38ea2e10e5347854fb2b`. A API pública do GitHub confirmou que a revisão fixada está um commit à frente desse merge, sem commits atrás. A revisão contém `V9__purchase_attempt_evidence.sql` e o controlador `/carteiras/me/tentativas`.
 
 Execute `make demo` na raiz do BI. `make demo-local` é um alias. O bootstrap aceita Python 3.9 ou superior para conferir a máquina e exige Python 3.15 com venv/pip para executar o projeto. Também exige Git, Make, JDK 17 e Docker acessível com Compose 2 ou superior e `up --wait`. Ele não instala ferramentas de sistema. Se faltar algo, informa o requisito. A instalação inicial baixa dependências, imagens e os repositórios públicos.

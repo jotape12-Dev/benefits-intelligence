@@ -1,5 +1,5 @@
 export JAVA_DATASET ?= demo
-export JAVA_API_REF ?= 42f0ddb1ae07a419483434d73e6969671740432f
+export JAVA_API_REF ?= 255ae57b5ef345d0ab5d5aac2eca40c20decfc97
 export JAVA_API_CLONE ?= .local/java
 PYTHON ?= python3
 PY := .venv/bin/python
@@ -17,7 +17,7 @@ doctor:
 	@test -x $(PY) || { echo "Execute make install antes de make doctor." >&2; exit 1; }
 	PATH="$(CURDIR)/.venv/bin:$$PATH" $(PY) -m app.doctor
 
-.local/db_password .local/ops_token:
+.local/db_password .local/ops_token .local/operacao_token:
 	@mkdir -p .local
 	@umask 077 && python3 -c "import secrets; open('$@', 'x').write(secrets.token_hex(32))"
 
@@ -79,11 +79,25 @@ demo-full: compose-check .local/db_password .local/ops_token
 	@$(PY) -m scripts.scenarios demo "$$($(STACK) port beneficios-api 8080)" "$$($(STACK) port api 8000)"
 	@$(PY) -m scripts.demo_ops before "$$($(STACK) port beneficios-api 8080)" "$$($(STACK) port api 8000)"
 
+# Recusas feitas no Java local viram alerta no painel. Dataset e volume próprios, sem tocar os da demo.
+.PHONY: demo-ciclo-full
+demo-ciclo-full: CICLO = $(STACK) -f compose.ciclo.yaml
+demo-ciclo-full: compose-check .local/db_password .local/ops_token .local/operacao_token
+	@test -x $(PY) || { echo "Execute make install." >&2; exit 1; }
+	@mkdir -p .local/ops
+	$(PY) -m scripts.build_java
+	STACK_JAVA_ENABLED=true $(CICLO) up --build --wait --wait-timeout 300
+	@$(PY) -m scripts.demo_ciclo "$$($(CICLO) port beneficios-api 8080)" "$$($(CICLO) port api 8000)"
+
 .PHONY: demo-ops
 demo-ops: compose-check
 	@$(PY) -m scripts.demo_ops "$(PHASE)" "$$($(STACK) port beneficios-api 8080)" "$$($(STACK) port api 8000)"
 
-.PHONY: demo demo-local demo-ios
+.PHONY: demo demo-local demo-ios demo-ciclo
+demo-ciclo:
+	@command -v python3 >/dev/null 2>&1 || { echo "Falta python3. Instale Python 3.15 com venv/pip e inclua-o no PATH." >&2; exit 1; }
+	python3 scripts/demo_local.py --ciclo
+
 demo-ios: export JAVA_PORT ?= 8080
 demo demo-local demo-ios:
 	@command -v python3 >/dev/null 2>&1 || { echo "Falta python3. Instale Python 3.15 com venv/pip e inclua-o no PATH." >&2; exit 1; }

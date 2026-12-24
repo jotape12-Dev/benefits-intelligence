@@ -3,7 +3,7 @@
 ## Preparar a fila
 
 Execute `make demo` na raiz do checkout. O comando prepara a venv e o Java da main
-`42f0ddb1ae07a419483434d73e6969671740432f` automaticamente, sobe a stack por regras
+`255ae57b5ef345d0ab5d5aac2eca40c20decfc97` automaticamente, sobe a stack por regras
 e confere a fila. Não é necessário exportar caminho de clone Java ou ter o
 histórico completo do BI. O detector fixado em `6faa597` é buscado separadamente
 quando necessário. Veja [o preparo e seus limites](demo-um-comando.md).
@@ -86,7 +86,7 @@ Não há garantia de aceitação futura.
 ### Condições para repetir a verificação
 
 O seed inclui uma pendência que expira em cinco minutos por padrão no Java
-`42f0ddb`. Se a comparação atravessar esse instante, o estado projetado e o
+fixado. Se a comparação atravessar esse instante, o estado projetado e o
 motivo mudam. O verificador mantém a comparação estrita. Para uma demonstração
 sem limite de tempo, deixe a pendência expirar antes de `PHASE=before`.
 Se houver divergência, investigue antes de iniciar nova sequência. Não execute

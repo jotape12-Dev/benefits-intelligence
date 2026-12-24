@@ -10,6 +10,19 @@ const LABELS = {
   DATA_COVERAGE: "cobertura", RATE: "taxa", COUNT: "contagem",
   ALIMENTACAO: "alimentação", REFEICAO: "refeição",
 };
+const spDay = (value) => new Date(value).toLocaleDateString("pt-BR", {timeZone: "America/Sao_Paulo"});
+
+function origin(e) {
+  if (e.source !== "JAVA_API") return "histórico sintético";
+  // A página pode ficar aberta ou ser relida depois: "hoje" só vale no próprio dia.
+  const day = spDay(e.windowStartUtc);
+  return "Java (" + (day === spDay(Date.now()) ? "hoje" : day) + (e.partialWindow ? ", janela parcial)" : ")");
+}
+
+function comparison(e) {
+  return origin(e) + (e.referenceSource === "SYNTHETIC" ? " x histórico sintético" : "");
+}
+
 const $ = (id) => document.getElementById(id);
 const label = (value) => LABELS[value] || String(value);
 $("back").addEventListener("click", () => {
@@ -57,7 +70,7 @@ async function list() {
     row.append(name);
     const suggested = [...new Set(members(alert.id).map(r => label(r.suggestedClass)))];
     const signal = label(alert.signal) + (suggested.length ? " · sugestão automática de " + suggested.join(", ") : "");
-    for (const value of [label(alert.category), signal, label(alert.displayStatus), alert.sampleSize,
+    for (const value of [comparison(alert.evidence), label(alert.category), signal, label(alert.displayStatus), alert.sampleSize,
       label(alert.trend), new Date(alert.evidence.windowStartUtc).toLocaleDateString("pt-BR", zone),
       new Date(alert.updatedAt).toLocaleString("pt-BR", zone),
       actionable ? label(alert.state) : (alert.evidence.personalDeclines ?? "indisponível")]) {
@@ -106,8 +119,11 @@ function show(alert) {
     ["Falhas técnicas confirmadas", value(e.confirmedTechnicalFailures)],
     ["Recusas pessoais fora da taxa técnica", value(e.personalDeclines)],
     ["Recusas por categoria", value(e.categoryDeclines)],
-    ["Relatos distintos", value(e.reportCount)],
-    ["Origem", e.source + " · " + alert.detectorVersion],
+    ["Relatos distintos", value(e.reportCount) + (e.reportSource === "SYNTHETIC" ? " (sintéticos)" : "")],
+    ["Origem do observado", origin(e)],
+    ["Origem da referência", e.referenceValue === null || e.referenceValue === undefined ? "sem referência" :
+      (e.referenceSource || e.source) === "SYNTHETIC" ? "histórico sintético" : "Java"],
+    ["Detector", alert.detectorVersion],
   ];
   $("facts").replaceChildren(...pairs.flatMap(([k, v]) => [element("dt", k), element("dd", v)]));
   renderMembers();
