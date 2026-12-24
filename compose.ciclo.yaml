@@ -1,0 +1,19 @@
+# Só para make demo-ciclo: liga a rota de agregados do Java com token local e hora em curso.
+services:
+  beneficios-api:
+    secrets:
+      - source: operacao_token
+        target: /run/ciclo/OPERACAO_TOKEN
+    environment:
+      # O Spring lê o arquivo como a propriedade OPERACAO_TOKEN. O valor não aparece no docker inspect.
+      SPRING_CONFIG_IMPORT: "configtree:/run/ciclo/"
+      OPERACAO_INCLUIR_HORA_EM_CURSO: "true"
+  api:
+    environment:
+      ENABLE_MERCHANTS: "true"
+      ENABLE_STREAMING: "true"
+      OPS_ALERTS_FILE: /ops-input/ciclo.jsonl
+      OPS_REPORTS_FILE: /ops-input/ciclo-relatos.jsonl
+secrets:
+  operacao_token:
+    file: .local/operacao_token

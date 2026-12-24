@@ -67,6 +67,7 @@ class WindowAggregate:
     unknown_causes: int | None
     data_coverage_ratio: float
     suppressed_below_min_disclosure: bool
+    not_measured: frozenset[str] = frozenset()
 
     @property
     def local_date(self) -> date:
@@ -84,9 +85,9 @@ class MerchantReport:
 
 @dataclass(frozen=True, slots=True)
 class OperationalRate:
-    confirmed_technical_failures: int
+    confirmed_technical_failures: int | None
     approvals: int
-    eligible_attempts: int
+    eligible_attempts: int | None
     rate: float | None
     insufficient_data: bool
 
@@ -121,8 +122,9 @@ class DailyUnitSummary:
     local_date: date
     weekday: int
     approvals: int
-    confirmed_technical_failures: int
-    eligible_attempts: int
+    # None: alguma fonte do dia não mede falha técnica. Não é zero.
+    confirmed_technical_failures: int | None
+    eligible_attempts: int | None
     personal_declines: int
     category_declines: int
     pending_or_expired: int
@@ -135,7 +137,13 @@ class DailyUnitSummary:
     first_window_utc: datetime
 
     @property
+    def technical_measured(self) -> bool:
+        return self.confirmed_technical_failures is not None
+
+    @property
     def operational_rate(self) -> OperationalRate:
+        if self.confirmed_technical_failures is None:
+            return OperationalRate(None, self.approvals, None, None, True)
         return OperationalRate.compute(
             approvals=self.approvals,
             confirmed_technical_failures=self.confirmed_technical_failures,
@@ -224,6 +232,7 @@ def load_aggregates(path: Path) -> list[WindowAggregate]:
                     unknown_causes=r["unknownCauses"],
                     data_coverage_ratio=float(r["dataCoverageRatio"]),
                     suppressed_below_min_disclosure=bool(r["suppressedBelowMinDisclosure"]),
+                    not_measured=frozenset(r.get("notMeasured", ())),
                 )
             )
     return rows

@@ -36,6 +36,15 @@ REQUIRED_AGG_FIELDS = {
     "provenance",
 }
 
+# Linhas de GET /operacao/agregados do Java. Elas dizem o que a fonte não mede.
+JAVA_FIELDS = (
+    REQUIRED_AGG_FIELDS - {"schemaVersion", "lastAggregatedActivityAt", "provenance"}
+) | {
+    "partial",
+    "notMeasured",
+}
+JAVA_NOT_MEASURED = ["confirmedTechnicalFailures", "operationalEligibleAttempts"]
+
 COUNT_FIELDS = (
     "approvals",
     "confirmedTechnicalFailures",
@@ -127,8 +136,10 @@ def validate_units(units_path: Path) -> tuple[list[str], set[str]]:
 
 
 def validate_aggregates(
-    agg_path: Path, known_merchants: set[str]
+    agg_path: Path, known_merchants: set[str], *, java: bool = False
 ) -> tuple[list[str], dict[str, int]]:
+    """`java` valida linhas de /operacao/agregados. O lote M5 continua só com SYNTHETIC."""
+    source = "JAVA" if java else "SYNTHETIC"
     errors: list[str] = []
     stats = {"rows": 0, "suppressed": 0, "zeroEvent": 0, "disclosed": 0}
 
@@ -141,21 +152,30 @@ def validate_aggregates(
                 errors.append(f"{agg_path.name}:{line_no}: marca proibida detectada.")
             row = json.loads(line)
             keys = set(row.keys())
-            if keys != REQUIRED_AGG_FIELDS:
-                missing = sorted(REQUIRED_AGG_FIELDS - keys)
-                extra = sorted(keys - REQUIRED_AGG_FIELDS)
+            required = JAVA_FIELDS if java else REQUIRED_AGG_FIELDS
+            if keys != required:
+                missing = sorted(required - keys)
+                extra = sorted(keys - required)
                 errors.append(
                     f"{agg_path.name}:{line_no}: schema mismatch missing={missing} extra={extra}"
                 )
                 continue
 
-            if row["schemaVersion"] != "1.0.0":
+            if java and (
+                row["notMeasured"] != JAVA_NOT_MEASURED
+                or any(row[f] is not None for f in JAVA_NOT_MEASURED)
+            ):
+                errors.append(f"{agg_path.name}:{line_no}: campo não medido deve ser null")
+                continue
+            if java and not isinstance(row["partial"], bool):
+                errors.append(f"{agg_path.name}:{line_no}: partial deve ser bool")
+            if not java and row["schemaVersion"] != "1.0.0":
                 errors.append(
                     f"{agg_path.name}:{line_no}: schemaVersion inválido ({row['schemaVersion']!r})"
                 )
-            if row["source"] != "SYNTHETIC":
+            if row["source"] != source:
                 errors.append(
-                    f"{agg_path.name}:{line_no}: source deve ser SYNTHETIC ({row['source']!r})"
+                    f"{agg_path.name}:{line_no}: source deve ser {source} ({row['source']!r})"
                 )
             if row["merchantId"] not in known_merchants:
                 errors.append(f"{agg_path.name}:{line_no}: merchantId desconhecido")
@@ -183,20 +203,21 @@ def validate_aggregates(
                             f"{agg_path.name}:{line_no}: campo {f} deve ser "
                             f"null quando suprimido (k=5)"
                         )
-                if row["lastAggregatedActivityAt"] is not None:
+                if row.get("lastAggregatedActivityAt") is not None:
                     errors.append(
                         f"{agg_path.name}:{line_no}: "
                         f"lastAggregatedActivityAt deve ser null quando suprimido"
                     )
             elif suppressed is False:
-                vals = [row[f] for f in COUNT_FIELDS]
+                measured = [f for f in COUNT_FIELDS if not (java and f in JAVA_NOT_MEASURED)]
+                vals = [row[f] for f in measured]
                 if any(not isinstance(v, int) or isinstance(v, bool) or v < 0 for v in vals):
                     errors.append(
                         f"{agg_path.name}:{line_no}: contagens devem ser "
                         f"inteiros >= 0 quando não suprimido"
                     )
                     continue
-                if (
+                if not java and (
                     row["operationalEligibleAttempts"]
                     != row["approvals"] + row["confirmedTechnicalFailures"]
                 ):
@@ -204,14 +225,7 @@ def validate_aggregates(
                         f"{agg_path.name}:{line_no}: operationalEligibleAttempts != "
                         f"approvals + confirmedTechnicalFailures"
                     )
-                total_events = (
-                    row["approvals"]
-                    + row["confirmedTechnicalFailures"]
-                    + row["personalDeclines"]
-                    + row["categoryDeclines"]
-                    + row["pendingOrExpiredCount"]
-                    + row["unknownCauses"]
-                )
+                total_events = sum(row[f] for f in measured if f != "operationalEligibleAttempts")
                 if 1 <= total_events < 5:
                     errors.append(
                         f"{agg_path.name}:{line_no}: violação de k=5! "

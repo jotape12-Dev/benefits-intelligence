@@ -184,7 +184,7 @@ class TestM6ReportsAndOpsExport(unittest.TestCase):
 
         # Adiciona 1 linha informativa INSUFFICIENT_DATA
         for (mid, day), summ in sorted(daily.items()):
-            if day == date(2026, 12, 13) and 0 < summ.eligible_attempts < 20:
+            if day == date(2026, 12, 13) and 0 < (summ.eligible_attempts or 0) < 20:
                 records.append(insufficient_data_ops_record(summ, units[mid]))
                 break
 

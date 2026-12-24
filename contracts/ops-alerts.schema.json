@@ -63,7 +63,11 @@
         "confirmedTechnicalFailures": {"type": ["integer", "null"], "minimum": 0},
         "categoryDeclines": {"type": ["integer", "null"], "minimum": 0},
         "reportCount": {"type": ["integer", "null"], "minimum": 0},
-        "personalDeclines": {"type": ["integer", "null"], "minimum": 0, "description": "Controle agregado. Nunca integra o denominador técnico."}
+        "personalDeclines": {"type": ["integer", "null"], "minimum": 0, "description": "Controle agregado. Nunca integra o denominador técnico."},
+        "partialWindow": {"type": "boolean", "description": "Dia ainda em curso na coleta. windowEndUtc é o instante da coleta. Ausente equivale a falso."},
+        "hiddenWindows": {"type": "integer", "minimum": 0, "description": "Horas da janela com 1 a 4 tentativas, ocultas na origem e fora de observedValue, sampleSize e contagens. Presente, a taxa vale só para as horas publicadas."},
+        "referenceSource": {"enum": ["SYNTHETIC", "JAVA_API"], "description": "Origem da referência quando difere de source."},
+        "reportSource": {"enum": ["SYNTHETIC"], "description": "Origem dos relatos quando difere de source."}
       },
       "allOf": [
         {
