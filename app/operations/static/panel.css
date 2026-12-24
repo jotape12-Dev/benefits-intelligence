@@ -21,4 +21,4 @@ caption { padding: 1rem 0 .5rem; }
 #toggle-reports { font-weight: bold; }
 select { max-width: 100%; }
 #members button { margin-right: .5rem; }
-#decisions, #history { overflow-wrap: anywhere; }
+#decisions, #history, #app-report-list { overflow-wrap: anywhere; }

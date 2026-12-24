@@ -152,12 +152,31 @@ O comando sobe a mesma stack com um banco Java separado do da demo. As etapas:
 
 1. O roteiro faz 4 recusas por categoria no Java. O Java oculta horas com 1 a 4 tentativas, e não há alerta.
 2. Faz mais 2 recusas e 6 aprovações. As contagens aparecem, mas sem relatos não há alerta.
-3. Registra 2 relatos sintéticos distintos. O detector abre um alerta de categoria no [painel](http://127.0.0.1:18000/ops), e a loja passa a "informação em verificação" nas alternativas de **Bairro Aurora**.
-4. Repete uma recusa e uma aprovação com o alerta aberto. O resultado das compras é o mesmo.
+3. Envia um relato pela mesma rota do app. O segundo relato da mesma pessoa é recusado, e ainda não há alerta.
+4. Acrescenta 1 relato sintético. O detector abre um alerta de categoria no [painel](http://127.0.0.1:18000/ops), e a loja passa a "informação em verificação" nas alternativas de **Bairro Aurora**.
+5. Repete uma recusa e uma aprovação com o alerta aberto. O resultado das compras é o mesmo.
 
-Rodar de novo no mesmo dia só refaz a coleta, sem compras nem relatos novos. Para usar com o app, rode `JAVA_PORT=8080 make demo-ciclo`. No app, a recusa de R$ 13,01, feita com refeição no mercado, é a que leva às alternativas de refeição, onde a loja aparece. Esse caminho no app não foi testado nesta mudança.
+Rodar de novo no mesmo dia só refaz a coleta, sem compras nem relatos novos.
 
-**O que é real e o que é inventado.** As recusas são contadas pelo Java a partir de compras fictícias de um único colaborador. A referência de 4 semanas é gerada, com as datas deslocadas para antes da semana atual. Os relatos saem do mesmo roteiro que faz as recusas, então não confirmam nada de forma independente. O Java só tem identificador e categoria das lojas, e a ligação de cada uma com um nome do catálogo é fixa. O painel mostra a origem de cada parte. É uma demonstração de integração e não mede a qualidade do detector.
+**Enviar o relato pelo app.** Se o roteiro já rodou hoje, comece por `make apagar-relatos`, porque ele já usou o relato do dia dessa pessoa.
+
+```sh
+RELATO=app JAVA_PORT=8080 make demo-ciclo
+```
+
+O comando faz as compras, acrescenta o relato sintético e espera até 10 minutos. No app iOS, entre como `colaborador.demo@example.invalid`, abra uma recusa de R$ 11,01 a R$ 11,06 e toque em **Relatar esta recusa**. Quando o relato chega, o comando faz a coleta e o alerta abre. No app, a recusa de R$ 13,01, feita com refeição no mercado, é a que leva às alternativas de refeição, onde a loja aparece.
+
+**Regras do relato.** O app envia só a tentativa e o texto. A loja, o motivo e o titular vêm do Java. A rota aceita apenas recusa por categoria do próprio titular, de hoje ou dos dois dias anteriores, em uma das duas lojas ligadas ao catálogo.
+
+- Cada pessoa envia no máximo 1 relato por loja por dia. Na regra do alerta, ela conta uma vez por loja na janela de 3 dias, e textos idênticos contam uma vez.
+- O texto tem de 10 a 500 caracteres, e cada pessoa pode fazer 3 envios por minuto. Texto que pareça ter senha, código, e-mail, documento ou cartão é recusado antes de gravar. Essa barreira é por padrões: pode deixar passar um dado sensível e pode recusar um texto legítimo.
+- O texto não vai a nenhum modelo nem aos logs do serviço. O painel o mostra como texto puro, em **Relatos do app**.
+
+**O que fica guardado.** Loja, texto, hora e um código derivado da pessoa e da loja com a chave local `.local/report_key`. Tentativa, valor e identificador da pessoa não são gravados. O código não liga a pessoa entre lojas, mas é pseudônimo: quem tiver a chave e a lista de usuários consegue refazê-lo. Relatos com mais de 7 dias são apagados no próximo uso da rota ou do painel. Com o serviço parado, continuam no volume.
+
+**Como apagar antes.** `make down` preserva o volume. `make apagar-relatos` derruba a stack e remove o volume `ops_data`, com os relatos e também as revisões feitas no painel. A rota só existe em `make demo-ciclo`. Nos outros modos ela responde 404.
+
+**O que é real e o que é inventado.** As recusas são contadas pelo Java a partir de compras fictícias de um único colaborador. A referência de 4 semanas é gerada, com as datas deslocadas para antes da semana atual. O relato do app é de quem teve a compra recusada e o sintético sai do roteiro, então não confirmam nada de forma independente. O Java local só tem um colaborador com carteira, por isso a demo não mostra relatos do app de duas pessoas. Essa regra é coberta por teste. O Java só tem identificador e categoria das lojas, e a ligação de cada uma com um nome do catálogo é fixa. O painel mostra a origem de cada parte. É uma demonstração de integração e não mede a qualidade do detector.
 
 **Limites.** O dia está em curso: a janela termina na coleta. A taxa do alerta vale só para as horas publicadas: horas com 1 a 4 tentativas ficam fora da conta, e o alerta diz quantas são. Com muitas horas ocultas, a taxa real do dia pode ser bem menor e até ficar abaixo do limiar. O Java não mede falha técnica, então esses dados nunca geram alerta de terminal ou de queda de volume. A coleta acontece só quando o comando roda. O token de serviço fica em `.local/operacao_token`, fora do Git, e a rota de agregados continua desligada em `make demo` e `make demo-ios`. Se as recusas caírem em horas diferentes, parte fica oculta e o comando avisa como recomeçar. Durante a troca do arquivo, o painel pode responder 503 por um instante.
 

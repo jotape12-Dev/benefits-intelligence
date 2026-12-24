@@ -20,15 +20,20 @@ from app.operations import (
 from app.operations.contract import UNITS, ZONE, read_alerts
 from app.operations.exporter import activity_records
 from app.operations.nearby import status
+from app.operations.shops import CATALOG, MARKET, RESTAURANT
 from scripts import ciclo
-from scripts.demo_ciclo import AFTER_ALERT, FOUR, REST, TEXTS
+from scripts.demo_ciclo import AFTER_ALERT, FOUR, REST
 from scripts.m5_generate import generate_dataset
 from scripts.m5_validate import validate_aggregates
 
+TEXTS = (
+    "Relato sintético: o caixa disse que a categoria não serve nesta loja.",
+    "Relato sintético: tentei pagar com alimentação e foi recusado.",
+)
 DAY = date(2026, 12, 24)
 NOW = datetime(2026, 12, 24, 17, 30, tzinfo=UTC)  # 14h30 em São Paulo
-SHOP = ciclo.CATALOG[ciclo.RESTAURANT]
-MARKET = ciclo.CATALOG[ciclo.MARKET]
+SHOP = CATALOG[RESTAURANT]
+MARKET_UNIT = CATALOG[MARKET]
 UNIT_PROFILES = load_units(Path("fixtures/m5/units.json"))
 ZEROS = {
     "approvals": 0,
@@ -50,12 +55,12 @@ def payload(now: datetime = NOW, day: date = DAY, **last_hour: int) -> dict[str,
     """Resposta como a do Java: zeros nas horas vazias e supressão de 1 a 4 eventos."""
     start = datetime.combine(day, datetime.min.time(), ZONE).astimezone(UTC)
     windows = []
-    for merchant, category in ((ciclo.RESTAURANT, "REFEICAO"), (ciclo.MARKET, "ALIMENTACAO")):
+    for merchant, category in ((RESTAURANT, "REFEICAO"), (MARKET, "ALIMENTACAO")):
         hour = start
         while hour <= now:
             current = hour + timedelta(hours=1) > now
             counts: dict[str, int | None] = dict(ZEROS)
-            if current and merchant == ciclo.RESTAURANT:
+            if current and merchant == RESTAURANT:
                 counts.update(last_hour)
             hidden = 0 < sum(v or 0 for v in counts.values()) < 5
             if hidden:
@@ -119,16 +124,16 @@ def test_six_declines_and_two_reports_open_one_labelled_alert(run: Run) -> None:
     assert alert["displayStatus"] == "UNDER_VERIFICATION" and alert["sampleSize"] == 12
     evidence = alert["evidence"]
     assert evidence["source"] == "JAVA_API" and evidence["referenceSource"] == "SYNTHETIC"
-    assert evidence["partialWindow"] is True and evidence["reportSource"] == "SYNTHETIC"
+    assert evidence["partialWindow"] is True and evidence["appReportCount"] == 0
     # Dia em curso: termina na coleta, sem cobertura de dia inteiro nem falha técnica inventada.
     assert alert["firstDetectedAt"] == evidence["windowEndUtc"] == "2026-12-24T17:30:00Z"
     assert evidence["dataCoverageRatio"] is None
     assert evidence["confirmedTechnicalFailures"] is None
     assert "histórico sintético" in alert["observedFact"]
-    assert "relatos são sintéticos e saem do mesmo roteiro das recusas" in alert["observedFact"]
-    assert "não são confirmação independente" in alert["observedFact"]
+    assert "0 do app" in alert["observedFact"] and "2 do roteiro sintético" in alert["observedFact"]
+    assert "Não são confirmação independente" in alert["observedFact"]
     assert "ligação com o estabelecimento do Java é fixa" in alert["nextCheck"]
-    assert rows[MARKET]["displayStatus"] == "INSUFFICIENT_DATA"
+    assert rows[MARKET_UNIT]["displayStatus"] == "INSUFFICIENT_DATA"
     assert status(SHOP, list(rows.values()))[0] == "UNDER_VERIFICATION"
 
 
@@ -161,11 +166,11 @@ def test_alert_says_the_rate_leaves_hidden_hours_out(
 ) -> None:
     """Achado da revisão: 4 aprovações ocultas e 5 recusas davam 100% sem aviso (real 5/9)."""
     body = payload(categoryDeclines=5)
-    shop = [w for w in body["windows"] if w["merchantId"] == ciclo.RESTAURANT]
+    shop = [w for w in body["windows"] if w["merchantId"] == RESTAURANT]
     for window in shop[:hidden]:
         window.update(dict.fromkeys(ZEROS), suppressedBelowMinDisclosure=True)
     # Horas ocultas de outra loja não entram na contagem desta.
-    other = next(w for w in body["windows"] if w["merchantId"] == ciclo.MARKET)
+    other = next(w for w in body["windows"] if w["merchantId"] == MARKET)
     other.update(dict.fromkeys(ZEROS), suppressedBelowMinDisclosure=True)
     windows = ciclo.java_windows(body, DAY, tmp_path / "java.jsonl")
     history = ciclo.synthetic_history(generated, DAY)
@@ -176,7 +181,7 @@ def test_alert_says_the_rate_leaves_hidden_hours_out(
     assert alert["evidence"]["hiddenWindows"] == hidden
     assert "A taxa não é a do dia" in alert["observedFact"]
     assert f"1 a 4 tentativas ficam fora (ocultas: {hidden})" in alert["observedFact"]
-    assert rows[MARKET]["evidence"]["hiddenWindows"] == 1
+    assert rows[MARKET_UNIT]["evidence"]["hiddenWindows"] == 1
 
 
 def test_panel_puts_the_note_next_to_each_number() -> None:
@@ -246,13 +251,13 @@ def test_undeclared_null_is_refused(generated: Path, tmp_path: Path) -> None:
 def test_history_is_four_weeks_before_and_only_the_two_shops(generated: Path) -> None:
     history = ciclo.synthetic_history(generated, DAY)
     days = {row.local_date for row in history}
-    assert {row.merchant_id for row in history} == {SHOP, MARKET}
+    assert {row.merchant_id for row in history} == {SHOP, MARKET_UNIT}
     assert max(days) < DAY and {DAY - timedelta(weeks=w) for w in range(1, 5)} <= days
 
 
 def test_mapping_keeps_category() -> None:
-    assert UNITS[SHOP]["category"] == "REFEICAO" and UNITS[MARKET]["category"] == "ALIMENTACAO"
-    assert UNITS[SHOP]["neighborhood"] == UNITS[MARKET]["neighborhood"]
+    assert UNITS[SHOP]["category"] == "REFEICAO" and UNITS[MARKET_UNIT]["category"] == "ALIMENTACAO"
+    assert UNITS[SHOP]["neighborhood"] == UNITS[MARKET_UNIT]["neighborhood"]
 
 
 @pytest.mark.parametrize(
@@ -281,8 +286,8 @@ def test_bad_java_row_is_refused(tmp_path: Path, change: dict[str, object]) -> N
 def test_synthetic_batch_still_refuses_java_rows(tmp_path: Path) -> None:
     path = tmp_path / "java.jsonl"
     ciclo.java_windows(payload(), DAY, path)
-    assert validate_aggregates(path, {SHOP, MARKET}, java=True)[0] == []
-    assert validate_aggregates(path, {SHOP, MARKET})[0]
+    assert validate_aggregates(path, {SHOP, MARKET_UNIT}, java=True)[0] == []
+    assert validate_aggregates(path, {SHOP, MARKET_UNIT})[0]
 
 
 def test_repeat_keeps_one_alert_and_first_detection(run: Run, tmp_path: Path) -> None:
@@ -311,3 +316,6 @@ def test_service_token_and_current_hour_only_in_the_cycle() -> None:
     assert services["beneficios-api"]["environment"]["OPERACAO_INCLUIR_HORA_EM_CURSO"] == "true"
     assert "OPERACAO_TOKEN" not in services["beneficios-api"]["environment"]
     assert "operacao_token" not in json.dumps(services["api"])
+    # A rota de relatos também só existe no ciclo.
+    assert "REPORT_KEY" not in base and "report_key" not in base
+    assert services["api"]["environment"]["REPORT_KEY_FILE"] == "/run/secrets/report_key"

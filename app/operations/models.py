@@ -81,6 +81,9 @@ class MerchantReport:
     merchant_id: str | None
     neighborhood_hint: str | None
     text: str
+    # Só no relato do app: quem enviou (código opaco) e a recusa por categoria vista pelo Java.
+    person: str | None = None
+    category_confirmed: bool = False
 
 
 @dataclass(frozen=True, slots=True)

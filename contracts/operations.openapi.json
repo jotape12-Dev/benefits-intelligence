@@ -1,6 +1,65 @@
 {
   "components": {
     "schemas": {
+      "AppReportItem": {
+        "additionalProperties": false,
+        "properties": {
+          "merchantId": {
+            "title": "Merchantid",
+            "type": "string"
+          },
+          "person": {
+            "description": "Ordem da pessoa nesta resposta e loja. Não é identificador.",
+            "title": "Person",
+            "type": "integer"
+          },
+          "reportId": {
+            "format": "uuid",
+            "title": "Reportid",
+            "type": "string"
+          },
+          "reportedAt": {
+            "format": "date-time",
+            "title": "Reportedat",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "unitName": {
+            "title": "Unitname",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reportId",
+          "merchantId",
+          "unitName",
+          "reportedAt",
+          "text",
+          "person"
+        ],
+        "title": "AppReportItem",
+        "type": "object"
+      },
+      "AppReportPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AppReportItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AppReportPage",
+        "type": "object"
+      },
       "Merchant": {
         "additionalProperties": false,
         "properties": {
@@ -347,6 +406,40 @@
         "title": "ReportDecision",
         "type": "object"
       },
+      "ReportError": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              401,
+              403,
+              404,
+              409,
+              422,
+              429,
+              503
+            ],
+            "title": "Code",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "requestId": {
+            "format": "uuid",
+            "title": "Requestid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId",
+          "code",
+          "message"
+        ],
+        "title": "ReportError",
+        "type": "object"
+      },
       "ReportPage": {
         "additionalProperties": false,
         "properties": {
@@ -362,6 +455,50 @@
           "items"
         ],
         "title": "ReportPage",
+        "type": "object"
+      },
+      "ReportReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "deleteAfter": {
+            "description": "Depois deste dia, o relato é apagado no próximo uso.",
+            "format": "date",
+            "title": "Deleteafter",
+            "type": "string"
+          },
+          "requestId": {
+            "format": "uuid",
+            "title": "Requestid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId",
+          "deleteAfter"
+        ],
+        "title": "ReportReceipt",
+        "type": "object"
+      },
+      "ReportRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "attemptId": {
+            "format": "uuid",
+            "title": "Attemptid",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attemptId",
+          "text"
+        ],
+        "title": "ReportRequest",
         "type": "object"
       },
       "ReviewRequest": {
@@ -827,6 +964,80 @@
         "summary": "Review Alert"
       }
     },
+    "/v1/ops/app-reports": {
+      "get": {
+        "description": "Relatos guardados. O código da pessoa não sai: só a ordem dela dentro da loja.",
+        "operationId": "app_reports_v1_ops_app_reports_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppReportPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Credencial operacional inválida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Alerta indisponível."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "O alerta mudou. Recarregue antes de revisar."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Entrada ou transição inválida."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsError"
+                }
+              }
+            },
+            "description": "Painel operacional indisponível."
+          }
+        },
+        "security": [
+          {
+            "OperatorBearer": []
+          }
+        ],
+        "summary": "App Reports"
+      }
+    },
     "/v1/ops/reports": {
       "get": {
         "description": "Sugestões automáticas, candidatos e histórico. Trechos somente da demo sintética.",
@@ -994,6 +1205,120 @@
           }
         ],
         "summary": "Review Class"
+      }
+    },
+    "/v1/reports": {
+      "post": {
+        "description": "A loja, o motivo e o titular vêm do Java. O corpo só traz a tentativa e o texto.",
+        "operationId": "send_report_v1_reports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportError"
+                }
+              }
+            },
+            "description": "Sessão inválida."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportError"
+                }
+              }
+            },
+            "description": "Perfil sem permissão."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportError"
+                }
+              }
+            },
+            "description": "Tentativa não encontrada."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportError"
+                }
+              }
+            },
+            "description": "Você já enviou um relato sobre esta loja hoje."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportError"
+                }
+              }
+            },
+            "description": "Relato inválido. Escreva de 10 a 500 caracteres."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportError"
+                }
+              }
+            },
+            "description": "Limite de solicitações atingido.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até tentar de novo.",
+                "required": true,
+                "schema": {
+                  "minimum": 1.0,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportError"
+                }
+              }
+            },
+            "description": "Serviço temporariamente indisponível."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send Report"
       }
     }
   }

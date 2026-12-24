@@ -64,6 +64,7 @@ async def invalid_input(request: Request, exc: Exception) -> Response:
         "/v1/diagnoses/stream",
         "/v1/attempts",
         "/v1/merchants/nearby",
+        "/v1/reports",
     }:
         return error(422, monotonic_ns())
     if request.url.path.startswith("/v1/ops/"):

@@ -17,7 +17,7 @@ doctor:
 	@test -x $(PY) || { echo "Execute make install antes de make doctor." >&2; exit 1; }
 	PATH="$(CURDIR)/.venv/bin:$$PATH" $(PY) -m app.doctor
 
-.local/db_password .local/ops_token .local/operacao_token:
+.local/db_password .local/ops_token .local/operacao_token .local/report_key:
 	@mkdir -p .local
 	@umask 077 && python3 -c "import secrets; open('$@', 'x').write(secrets.token_hex(32))"
 
@@ -36,6 +36,11 @@ up: compose-check .local/db_password .local/ops_token
 
 down: compose-check
 	$(STACK) down
+
+# make down preserva os volumes. Este alvo apaga os relatos do app e as revisões do painel.
+.PHONY: apagar-relatos
+apagar-relatos: down
+	@if docker volume inspect $(PROJECT)_ops_data >/dev/null 2>&1; then docker volume rm $(PROJECT)_ops_data; else echo "Nada a apagar."; fi
 
 lint:
 	$(PY) -m ruff format --check app scripts tests
@@ -82,7 +87,7 @@ demo-full: compose-check .local/db_password .local/ops_token
 # Recusas feitas no Java local viram alerta no painel. Dataset e volume próprios, sem tocar os da demo.
 .PHONY: demo-ciclo-full
 demo-ciclo-full: CICLO = $(STACK) -f compose.ciclo.yaml
-demo-ciclo-full: compose-check .local/db_password .local/ops_token .local/operacao_token
+demo-ciclo-full: compose-check .local/db_password .local/ops_token .local/operacao_token .local/report_key
 	@test -x $(PY) || { echo "Execute make install." >&2; exit 1; }
 	@mkdir -p .local/ops
 	$(PY) -m scripts.build_java

@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     ops_token_file: Path = Path(".local/ops_token")
     ops_alerts_file: Path = Path("contracts/ops-alerts.example.jsonl")
     ops_reports_file: Path = Path(".local/ops/review.jsonl")
+    # Só o compose.ciclo.yaml define. Sem ela, POST /v1/reports responde 404.
+    report_key_file: Path | None = None
+    reports_per_user_per_minute: PositiveInt = 3
     ops_db_file: Path = Path(".local/ops.sqlite3")
     db_host: str = Field(default="db", min_length=1)
     db_port: int = Field(default=5432, ge=1, le=65535)

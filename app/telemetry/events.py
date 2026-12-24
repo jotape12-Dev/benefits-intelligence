@@ -15,7 +15,7 @@ def record(
         raise ValueError("Metadados inválidos")
     if isinstance(result, Outcome):
         label = result.value
-    elif type(result) is int and result in {401, 403, 404, 422, 429, 503}:
+    elif type(result) is int and result in {201, 401, 403, 404, 409, 422, 429, 503}:
         label = str(result)
     else:
         raise ValueError("Resultado inválido")

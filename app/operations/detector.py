@@ -113,33 +113,45 @@ def aggregate_daily_24h(
 def _distinct_category_reports_in_window(
     reports: Sequence[MerchantReport],
     units: dict[str, UnitProfile],
-) -> dict[tuple[str, date], set[str]]:
-    """Indexa textos distintos de relatos de categoria por (merchant_id, local_date)."""
-    by_day: dict[tuple[str, date], set[str]] = defaultdict(set)
+) -> dict[tuple[str, date], set[tuple[str, str | None]]]:
+    """Indexa (texto, pessoa) de relatos de categoria por (merchant_id, local_date)."""
+    by_day: dict[tuple[str, date], set[tuple[str, str | None]]] = defaultdict(set)
     for rep in reports:
         if not rep.merchant_id or rep.merchant_id not in units:
             continue
-        if not _CATEGORY_REPORT_RE.search(rep.text):
+        if not rep.category_confirmed and not _CATEGORY_REPORT_RE.search(rep.text):
             continue
         tz = ZoneInfo(units[rep.merchant_id].timezone)
         local_day = rep.reported_at_utc.astimezone(tz).date()
         normalized = re.sub(r"\s+", " ", rep.text.strip().lower())
-        by_day[(rep.merchant_id, local_day)].add(normalized)
+        by_day[(rep.merchant_id, local_day)].add((normalized, rep.person))
     return by_day
 
 
 def _count_convergent_category_reports(
-    report_index: dict[tuple[str, date], set[str]],
+    report_index: dict[tuple[str, date], set[tuple[str, str | None]]],
     merchant_id: str,
     local_day: date,
     lookback_days: int = 2,
-) -> int:
-    distinct_texts: set[str] = set()
+) -> tuple[int, int]:
+    """(relatos distintos, quantos são do app). Texto igual conta uma vez.
+
+    Cada pessoa conta uma vez na janela inteira, com o relato mais recente: sem isso, quem
+    relatasse em dois dias seguidos abriria um alerta sozinho.
+    """
+    people: set[str] = set()
+    texts: set[str] = set()
+    from_app: set[str] = set()
     for offset in range(lookback_days + 1):
-        distinct_texts.update(
-            report_index.get((merchant_id, local_day - timedelta(days=offset)), set())
-        )
-    return len(distinct_texts)
+        day = local_day - timedelta(days=offset)
+        for text, person in sorted(report_index.get((merchant_id, day), ()), key=str):
+            if person is not None:
+                if person in people:
+                    continue
+                people.add(person)
+                from_app.add(text)
+            texts.add(text)
+    return len(texts), len(from_app)
 
 
 def _reference_days(
@@ -335,7 +347,7 @@ class RuleAnomalyDetector:
                 cur_cat_rate = cur.category_decline_rate
                 ref_cat_num = sum(r.category_declines for r in refs)
                 ref_cat_den = sum(r.approvals + r.category_declines for r in refs)
-                convergent_reports = _count_convergent_category_reports(
+                convergent_reports, app_reports = _count_convergent_category_reports(
                     report_index, merchant_id, local_day
                 )
                 if (
@@ -371,6 +383,7 @@ class RuleAnomalyDetector:
                                 evidence={
                                     "categoryDeclines": cur.category_declines,
                                     "convergentDistinctReports": convergent_reports,
+                                    "appReports": app_reports,
                                 },
                             )
                         )
@@ -568,7 +581,7 @@ class RobustMadAnomalyDetector:
                 # 3. Categoria com evidência adicional de relatos distintos
                 cat_prof = self._cat_profiles.get(merchant_id)
                 cat_rate = cur.category_decline_rate
-                convergent = _count_convergent_category_reports(
+                convergent, _ = _count_convergent_category_reports(
                     report_index, merchant_id, local_day
                 )
                 if (

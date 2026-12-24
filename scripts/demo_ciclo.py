@@ -1,6 +1,7 @@
 """Ciclo local: recusas no Java viram alerta no painel. Compras e relatos são fictícios."""
 
 import json
+import os
 import sys
 import time
 from dataclasses import dataclass
@@ -11,9 +12,10 @@ from typing import Any
 
 import httpx
 
-from app.operations import load_reports, load_units
+from app.operations import MerchantReport, load_reports, load_units
 from app.operations.contract import UNITS, ZONE
-from scripts.ciclo import CATALOG, RESTAURANT, evaluate, java_windows, publish, synthetic_history
+from app.operations.shops import CATALOG, RESTAURANT
+from scripts.ciclo import evaluate, java_windows, publish, synthetic_history
 from scripts.demo_ops import BASE, get
 from scripts.m5_generate import generate_dataset
 from scripts.scenarios import (
@@ -30,14 +32,17 @@ from scripts.scenarios import (
 
 ALERTS = LOCAL_DIR / "ops/ciclo.jsonl"
 WORK = LOCAL_DIR / "ciclo"
-# Entrada de relatos: JSONL lido por app.operations.load_reports (reportId, reportedAtUtc,
-# merchantId do catálogo, text). Aqui só o roteiro escreve. É o ponto a trocar quando o relato
-# vier do app.
+# Relato sintético do roteiro. Os do app ficam no BI e chegam por GET /v1/ops/app-reports.
 REPORTS = WORK / "relatos.jsonl"
-TEXTS = (
-    "Relato sintético: o caixa disse que a categoria da minha carteira não serve nesta loja.",
-    "Relato sintético: tentei pagar com alimentação e a compra foi recusada.",
+SYNTHETIC_TEXT = (
+    "Relato sintético: o caixa disse que a categoria da minha carteira não serve nesta loja."
 )
+# Enviados pelo roteiro na mesma rota do app. Com RELATO=app, quem escreve é a pessoa no app.
+APP_TEXTS = (
+    "Tentei almoçar aqui e a compra não passou.",
+    "Voltei mais tarde e não passou de novo.",
+)
+APP_WAIT = timedelta(minutes=10)
 HOUR_MARGIN = timedelta(seconds=90)
 
 
@@ -121,7 +126,7 @@ class Cycle:
         records = evaluate(
             java_windows(payload, self.day, WORK / "java.jsonl"),
             self.history,
-            load_reports(REPORTS),
+            [*load_reports(REPORTS), *self.app_reports()],
             self.units,
             self.day,
             datetime.fromisoformat(payload["generatedAtUtc"]),
@@ -157,17 +162,82 @@ class Cycle:
         )["items"]
         return str(next(m["statusLabel"] for m in items if m["merchantId"] == self.shop))
 
+    def app_reports(self) -> list[MerchantReport]:
+        items = get(self.api, "/v1/ops/app-reports", self.operator)["items"]
+        return [
+            MerchantReport(
+                item["reportId"],
+                datetime.fromisoformat(item["reportedAt"]),
+                item["merchantId"],
+                None,
+                item["text"],
+                person=str(item["person"]),
+                category_confirmed=True,
+            )
+            for item in items
+        ]
+
+    def reported_today(self) -> bool:
+        return any(
+            r.merchant_id == self.shop and r.reported_at_utc.astimezone(ZONE).date() == self.day
+            for r in self.app_reports()
+        )
+
+    def send(self, text: str, cents: int, token: str = "") -> int:
+        attempt = next(r for r in self.attempts_today() if r["amountCents"] == cents)
+        response = self.api.post(
+            "/v1/reports",
+            headers={"Authorization": "Bearer " + (token or self.user)},
+            json={"attemptId": attempt["attemptId"], "text": text},
+        )
+        return response.status_code
+
+    def expect(self, status: int, expected: int, what: str) -> None:
+        require(status == expected, f"{what}: HTTP {status}, esperado {expected}.")
+
+    def send_as_app(self) -> None:
+        """Recusas da rota e a regra de uma pessoa: dois envios da mesma pessoa não bastam."""
+        other = self.java.login("colaborador.outro")
+        self.expect(self.send(APP_TEXTS[0], FOUR[0].cents, other), 404, "Tentativa alheia")
+        self.expect(self.send(APP_TEXTS[0], REST[2].cents), 422, "Compra aprovada")
+        self.expect(self.send(APP_TEXTS[0], FOUR[0].cents), 201, "Primeiro relato")
+        status = self.send(APP_TEXTS[1], FOUR[1].cents)
+        if status == 429:
+            print("Limite de 3 envios por minuto. Aguardando 61 s para o segundo relato.")
+            time.sleep(61)
+            status = self.send(APP_TEXTS[1], FOUR[1].cents)
+        self.expect(status, 409, "Segundo relato da mesma pessoa")
+
+    def wait_for_app(self) -> None:
+        print(
+            "Envie o relato pelo app: colaborador.demo, recusa de R$ 11,01 a R$ 11,06, "
+            f"Relatar esta recusa. Aguardando até {APP_WAIT.seconds // 60} minutos.",
+            flush=True,
+        )
+        deadline = time.monotonic() + APP_WAIT.total_seconds()
+        while True:
+            try:
+                if self.reported_today():
+                    break
+            except httpx.TransportError:
+                pass  # Conexão ociosa derrubada durante a espera. A próxima volta tenta de novo.
+            require(
+                time.monotonic() < deadline,
+                "Nenhum relato chegou. Rode o comando de novo para continuar daqui.",
+            )
+            time.sleep(3)
+        print("Relato do app recebido.")
+
     def report(self) -> None:
         now = datetime.now(UTC).isoformat().replace("+00:00", "Z")
         rows = [
             {
-                "reportId": f"CICLO-{self.day}-{n}",
+                "reportId": f"CICLO-{self.day}-1",
                 "reportedAtUtc": now,
                 "merchantId": self.shop,
                 "neighborhoodHint": None,
-                "text": text,
+                "text": SYNTHETIC_TEXT,
             }
-            for n, text in enumerate(TEXTS, 1)
         ]
         REPORTS.write_text(
             "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8"
@@ -181,33 +251,47 @@ class Cycle:
         )
         print(f"Sem alerta · {why}. Alternativas: {status}.")
 
-    def run(self) -> None:
-        done = {row["amountCents"] for row in self.attempts_today()}
-        script = {p.cents for p in [*FOUR, *REST, *AFTER_ALERT]}
-        if script <= done and REPORTS.exists() and f"CICLO-{self.day}-1" in REPORTS.read_text():
-            print("Roteiro de hoje já feito: nenhuma compra ou relato novo, só outra coleta.")
+    def purchases(self, done: set[int]) -> None:
+        self.credit()
+        self.buy(FOUR, done)
+        row = self.collect()
+        if done:
+            print("Já havia tentativas hoje: a checagem de 4 eventos ocultos foi pulada.")
         else:
+            require(row["evidence"]["categoryDeclines"] is None, "4 eventos foram publicados.")
+            self.no_alert(row, "4 recusas na loja, contagem oculta pelo Java")
+        self.buy(REST, done)
+        row = self.collect()
+        declines = row["evidence"]["categoryDeclines"] or 0
+        require(
+            declines >= 5,
+            "As recusas ficaram em horas diferentes e parte está oculta. "
+            "Repita com CICLO_DATASET=ciclo2 make demo-ciclo.",
+        )
+        self.no_alert(row, f"{declines} recusas publicadas, relatos insuficientes")
+
+    def run(self, by_app: bool) -> None:
+        """Cada etapa confere se já foi feita hoje. Repetir o comando só completa o que falta."""
+        done = {row["amountCents"] for row in self.attempts_today()}
+        repeated = {p.cents for p in [*FOUR, *REST, *AFTER_ALERT]} <= done
+        if not {p.cents for p in [*FOUR, *REST]} <= done:
             REPORTS.write_text("", encoding="utf-8")
-            self.credit()
-            self.buy(FOUR, done)
-            row = self.collect()
-            if done:
-                print("Já havia tentativas hoje: a checagem de 4 eventos ocultos foi pulada.")
-            else:
-                require(row["evidence"]["categoryDeclines"] is None, "4 eventos foram publicados.")
-                self.no_alert(row, "4 recusas na loja, contagem oculta pelo Java")
-            self.buy(REST, done)
-            row = self.collect()
-            require(
-                (row["evidence"]["categoryDeclines"] or 0) >= 5,
-                "As recusas ficaram em horas diferentes e parte está oculta. "
-                "Repita com CICLO_DATASET=ciclo2 make demo-ciclo.",
-            )
-            self.no_alert(
-                row, f"{row['evidence']['categoryDeclines']} recusas publicadas, nenhum relato"
-            )
+            self.purchases(done)
+        synthetic = f"CICLO-{self.day}-1" in REPORTS.read_text(encoding="utf-8")
+        reported = self.reported_today()
+        if repeated and synthetic and reported:
+            print("Roteiro de hoje já feito: nenhuma compra ou relato novo, só outra coleta.")
+        if not reported and not by_app:
+            self.send_as_app()
+            if not synthetic:
+                self.no_alert(self.collect(), "relatos de uma pessoa só; o segundo foi recusado")
+        if not synthetic:
             self.report()
-            self.collect()
+        if not reported and by_app:
+            self.no_alert(self.collect(), "só o relato sintético")
+            self.wait_for_app()
+        self.collect()
+        if not repeated:
             # As mesmas compras de antes do alerta: recusa por categoria e aprovação.
             self.buy(AFTER_ALERT, done)
             require(
@@ -230,7 +314,7 @@ class Cycle:
             f"Alerta {row['id']} · {row['unitName']} · {evidence['categoryDeclines']} recusas por "
             f"categoria em {row['sampleSize']} aprovações e recusas por categoria (Java, só horas "
             f"publicadas, {evidence['hiddenWindows']} ocultas) · "
-            f"{evidence['reportCount']} relatos sintéticos · referência "
+            f"{evidence['reportCount']} relatos, {evidence['appReportCount']} do app · referência "
             f"{evidence['referenceValue']:.1%} (histórico sintético)"
         )
         print(f"Tentativas do colaborador no dia: {len(self.attempts_today())}.")
@@ -254,6 +338,8 @@ def wait_for_room() -> None:
 
 
 def main() -> None:
+    mode = os.environ.get("RELATO", "roteiro")
+    require(mode in {"roteiro", "app"}, "RELATO aceita só roteiro ou app.")
     java_url, api_url = (origin(binding) for binding in sys.argv[1:])
     validate_environment(java_url, api_url)
     WORK.mkdir(parents=True, exist_ok=True)
@@ -268,7 +354,7 @@ def main() -> None:
     ):
         generate_dataset(20261215, Path(tmp))
         wait_for_room()
-        Cycle(LocalJava(java), api, datetime.now(ZONE).date(), Path(tmp)).run()
+        Cycle(LocalJava(java), api, datetime.now(ZONE).date(), Path(tmp)).run(by_app=mode == "app")
 
 
 if __name__ == "__main__":

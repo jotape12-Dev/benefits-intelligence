@@ -3,6 +3,7 @@
 import base64
 import json
 import logging
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 from uuid import UUID
@@ -169,6 +170,14 @@ class Detail(Summary):
         )
 
 
+@dataclass(frozen=True)
+class ReportedAttempt:
+    merchant_id: UUID
+    occurred_at: datetime
+    status: Status | None
+    reason: Reason | None
+
+
 def _warn_unrecognized(items: list[Summary]) -> None:
     """A tolerância não pode esconder a divergência de contrato de quem opera."""
     count = sum(item.has_unrecognized_code() for item in items)
@@ -245,6 +254,23 @@ class HttpJavaClient:
             return Authorized(subject, decision)
         except ValueError:
             raise JavaFailure(500) from None
+
+    async def get_reported_attempt(
+        self, *, token: str, attempt_id: UUID
+    ) -> Authorized[ReportedAttempt]:
+        """Loja e motivo como o Java registrou, só para tentativa do titular do token."""
+        subject, raw = await self._get(token, attempt_id, {})
+        try:
+            detail = Detail.model_validate_json(raw)
+            decision = detail.decision(attempt_id)
+        except ValueError:
+            raise JavaFailure(500) from None
+        return Authorized(
+            subject,
+            ReportedAttempt(
+                detail.merchant_id, detail.occurred_at, decision.status, decision.reason_code
+            ),
+        )
 
     async def list_my_attempts(
         self, *, token: str, start: datetime, end: datetime, cursor: str | None, limit: int
