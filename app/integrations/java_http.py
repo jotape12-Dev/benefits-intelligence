@@ -16,6 +16,7 @@ from pydantic import (
     Field,
     StrictInt,
     StringConstraints,
+    TypeAdapter,
     model_validator,
 )
 
@@ -23,13 +24,25 @@ from app.config import Settings
 from app.domain.limits import JavaFailure
 from app.domain.models import Candidate, Cents, Contract, Reason, Status
 from app.domain.rules import Decision
-from app.integrations.java import PATH, Authorized, Page
+from app.integrations.java import (
+    BALANCE_PATH,
+    PATH,
+    STATEMENT_PATH,
+    Authorized,
+    LedgerEntry,
+    Page,
+    StatementPage,
+    WalletBalance,
+)
 
 # Só motivo e categoria aceitam código novo, e apenas no formato das constantes do Java.
 # O valor desconhecido nunca sai deste módulo: não vai para resposta, log ou modelo.
 type Code = Annotated[str, StringConstraints(max_length=64, pattern=r"^[A-Z][A-Z0-9_]*$")]
 type ReasonCode = Annotated[Reason | Code | None, Field(union_mode="left_to_right")]
-CATEGORY = {"ALIMENTACAO": "alimentação", "REFEICAO": "refeição"}
+CATEGORY: dict[str, Literal["alimentação", "refeição"]] = {
+    "ALIMENTACAO": "alimentação",
+    "REFEICAO": "refeição",
+}
 
 
 def _unrecognized(reason: str | None) -> bool:
@@ -171,6 +184,38 @@ class Detail(Summary):
         )
 
 
+class Balance(Upstream):
+    carteira_id: UUID
+    categoria: Code
+    saldo_centavos: StrictInt = Field(ge=0)
+
+
+class Entry(Upstream):
+    id: StrictInt
+    carteira_id: UUID
+    # Tipo novo pode somar ou subtrair, então falha em vez de ser ignorado.
+    tipo: Literal["CREDITO", "DEBITO", "ESTORNO"]
+    valor_centavos: Cents
+    # O Java omite estes dois quando não se aplicam (crédito não tem loja, compra não estorna).
+    estabelecimento_id: UUID | None = None
+    lancamento_estornado_id: StrictInt | None = None
+    criado_em: AwareDatetime
+
+
+class Statement(Upstream):
+    content: list[Entry]
+    number: StrictInt
+    total_elements: StrictInt = Field(ge=0)
+
+
+BALANCES = TypeAdapter(list[Balance])
+KIND: dict[str, Literal["CREDIT", "PURCHASE", "REVERSAL"]] = {
+    "CREDITO": "CREDIT",
+    "DEBITO": "PURCHASE",
+    "ESTORNO": "REVERSAL",
+}
+
+
 @dataclass(frozen=True)
 class ReportedAttempt:
     java_shop: UUID
@@ -221,10 +266,12 @@ class HttpJavaClient:
         self._origin = str(url).rstrip("/")
         self._transport = transport
 
-    async def _get(self, token: str, key: UUID | None, params: dict[str, str]) -> tuple[str, bytes]:
+    async def _get(
+        self, token: str, key: UUID | None, params: dict[str, str], path: str = PATH
+    ) -> tuple[str, bytes]:
         if not token or not token.isascii() or not token.isprintable() or " " in token:
             raise JavaFailure(401)
-        url = self._origin + PATH
+        url = self._origin + path
         if key is not None:
             url += "/" + str(UUID(str(key)))
         try:
@@ -315,3 +362,55 @@ class HttpJavaClient:
             return Authorized(subject, Page(items, listing.as_of, listing.next_cursor))
         except ValueError:
             raise JavaFailure(500) from None
+
+    async def get_my_balances(self, *, token: str) -> Authorized[tuple[WalletBalance, ...]]:
+        subject, raw = await self._get(token, None, {}, BALANCE_PATH)
+        try:
+            rows = BALANCES.validate_json(raw)
+            if len({r.carteira_id for r in rows}) != len(rows):
+                raise ValueError
+        except ValueError:
+            raise JavaFailure(500) from None
+        return Authorized(
+            subject,
+            tuple(
+                WalletBalance(r.carteira_id, CATEGORY.get(r.categoria), r.saldo_centavos)
+                for r in rows
+            ),
+        )
+
+    async def get_my_statement(
+        self, *, token: str, page: int, size: int
+    ) -> Authorized[StatementPage]:
+        params = {"page": str(page), "size": str(size)}
+        subject, raw = await self._get(token, None, params, STATEMENT_PATH)
+        try:
+            statement = Statement.model_validate_json(raw)
+            order = [(e.criado_em, e.id) for e in statement.content]
+            # A janela para de paginar no primeiro lançamento antigo, então a ordem importa.
+            if (
+                statement.number != page
+                or len(order) > size
+                or order != sorted(set(order), reverse=True)
+            ):
+                raise ValueError
+        except ValueError:
+            raise JavaFailure(500) from None
+        return Authorized(
+            subject,
+            StatementPage(
+                tuple(
+                    LedgerEntry(
+                        e.id,
+                        e.carteira_id,
+                        KIND[e.tipo],
+                        e.valor_centavos,
+                        e.criado_em,
+                        e.estabelecimento_id,
+                        e.lancamento_estornado_id,
+                    )
+                    for e in statement.content
+                ),
+                statement.total_elements,
+            ),
+        )

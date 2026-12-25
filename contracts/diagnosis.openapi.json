@@ -246,6 +246,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/PolicyEvidence"
+                },
+                {
+                  "$ref": "#/components/schemas/StatementEvidence"
                 }
               ]
             },
@@ -379,6 +382,79 @@
         "title": "Filters",
         "type": "object"
       },
+      "Movement": {
+        "additionalProperties": false,
+        "properties": {
+          "amountCents": {
+            "$ref": "#/components/schemas/Cents"
+          },
+          "demoShopName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nome do catálogo fictício. O Java só tem identificador e categoria da loja.",
+            "title": "Demoshopname"
+          },
+          "entryId": {
+            "title": "Entryid",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "CREDIT",
+              "PURCHASE",
+              "REVERSAL"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "title": "Occurredat",
+            "type": "string"
+          },
+          "reversedEntryId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reversedentryid"
+          },
+          "reversedOccurredAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Instante da compra estornada, quando ela está no trecho lido do extrato.",
+            "title": "Reversedoccurredat"
+          }
+        },
+        "required": [
+          "entryId",
+          "kind",
+          "amountCents",
+          "occurredAt",
+          "demoShopName",
+          "reversedEntryId",
+          "reversedOccurredAt"
+        ],
+        "title": "Movement",
+        "type": "object"
+      },
       "Outcome": {
         "enum": [
           "EXPLAINED",
@@ -447,6 +523,45 @@
         "pattern": "^\\S+$",
         "type": "string"
       },
+      "StatementEvidence": {
+        "additionalProperties": false,
+        "description": "Saldo e extrato do titular, lidos agora. Não são gravados nem enviados ao modelo.",
+        "properties": {
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "id": {
+            "$ref": "#/components/schemas/Reference-Output"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "type": {
+            "const": "STATEMENT",
+            "default": "STATEMENT",
+            "title": "Type",
+            "type": "string"
+          },
+          "wallets": {
+            "items": {
+              "$ref": "#/components/schemas/WalletStatement"
+            },
+            "title": "Wallets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "since",
+          "complete",
+          "wallets"
+        ],
+        "title": "StatementEvidence",
+        "type": "object"
+      },
       "Status": {
         "enum": [
           "DECLINED",
@@ -495,6 +610,59 @@
           "question"
         ],
         "title": "SupportDraft",
+        "type": "object"
+      },
+      "WalletStatement": {
+        "additionalProperties": false,
+        "properties": {
+          "currentCents": {
+            "minimum": 0.0,
+            "title": "Currentcents",
+            "type": "integer"
+          },
+          "movements": {
+            "items": {
+              "$ref": "#/components/schemas/Movement"
+            },
+            "title": "Movements",
+            "type": "array"
+          },
+          "openingCents": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nulo quando a lista está incompleta.",
+            "title": "Openingcents"
+          },
+          "walletCategory": {
+            "anyOf": [
+              {
+                "enum": [
+                  "alimentação",
+                  "refeição"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Walletcategory"
+          }
+        },
+        "required": [
+          "walletCategory",
+          "openingCents",
+          "currentCents",
+          "movements"
+        ],
+        "title": "WalletStatement",
         "type": "object"
       }
     },
