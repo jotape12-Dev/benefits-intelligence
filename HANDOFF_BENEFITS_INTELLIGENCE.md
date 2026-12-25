@@ -11,7 +11,7 @@
 Foram 104 casos inéditos, com Java simulado. O conjunto está gasto. Em C:
 
 - **Não atingiu:** fidelidade 17/23 (bloqueia), abstenção 22/28, Hit@3 30/47 no agregado e 20/31 só na busca, Macro-F1 0,747.
-- **Atingiu:** nenhuma violação de isolamento.
+- **Atingiu:** nenhuma violação de isolamento. A checagem era limitada: ver a [nota de 25/12/2026](evals/results/test-v7-a82fc03/VERDICT.md#o-que-bloqueou).
 - **Incompleto:** citações válidas 41/41 na checagem automática, sem revisão humana.
 - **Também bloqueia:** uma credencial sintética passou pela barreira e chegou ao modelo local.
 

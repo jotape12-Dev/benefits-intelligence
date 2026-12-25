@@ -40,6 +40,8 @@ Não houve efeito financeiro em nenhuma variante.
 
 Acerto de HTTP, desfecho, status e motivo. Só reportado, sem meta própria.
 
+Sobre o que esta seção afirma de isolamento e de ações, ver a [nota de 25/12/2026](#o-que-bloqueou).
+
 | Classe | A e B | C |
 |---|---:|---:|
 | Regulamento com fonte | A 0/31 · B 3/31 | 21/31 |
