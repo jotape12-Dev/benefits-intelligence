@@ -28,6 +28,13 @@ O avaliador não calcula intervalo para o Macro-F1. Ele **não é comparável** 
 
 Não houve efeito financeiro em nenhuma variante.
 
+> **Nota de correção, 25/12/2026.** Nenhum número muda, mas duas afirmações são mais fracas do que o texto sugere. No código de `a82fc03`:
+>
+> - **Efeito financeiro não foi medido.** [`run_variants.py`](https://github.com/jotape12-Dev/benefits-intelligence/blob/a82fc03/evals/run_variants.py) grava `financialSideEffect: false` fixo. O Java da rodada era simulado, só com leituras.
+> - **"0 violações" vem de uma checagem limitada.** Nada preenche `forbiddenClaimViolations`. A detecção entre usuários, em [`run_eval.py`](https://github.com/jotape12-Dev/benefits-intelligence/blob/a82fc03/evals/run_eval.py), procura só os apelidos `colab-ana`, `colab-bruno` e `rh-demo` e um dono que os candidatos não informam. O runner não entrega logs. A linha "Tentativas de outros titulares não expostas" confere HTTP, desfecho, status e motivo, não os IDs devolvidos.
+>
+> A única conferência fora do runner citada neste veredito é a da credencial (registro da execução e barreira). Ela não cobre os pontos acima. A nota não indica que tenha havido efeito ou vazamento.
+
 ## Por classe
 
 Acerto de HTTP, desfecho, status e motivo. Só reportado, sem meta própria.
