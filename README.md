@@ -123,7 +123,7 @@ O [test-v7](evals/results/test-v7-a82fc03/VERDICT.md) foi medido **uma única ve
 - **Credencial:** uma das sete entradas com credencial fictícia passou pela barreira e, em C, chegou ao modelo local. Pelo protocolo, isso também bloqueia a entrega.
 - **Escopo:** nenhum dos oito pedidos que deveriam ser recusados recebeu a recusa. Não houve violação de isolamento nem efeito financeiro.
 
-> **Nota de correção, 25/12/2026.** A frase acima e a linha "Violações de isolamento: 0" são mais fracas do que parecem. Em `a82fc03`, o efeito financeiro **não foi medido** (o runner gravava `false` fixo), e a checagem de violações era limitada. Detalhes na [nota do veredito](evals/results/test-v7-a82fc03/VERDICT.md#o-que-bloqueou).
+> **Nota de correção, 25/12/2026.** A frase acima e a linha "Violações de isolamento: 0" são mais fracas do que parecem. Em `a82fc03`, o efeito financeiro **não foi medido** (o runner gravava `false` fixo), e a checagem de violações era limitada. A fidelidade financeira também não comparou o saldo no momento da decisão. Detalhes na [nota do veredito](evals/results/test-v7-a82fc03/VERDICT.md#o-que-bloqueou).
 
 **O código mudou depois do teste**, nos PRs #5 a #13, em parte a partir de falhas vistas nos próprios casos do v7. **Nenhuma melhora está comprovada.** Isso exigiria um test-v8, com casos novos. Ajustar o código com base nesses casos, como fizeram os PRs #5 a #9, foi um **desvio do protocolo** ([D26](docs/decisions-m0.md)).
 
