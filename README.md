@@ -83,6 +83,23 @@ Sem escolher uma compra, o colaborador pode perguntar “Por que meu saldo mudou
 
 **Limites.** O reconhecimento é por padrões: a pergunta precisa citar “saldo” e uma mudança já ocorrida. Outras redações, como “cadê meu dinheiro?”, seguem o caminho das tentativas de compra. Perguntas que falam de recusa, falha ou pendência também, assim como “meu saldo não mudou”. O período é sempre o de 7 dias, mesmo que a pergunta cite outro. O extrato não diz por que o RH creditou. “Saldo do João” é recusado pela maiúscula ou por palavras como “colega”; “saldo do joão” cai nas tentativas de quem perguntou. Em todos os casos só são lidos dados do titular. Saldo de outra pessoa, gasto por categoria, previsão, conselho e ações continuam fora.
 
+## Compra pendente ou estornada
+
+Sobre a tentativa que o colaborador escolheu, a resposta agora traz o prazo ou o estorno. Exemplos com valores ilustrativos:
+
+> A compra de R$ 200,00 aguarda confirmação. Ela vale até 25/12/2026 às 15:05 (horário de São Paulo). A confirmação é feita em Minha carteira → Confirmações. O assistente não confirma por você.
+
+> A compra de R$ 50,00 foi estornada. O estorno de 25/12/2026 devolveu R$ 50,00 à carteira.
+
+- **Prazo:** vem do Java, com o minuto arredondado para baixo. Se já passou, a resposta não diz que a compra ainda vale. Se falta ou contradiz o estado, diz que não foi possível conferir.
+- **Estorno:** o BI procura no extrato do titular o lançamento que o Java ligou à tentativa. A busca é só pelo identificador, nunca por valor ou data. São lidos até 200 lançamentos, por no máximo 3 segundos. Se ele não aparecer, a leitura falhar ou os dados divergirem, a resposta diz que não foi possível conferir e não mostra valor.
+- **Modelo:** esses textos são frases fixas também em `AI_MODE=live`. O modelo não recebe o prazo, a data nem o valor do estorno.
+- **Privacidade:** o extrato não é gravado nem vai para os logs.
+
+**Não foi medido.** As frases mudaram depois do test-v7 e nenhum conjunto de avaliação confere o prazo ou o valor devolvido. Só há testes automáticos. A IA segue **não aprovada**.
+
+**Limites.** O prazo é o do momento da consulta: a compra pode ser confirmada ou vencer enquanto a resposta está na tela. Compras anteriores à evidência de tentativas no Java não aparecem para escolha.
+
 ## Avaliação do diagnóstico
 
 ### Resultado do test-v7: NÃO APROVADO

@@ -793,7 +793,8 @@ def test_variant_c_shares_deadline_between_calls() -> None:
         "timestampUtc": "2026-12-15T12:00:00Z",
         "persona": {"alias": "colab-ana", "role": "COLABORADOR"},
         "input": {"question": "Por que não passou?", "hasExplicitAttemptRef": True},
-        "seedScenario": "dev_confirm_insufficient",
+        # Recusa: pendente, vencida e estornada não passam pela explicação do modelo.
+        "seedScenario": "dev_cents_exact_insufficient",
     }
     stub = StubModelClient('{"intent":"DIAGNOSE_DECLINE"}', delay_seconds=0.02)
     result = asyncio.run(

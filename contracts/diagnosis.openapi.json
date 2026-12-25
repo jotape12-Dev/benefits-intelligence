@@ -94,7 +94,10 @@
                 "acceptedCategory",
                 "reasonCode",
                 "availableCentsAtDecision",
-                "occurredAt"
+                "occurredAt",
+                "pendingExpiresAt",
+                "reversalOccurredAt",
+                "reversalAmountCents"
               ],
               "type": "string"
             },

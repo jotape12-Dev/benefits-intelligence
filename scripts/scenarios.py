@@ -311,6 +311,15 @@ def demo(
                 "R$ 24,00" in body.message and "124,00" not in body.message,
                 "Saldo histórico divergente.",
             )
+        if case == "C":
+            require(
+                "Ela vale até" in body.message and "Confirmações" in body.message,
+                "Pendência sem prazo ou sem o lugar de confirmar.",
+            )
+        if case == "E":
+            require(
+                "devolveu R$ 50,00 à carteira" in body.message, "Estorno sem data e valor do Java."
+            )
         if case == "F":
             require(len(body.candidates) == 2, "F deveria trazer duas opções.")
         elif case == "G":

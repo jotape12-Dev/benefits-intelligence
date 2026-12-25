@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, ConfigDict, Field
 
+from app.domain.input import LOCAL
 from app.domain.models import (
     Action,
     Cents,
@@ -40,6 +41,17 @@ class Decision(Contract):
     reason_unrecognized: bool = False
     amount_cents: Cents | None = None
     accepted_category: Literal["alimentação", "refeição"] | None = None
+    pending_expires_at: AwareDatetime | None = None
+    ledger_entry_id: int | None = None
+    reversal_ledger_entry_id: int | None = None
+
+
+@dataclass(frozen=True)
+class Reversal:
+    """Lançamento de estorno lido no extrato e conferido com a compra."""
+
+    at: datetime
+    cents: int
 
 
 def reais(cents: int) -> str:
@@ -51,20 +63,57 @@ def reais(cents: int) -> str:
 
 STATUS_RULES = {
     Status.PENDING_CONFIRMATION: (
-        "A compra aguarda confirmação. Consulte o fluxo oficial no app.",
+        "A compra aguarda confirmação.",
         Action.OPEN_OFFICIAL_FLOW,
     ),
-    Status.EXPIRED: ("A confirmação expirou. Consulte o app.", Action.OPEN_OFFICIAL_FLOW),
+    Status.EXPIRED: ("A confirmação expirou.", Action.OPEN_OFFICIAL_FLOW),
     Status.EXHAUSTED: (
         "As tentativas de confirmação se esgotaram. Consulte o app.",
         Action.OPEN_OFFICIAL_FLOW,
     ),
     Status.APPROVED: ("A compra foi aprovada.", Action.VIEW_RECEIPT),
-    Status.REVERSED: ("Há um estorno vinculado à compra.", Action.VIEW_RECEIPT),
+    Status.REVERSED: ("A compra foi estornada.", Action.VIEW_RECEIPT),
 }
 
 
-def explain(decision: Decision, request_id: str) -> DiagnosisResponse:
+CONFIRM_IN_APP = (
+    " A confirmação é feita em Minha carteira → Confirmações. O assistente não confirma por você."
+)
+
+
+def _day(instant: datetime) -> str:
+    return instant.astimezone(LOCAL).strftime("%d/%m/%Y")
+
+
+def _minute(instant: datetime) -> str:
+    # O minuto é truncado, então o texto nunca promete mais prazo do que existe.
+    return instant.astimezone(LOCAL).strftime("%d/%m/%Y às %H:%M (horário de São Paulo)")
+
+
+def _deadline(decision: Decision, now: datetime | None) -> tuple[str, bool]:
+    """Frase do prazo e se ela mostra a data. O prazo é exclusivo, como no Java."""
+    expires, as_of = decision.pending_expires_at, decision.as_of
+    # O app destaca a primeira linha. O estado fica nela, e os detalhes na seguinte.
+    unknown = "\nNão foi possível conferir até quando ela vale."
+    if expires is None or as_of is None:
+        return "" if decision.status == Status.EXPIRED else unknown, False
+    if decision.status == Status.EXPIRED:
+        ended = expires <= as_of
+        return (f"\nO prazo terminou em {_minute(expires)}." if ended else ""), ended
+    if expires <= as_of:
+        # O Java já deveria informar EXPIRED: estado e prazo divergem.
+        return unknown, False
+    if now is not None and expires <= now:
+        return f"\nO prazo era até {_minute(expires)} e pode já ter terminado.", True
+    return f"\nEla vale até {_minute(expires)}.", True
+
+
+def explain(
+    decision: Decision,
+    request_id: str,
+    now: datetime | None = None,
+    reversal: Reversal | None = None,
+) -> DiagnosisResponse:
     status = decision.status
     reason = decision.reason_code
     confirmation = decision.confirmation_reason
@@ -140,10 +189,27 @@ def explain(decision: Decision, request_id: str) -> DiagnosisResponse:
             value = reais(decision.amount_cents)
             if status in {Status.EXHAUSTED, Status.EXPIRED}:
                 message = f"Compra de {value}. {message}"
-            elif status == Status.REVERSED:
-                message = f"Há um estorno vinculado à compra de {value}."
             else:
                 message = message.replace("A compra", f"A compra de {value}")
+        if status == Status.REVERSED:
+            if reversal:
+                message += (
+                    f"\nO estorno de {_day(reversal.at)} devolveu {reais(reversal.cents)}"
+                    " à carteira."
+                )
+                evidence.fields += ["reversalOccurredAt", "reversalAmountCents"]
+            else:
+                # Sem o lançamento conferido, nenhum valor: o da compra seria lido como devolvido.
+                evidence.fields = ["status"]
+                message = (
+                    "Há um estorno vinculado à compra.\nNão foi possível conferir a data e o valor "
+                    "devolvido. Consulte o extrato em Minha carteira."
+                )
+        if status == Status.EXPIRED:
+            text, dated = _deadline(decision, now)
+            message += text + " Consulte o app."
+            if dated:
+                evidence.fields.append("pendingExpiresAt")
 
     sources: list[DecisionEvidence | PolicyEvidence | StatementEvidence] = [evidence]
     if status == Status.PENDING_CONFIRMATION and confirmation:
@@ -154,6 +220,11 @@ def explain(decision: Decision, request_id: str) -> DiagnosisResponse:
             message += " A confirmação falhou por saldo insuficiente naquele momento."
         else:
             message += " A última confirmação não foi validada."
+    if status == Status.PENDING_CONFIRMATION:
+        text, dated = _deadline(decision, now)
+        message += text + CONFIRM_IN_APP
+        if dated:
+            evidence.fields.append("pendingExpiresAt")
     return DiagnosisResponse(
         request_id=request_id,
         attempt_id=decision.attempt_id,

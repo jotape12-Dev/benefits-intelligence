@@ -14,6 +14,7 @@ from app.domain.models import (
     SupportDraft,
 )
 from app.domain.purchase_claims import AmountReading, read_amounts, status_conflicts
+from app.domain.reversal import find_reversal
 from app.domain.rules import Decision, PolicySection, cite_category_rule, explain
 from app.integrations.java import Authorized, JavaClient, Page
 
@@ -234,7 +235,8 @@ async def diagnose(
         )
     if on_decision and decision.occurred_at:
         on_decision(decision.occurred_at)
-    result = explain(decision, request_id)
+    reversal = await find_reversal(decision, subject, token, java, budget)
+    result = explain(decision, request_id, now, reversal)
     cite_category_rule(result, decision, sections)
     return result
 

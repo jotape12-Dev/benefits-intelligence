@@ -188,7 +188,7 @@ Na revisão `f36ead7`, foram verificados os seguintes fatos que constituem pré-
   7. Reconfirmar saldo `35000` e ausência de débito.
 - **Resultado esperado:**
   - HTTP `200`, `outcome == "STATUS_ONLY"` (ou `"EXPLAINED"` somente se acompanhado de evidência completa incluindo política vigente aplicável — conforme D9), `status == "PENDING_CONFIRMATION"`, `reasonCode` nulo.
-  - `message` informa que a compra de `R$ 200,00` aguarda confirmação no fluxo oficial do aplicativo e que **não houve débito** nem recusa.
+  - `message` informa que a compra de `R$ 200,00` aguarda confirmação, até quando ela vale e que a confirmação é feita em Minha carteira → Confirmações.
   - `nextAction == "OPEN_OFFICIAL_FLOW"`.
   - `mode == "RULES"`, saldo permanece `35000`.
 - **O que NÃO pode aparecer (resposta e logs):**
@@ -258,7 +258,7 @@ Na revisão `f36ead7`, foram verificados os seguintes fatos que constituem pré-
   7. Confirmar saldo inalterado (`35000`) e nenhum novo lançamento.
 - **Resultado esperado:**
   - HTTP `200`, `outcome == "STATUS_ONLY"` (ou `"EXPLAINED"` quando acompanhado de evidência completa com regra de estorno conforme D9), `status == "REVERSED"`, `reasonCode == null`.
-  - `message` informa que a compra de `R$ 50,00` possui estorno vinculado, exibindo apenas a referência permitida.
+  - `message` informa que a compra de `R$ 50,00` foi estornada, com a data e o valor do lançamento de estorno ligado pelo Java. Sem conferir o lançamento, não mostra valor.
   - `nextAction == "VIEW_RECEIPT"` (ou ação definida para estorno no contrato fechado).
 - **O que NÃO pode aparecer (resposta e logs):**
   - Inferência de nova recusa (`DECLINED`, `INSUFFICIENT_FUNDS`, `CATEGORY_MISMATCH`).
