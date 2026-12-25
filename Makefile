@@ -1,5 +1,5 @@
 export JAVA_DATASET ?= demo
-export JAVA_API_REF ?= 255ae57b5ef345d0ab5d5aac2eca40c20decfc97
+export JAVA_API_REF ?= f185f8faa014c384900ea3f57f84c7446dbc758c
 export JAVA_API_CLONE ?= .local/java
 PYTHON ?= python3
 PY := .venv/bin/python
