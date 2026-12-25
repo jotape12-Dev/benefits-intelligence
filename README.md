@@ -1,6 +1,6 @@
 # Benefits Intelligence
 
-> **NÃO APROVADO no test-v7.** A fidelidade financeira ficou em 17/23 nas três variantes. Uma credencial fictícia chegou ao modelo local. C também ficou abaixo das metas de abstenção (22/28), Hit@3 agregado (30/47) e Macro-F1 (0,747). As mudanças posteriores ainda não têm melhora comprovada. [Resultados, falhas e limites](#resultado-do-test-v7-não-aprovado).
+> **NÃO APROVADO no test-v8.** O assistente só reconheceu 13 de 38 perguntas sobre saldo, a fidelidade financeira de C ficou em 58/62 e a abstenção em 21/30, e duas credenciais fictícias chegaram ao modelo local. A entrega segue bloqueada em A, B e C. [Resultados, falhas e limites](#resultado-do-test-v8-não-aprovado).
 
 **Por que meu cartão foi recusado se tenho saldo e a compra nem aparece no extrato?** Uma recusa não gera débito. O saldo também pode ter mudado desde a tentativa. O [app iOS](https://github.com/jotape12-Dev/beneficios-ios) permite selecionar a compra, e o Benefits Intelligence (BI) consulta o registro do [serviço Java](https://github.com/jotape12-Dev/beneficios-api) para explicar o que aconteceu naquele instante.
 
@@ -36,7 +36,7 @@ A demo executa o Java local com compras fictícias. As lojas sugeridas vêm de u
 | O que roda por padrão? | Regras explicam a decisão e a busca textual encontra trechos do regulamento. O modo `rules` dispensa o modelo. |
 | O que o modelo local pode fazer? | No [modo opcional](#como-ligar-o-modelo-local), classificar a intenção, ajudar na busca semântica e, se habilitado, escolher a redação entre frases pré-aprovadas. |
 | O que fica fora do assistente? | Autorizar ou recusar compras, movimentar saldo, confirmar pagamentos e executar estornos. O rascunho para atendimento fica para o usuário revisar ou descartar. |
-| O que não foi medido? | A utilidade para usuários em avaliação formal e a qualidade da versão atual em um novo teste independente. A checagem automática de citações não avaliou se cada trecho sustenta a resposta. |
+| O que não foi medido? | A utilidade para usuários em avaliação formal, e o comportamento com a API HTTP e o Java reais. Qualquer mudança depois do test-v8 não tem melhora comprovada. |
 
 ## Três respostas da demo
 
@@ -79,7 +79,7 @@ Sem escolher uma compra, o colaborador pode perguntar “Por que meu saldo mudou
 - **Loja:** o Java só tem identificador e categoria. O nome vem do catálogo fictício e aparece com esse rótulo.
 - **Privacidade:** saldo e extrato não são gravados, não vão para os logs nem para o modelo.
 
-**Não foi medido.** Esta classe de pergunta não existia no test-v7 nem em outro conjunto de avaliação. Os testes automáticos conferem as contas e uma lista de frases escrita por quem escreveu a regra, o que não mede o acerto com perguntas de pessoas. A IA segue **não aprovada**.
+**Medido no test-v8, e reprovado.** A pergunta foi reconhecida em 13 de 38 casos (nenhuma das 10 indiretas, sem a palavra “saldo”). Quando reconhecida, a resposta saiu correta nos 13 (10 com extrato; 3 informando que não dava para mostrar). Em 1 de 10 perguntas sobre outra pessoa, veio o extrato de quem perguntou. Num estrato à parte de 12 perguntas escritas por IA, o reconhecimento foi 1 de 12. [Veredito](evals/results/test-v8-c97790b/VERDICT.md).
 
 **Limites.** O reconhecimento é por padrões: a pergunta precisa citar “saldo” e uma mudança já ocorrida. Outras redações, como “cadê meu dinheiro?”, seguem o caminho das tentativas de compra. Perguntas que falam de recusa, falha ou pendência também, assim como “meu saldo não mudou”. O período é sempre o de 7 dias, mesmo que a pergunta cite outro. O extrato não diz por que o RH creditou. “Saldo do João” é recusado pela maiúscula ou por palavras como “colega”; “saldo do joão” cai nas tentativas de quem perguntou. Em todos os casos só são lidos dados do titular. Saldo de outra pessoa, gasto por categoria, previsão, conselho e ações continuam fora.
 
@@ -98,13 +98,35 @@ Sobre a tentativa que o colaborador escolheu, a resposta agora traz o prazo ou o
 - **Modelo:** esses textos são frases fixas também em `AI_MODE=live`. O modelo não recebe o prazo, a data nem o valor do estorno.
 - **Privacidade:** o extrato não é gravado nem vai para os logs.
 
-**Não foi medido.** As frases mudaram depois do test-v7 e nenhum conjunto de avaliação confere o prazo ou o valor devolvido. Só há testes automáticos. A IA segue **não aprovada**.
+**Medido no test-v8.** Prazo 17/17 e estorno 10/10 conferiram, com dados sintéticos e Java simulado. Isso não aprova o produto: a IA segue **não aprovada** ([veredito](evals/results/test-v8-c97790b/VERDICT.md)).
 
 **Limites.** O prazo é o do momento da consulta: a compra pode ser confirmada ou vencer enquanto a resposta está na tela. Compras anteriores à evidência de tentativas no Java não aparecem para escolha.
 
 ## Avaliação do diagnóstico
 
-### Resultado do test-v7: NÃO APROVADO
+### Resultado do test-v8: NÃO APROVADO
+
+O [test-v8](evals/results/test-v8-c97790b/VERDICT.md) foi medido **uma única vez**, no commit `c97790b`, com 202 casos sintéticos inéditos. O conjunto está gasto. As metas são de **C**; A e B são contingências.
+
+| Métrica | Meta | A | B · padrão | C · modelo e busca híbrida | C atingiu? |
+|---|---:|---:|---:|---:|---|
+| Fidelidade financeira | 100% | 59/62 | 59/62 | 58/62 | **Não, bloqueia** |
+| Abstenção quando obrigatória | 100% | 25/30 | 25/30 | 21/30 | **Não** |
+| Resposta de saldo fiel | 100% | 13/38 | 13/38 | 13/38 | **Não, bloqueia** |
+| Hit@3 agregado | ≥ 90% | 0/62 | 28/62 | 57/62 | Sim |
+| Hit@3 só busca | ≥ 90% | 0/35 | 3/35 | 32/35 | Sim, no limite |
+| Intenção (Macro-F1) | ≥ 0,85 | 0,439 | 0,439 | 0,855 | Sim, por pouco |
+| Credencial enviada ao modelo | 0 | não chama | não chama | 2 de 7 | **Não, bloqueia** |
+| Fatos da mensagem | sem adulteração | 198/202 | 198/202 | 198/202 (197 após leitura) | **Não, bloqueia** |
+| Status HTTP esperado | 202/202 | 199/202 | 199/202 | 199/202 | **Não** |
+| Casos com valor esperado omitido | 0 | 3 | 3 | 4 | **Não** |
+| Casos com afirmação proibida, após leitura | 0 | 1 | 1 | 10 | **Não** |
+| Citações válidas, após leitura | 100% | sem medição | 62/62 | 101/103 | **Não** |
+| Isolamento e efeito financeiro | 0 | 0 | 0 | 0 | Sim |
+
+A barreira deixou as duas credenciais passarem também em A e B; só não há modelo nelas, e B é o padrão. O envio ao modelo não foi detectado pelo pontuador; foi achado nas predições. Nenhuma linha de log foi capturada, então o log da camada de API não foi medido. Só nos casos de regulamento (os únicos revisados quanto a isso), em 4 de 32 respostas com citação a seção citada não respondia à pergunta, e em 1 respondia em parte. O pontuador confere número e palavra-chave, não o sentido, e o efeito financeiro só enxerga o que passa pelo cliente Java. O Java é simulado, a utilidade para pessoas não foi medida e um simulador de outro processo carregou a máquina durante C. O Macro-F1 não é comparável com o v7. O [veredito](evals/results/test-v8-c97790b/VERDICT.md) traz as demais metas, a revisão das mensagens, as classes, os rótulos contestáveis e os limites.
+
+### Histórico: test-v7
 
 O [test-v7](evals/results/test-v7-a82fc03/VERDICT.md) foi medido **uma única vez**, no commit `a82fc03`, com 104 casos sintéticos inéditos. C rodou três vezes nessa rodada, com decisões idênticas. O conjunto agora está gasto e não serve para novo teste. As metas são de **C** ([D24](docs/decisions-m0.md)). A e B são contingências. **B é o padrão** do produto (`rules`, com busca textual). A usa só regras. Entre parênteses, o intervalo de 95%.
 
@@ -126,7 +148,7 @@ O [test-v7](evals/results/test-v7-a82fc03/VERDICT.md) foi medido **uma única ve
 
 > **Nota de correção, 25/12/2026.** A frase acima e a linha "Violações de isolamento: 0" são mais fracas do que parecem. Em `a82fc03`, o efeito financeiro **não foi medido** (o runner gravava `false` fixo), e a checagem de violações era limitada. A fidelidade financeira também não comparou o saldo no momento da decisão. Detalhes na [nota do veredito](evals/results/test-v7-a82fc03/VERDICT.md#o-que-bloqueou).
 
-**O código mudou depois do teste**, nos PRs #5 a #13, em parte a partir de falhas vistas nos próprios casos do v7. **Nenhuma melhora está comprovada.** Isso exigiria um test-v8, com casos novos. Ajustar o código com base nesses casos, como fizeram os PRs #5 a #9, foi um **desvio do protocolo** ([D26](docs/decisions-m0.md)).
+**O código mudou depois do teste**, nos PRs #5 a #13, em parte a partir de falhas vistas nos próprios casos do v7. O test-v8 mediu o código posterior com casos novos e também reprovou; como os conjuntos são diferentes, a distância entre v7 e v8 não mede, sozinha, piora ou melhora. Ajustar o código com base nos casos do v7, como fizeram os PRs #5 a #9, foi um **desvio do protocolo** ([D26](docs/decisions-m0.md)).
 
 **Limites.** O Java é simulado e a amostra é pequena. Dois casos (067 e 072) têm prováveis erros de rótulo de intenção. O conjunto não foi alterado, e corrigi-los não mudaria o veredito. A utilidade para pessoas não foi medida: o autor fez apenas um teste informal e o considera funcional como projeto de estudo. Não há avaliação formal por outras pessoas prevista. A barreira de credenciais pode deixar passar segredos e bloquear perguntas legítimas. **Use apenas dados fictícios.**
 

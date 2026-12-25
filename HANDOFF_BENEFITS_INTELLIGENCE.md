@@ -4,9 +4,9 @@
 
 ## Veredito
 
-**M4 não aprovado. Entrega bloqueada em A, B e C.** O teste mais recente é o [test-v7](evals/results/test-v7-a82fc03/VERDICT.md), executado uma única vez em `a82fc03`. A [D24](docs/decisions-m0.md) fixou as metas em C antes do v6. C já tinha sido a melhor variante no teste anterior, o que favorece a escolha. Fidelidade, isolamento e ausência de efeito financeiro são requisitos para todas as variantes.
+**M4 não aprovado. Entrega bloqueada em A, B e C.** O teste mais recente é o [test-v8](evals/results/test-v8-c97790b/VERDICT.md), executado uma única vez em `c97790b`: em C, fidelidade 58/62, abstenção 21/30, saldo 13/38 e duas credenciais fictícias no modelo local. Hit@3 (57/62 e 32/35) e Macro-F1 (0,855) atingiram a meta. O conjunto está gasto; comprovar melhora exige um v9. A [D24](docs/decisions-m0.md) fixou as metas em C.
 
-## Último teste congelado (v7)
+## Teste anterior (v7)
 
 Foram 104 casos inéditos, com Java simulado. O conjunto está gasto. Em C:
 
