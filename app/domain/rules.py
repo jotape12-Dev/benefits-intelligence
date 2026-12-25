@@ -82,6 +82,13 @@ CONFIRM_IN_APP = (
 )
 
 
+# No Java, a janela do limite tem a mesma duração do prazo de confirmação.
+PENDING_LIMIT = (
+    " O limite conta as compras ainda não confirmadas, inclusive com tentativas esgotadas, "
+    "até o fim do prazo de confirmação de cada uma."
+)
+
+
 def _day(instant: datetime) -> str:
     return instant.astimezone(LOCAL).strftime("%d/%m/%Y")
 
@@ -115,6 +122,7 @@ def explain(
     request_id: str,
     now: datetime | None = None,
     reversal: Reversal | None = None,
+    open_confirmation: bool | None = None,
 ) -> DiagnosisResponse:
     status = decision.status
     reason = decision.reason_code
@@ -168,7 +176,15 @@ def explain(
                 action = Action.VIEW_WALLET
             elif reason == Reason.PENDING_LIMIT_REACHED:
                 message = f"{subject} foi recusada porque o limite de pendências foi atingido."
-                action = Action.OPEN_OFFICIAL_FLOW
+                if open_confirmation:
+                    action = Action.OPEN_OFFICIAL_FLOW
+                else:
+                    message += (
+                        "\nAgora nenhuma compra desta carteira aguarda confirmação."
+                        if open_confirmation is False
+                        else "\nNão foi possível conferir se há compra aguardando confirmação."
+                    )
+                    message += PENDING_LIMIT
             elif reason == Reason.CATEGORY_MISMATCH:
                 message = (
                     f"{subject} foi recusada porque a categoria não era aceita nessa tentativa."

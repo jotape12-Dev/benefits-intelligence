@@ -328,9 +328,9 @@ class HttpJavaClient:
             ),
         )
 
-    async def list_my_attempts(
-        self, *, token: str, start: datetime, end: datetime, cursor: str | None, limit: int
-    ) -> Authorized[Page]:
+    async def _list(
+        self, token: str, start: datetime, end: datetime, cursor: str | None, limit: int
+    ) -> Authorized[Listing]:
         if (
             start.utcoffset() is None
             or end.utcoffset() is None
@@ -351,6 +351,33 @@ class HttpJavaClient:
             listing = Listing.model_validate_json(raw)
             if len(listing.items) > limit:
                 raise ValueError
+        except ValueError:
+            raise JavaFailure(500) from None
+        return Authorized(subject, listing)
+
+    async def has_open_confirmation(
+        self,
+        *,
+        token: str,
+        category: Literal["alimentação", "refeição"],
+        start: datetime,
+        end: datetime,
+    ) -> Authorized[bool | None]:
+        read = await self._list(token, start, end, None, 50)
+        listing = read.value
+        # O Java aplica o vencimento na leitura: pendente aqui ainda pode ser confirmada.
+        pending = [i for i in listing.items if i.status == Status.PENDING_CONFIRMATION]
+        if any(CATEGORY.get(i.wallet_category) == category for i in pending):
+            return Authorized(read.subject, True)
+        unknown = listing.next_cursor or any(i.wallet_category not in CATEGORY for i in pending)
+        return Authorized(read.subject, None if unknown else False)
+
+    async def list_my_attempts(
+        self, *, token: str, start: datetime, end: datetime, cursor: str | None, limit: int
+    ) -> Authorized[Page]:
+        read = await self._list(token, start, end, cursor, limit)
+        listing = read.value
+        try:
             items = tuple(
                 Candidate.model_validate(
                     {
@@ -362,7 +389,7 @@ class HttpJavaClient:
                 for i in listing.items
             )
             _warn_unrecognized(listing.items)
-            return Authorized(subject, Page(items, listing.as_of, listing.next_cursor))
+            return Authorized(read.subject, Page(items, listing.as_of, listing.next_cursor))
         except ValueError:
             raise JavaFailure(500) from None
 
