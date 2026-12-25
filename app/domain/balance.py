@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
@@ -26,8 +27,9 @@ from app.operations.shops import shop_name
 WINDOW_DAYS = 7
 PAGE_SIZE = 100
 MAX_PAGES = 2
-# Duas passagens de extrato, saldo e nova leitura do total. As demais perguntas seguem com 3.
-MAX_READS = 2 * (MAX_PAGES + 2)
+# Duas passagens de extrato, saldo e nova leitura do total, mais a repetição de uma falha
+# transitória. As demais perguntas seguem com 3.
+MAX_READS = 2 * (MAX_PAGES + 2) + 1
 
 
 class BalanceQuestion(Enum):
@@ -41,42 +43,66 @@ _CHANGE = (
     r"(?:esta|ta|ficou)\s+(?:menor|maior|diferente|zerado|mais\s+(?:baixo|alto)))"
 )
 _OF = r"(?:(?:o|os|no|nos|do|dos|de|com|meu|meus)\s+){0,3}"
+# "Não mudou" não é mudança: "não" entre "saldo" e o verbo, ou logo antes do verbo, descarta.
 _BALANCE_CHANGE = re.compile(
-    rf"\bsaldos?(?:\s+(?!(?:e|mas|que|porque|se|compras?)\b)[^\W\d_]+){{0,5}}\s+{_CHANGE}\b"
-    rf"|\b{_CHANGE}\s+{_OF}saldos?\b"
+    rf"\bsaldos?(?:\s+(?!(?:e|mas|que|porque|se|nao|nem|compras?)\b)[^\W\d_]+){{0,5}}\s+{_CHANGE}\b"
+    rf"|(?<!\bnao )(?<!\bnem )\b{_CHANGE}\s+{_OF}saldos?\b"
     rf"|\b(?:mudanca|queda|diferenca|variacao|reducao|aconteceu|houve|mexeu|mexeram)\s+{_OF}saldos?\b"
 )
-# Recusa, regra, previsão, conselho e gasto por categoria seguem o caminho que já tinham.
+# Recusa, falha, pendência, regra, previsão, conselho e gasto por categoria seguem o caminho
+# que já tinham.
 _OTHER_TOPIC = re.compile(
-    r"\b(?:recus\w*|negad[ao]|negou|insuficiente|falhou|nao\s+pass(?:ou|aram)|regras?|"
-    r"regulamento|politica|vai|vao|vou|devo|deveria|como\s+(?:faco|posso|aumento)|"
-    r"quanto\s+(?:\w+\s+){0,3}(?:gast\w+))\b"
+    r"\b(?:recus\w*|negad[ao]s?|negou|reprov\w*|insuficiente|falh(?:ou|aram)|"
+    r"(?:deu|deram|dando|com)\s+(?:um\s+|uma\s+)?(?:erro|falha)|"
+    r"nao\s+(?:foi\s+|foram\s+)?(?:pass|aprov|autoriz|conclu|finaliz|aceit)\w*|"
+    r"pendentes?|pendencias?|regras?|regulamento|politica|vai|vao|vou|devo|deveria|"
+    r"como\s+(?:faco|posso|aumento)|quanto\s+(?:\w+\s+){0,3}(?:gast\w+))\b"
 )
 _THIRD_PARTY = re.compile(
-    r"\b(?:colegas?|equipe|funcionari[ao]s?|colaborador(?:a|es|as)?|marido|espos[ao]|"
+    r"colegas?|equipe|funcionari[ao]s?|colaborador(?:a|es|as)?|marido|espos[ao]|"
     r"filh[ao]s?|mae|pai|pais|irmaos?|irmas?|amig[ao]s?|chefe|namorad[ao]|vizinh[ao]|"
-    r"del[ea]s?|clientes?|usuari[ao]s?|outra\s+pessoa)\b"
+    r"clientes?|usuari[ao]s?|outr[ao]s?|del[ea]s?"
 )
-_OWNER = re.compile(r"\bsaldos?((?:\s+d[aeo]s?\s+(?:(?:meus?|minhas?)\s+)?\w+)+)")
-_OWNER_WORD = re.compile(r"\bd[aeo]s?\s+(?:(?:meus?|minhas?)\s+)?(\w+)")
+# De quem é o saldo: só o trecho logo depois de "saldo", até o verbo ou outra oração.
+_OWNER_PART = re.compile(
+    rf"\bsaldos?((?:\s+(?!{_CHANGE}\b|(?:e|mas|que|porque|se|depois|quando|desde|apos|por)\b)"
+    r"[^\W\d_]+){1,8})",
+    re.IGNORECASE,
+)
+_OWNER = re.compile(
+    r"\b(?:d[aeo]s?\s+(?P<mine>(?:meus?|minhas?)\s+)?(?P<word>[^\W\d_]+)|(?P<pronoun>del[ea]s?))\b",
+    re.IGNORECASE,
+)
 _NOT_A_PERSON = frozenset(
-    "conta contas carteira carteiras cartao cartoes vale vales beneficio beneficios refeicao "
-    "alimentacao vr va app aplicativo hoje ontem semana mes dia nada".split()
+    "conta contas carteira carteiras cartao cartoes vale vales ticket tickets auxilio beneficio "
+    "beneficios refeicao alimentacao vr va app aplicativo restaurante mercado almoco jantar "
+    "lanche estorno credito debito compra loja empresa rh hoje ontem semana mes dia nada".split()
 )
 
 
 def balance_question(question: str) -> BalanceQuestion | None:
-    """Regra local. Na dúvida devolve None e a pergunta segue o caminho das tentativas."""
-    text = unicodedata.normalize("NFKD", question.lower())
-    text = "".join(ch for ch in text if not unicodedata.combining(ch))
+    """Regra local. Na dúvida devolve None e a pergunta segue o caminho das tentativas.
+
+    A resposta é sempre do titular do token, então errar a pessoa não expõe dado alheio.
+    """
+    plain = unicodedata.normalize("NFKD", question)
+    plain = "".join(ch for ch in plain if not unicodedata.combining(ch))
+    text = plain.lower()
     if not _BALANCE_CHANGE.search(text) or _OTHER_TOPIC.search(text):
         return None
-    owners = {
-        word for chain in _OWNER.finditer(text) for word in _OWNER_WORD.findall(chain.group(1))
-    }
-    if _THIRD_PARTY.search(text) or not owners <= _NOT_A_PERSON:
-        return BalanceQuestion.OTHERS
-    return BalanceQuestion.OWN
+    unknown = False
+    for part in _OWNER_PART.finditer(plain):
+        for owner in _OWNER.finditer(part[1]):
+            word = owner["word"] or owner["pronoun"]
+            if _THIRD_PARTY.fullmatch(word.lower()):
+                return BalanceQuestion.OTHERS
+            if owner["mine"] or word.lower() in _NOT_A_PERSON:
+                continue
+            # "do João" é nome. "do joão" ou uma palavra fora da lista fica sem resposta de saldo.
+            if word.istitle():
+                return BalanceQuestion.OTHERS
+            unknown = True
+    return None if unknown else BalanceQuestion.OWN
 
 
 @dataclass(frozen=True)
@@ -153,6 +179,34 @@ def _movement(entry: LedgerEntry, purchase: LedgerEntry | None) -> Movement:
     )
 
 
+def _reversal_lines(reversals: list[Movement]) -> list[str]:
+    """Estornos iguais viram uma linha só: repetidos, pareceriam lançamento em dobro."""
+    groups = Counter(
+        (
+            m.amount_cents,
+            _day(m.occurred_at),
+            _day(m.reversed_occurred_at) if m.reversed_occurred_at else None,
+            m.demo_shop_name,
+        )
+        for m in reversals
+    )
+    lines = []
+    for (cents, day, bought, name), count in list(groups.items())[:3]:
+        shop = f" em {name} (nome fictício da demo)" if name else ""
+        if count == 1:
+            origin = f"a compra de {bought}" if bought else "uma compra que não localizei"
+            start = f"O estorno de {reais(cents)} em {day} devolveu"
+        else:
+            origin = f"compras de {bought}" if bought else "compras que não localizei"
+            start = f"{count} estornos de {reais(cents)} em {day} devolveram"
+        where = "" if bought else " no trecho consultado"
+        lines.append(f"{start} {origin}{where}{shop}.")
+    rest = sum(list(groups.values())[3:])
+    if rest:
+        lines.append(f"Há mais {_plural(rest, 'estorno', 'estornos')} no período.")
+    return lines
+
+
 def _wallet_lines(wallet: WalletStatement, category: str) -> list[str]:
     def group(kind: str) -> list[Movement]:
         return [m for m in wallet.movements if m.kind == kind]
@@ -177,17 +231,7 @@ def _wallet_lines(wallet: WalletStatement, category: str) -> list[str]:
         f"{category}: de {reais(wallet.opening_cents)} para {now}.",
         " · ".join(parts) + ".",
     ]
-    for item in reversals[:3]:
-        origin = "uma compra que não localizei no trecho consultado"
-        if item.reversed_occurred_at:
-            origin = f"a compra de {_day(item.reversed_occurred_at)}"
-        shop = f" em {item.demo_shop_name} (nome fictício da demo)" if item.demo_shop_name else ""
-        lines.append(
-            f"O estorno de {reais(item.amount_cents)} em {_day(item.occurred_at)} "
-            f"devolveu {origin}{shop}."
-        )
-    if len(reversals) > 3:
-        lines.append(f"Há mais {_plural(len(reversals) - 3, 'estorno', 'estornos')} no período.")
+    lines += _reversal_lines(reversals)
     return lines
 
 

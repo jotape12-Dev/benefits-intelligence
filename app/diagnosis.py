@@ -221,13 +221,10 @@ async def diagnose(
     question = body.question
     balance = balance_question(question)
     refused = bool(OUTSIDE.search(question)) or explicitly_out_of_scope(question)
-    if (
-        balance == BalanceQuestion.OWN
-        and not refused
-        and body.attempt_id is None
-        and body.filters is None
-        and body.cursor is None
-    ):
+    if body.attempt_id is not None or body.filters is not None or body.cursor is not None:
+        # Com compra, valor ou página escolhida, a pergunta é sobre a compra.
+        balance = None
+    if balance == BalanceQuestion.OWN and not refused:
         async with asyncio.timeout(timeout_ms / 1000):
             statement = await explain_balance(
                 body, token, java, budget, limiter, request_id, now, on_authorized

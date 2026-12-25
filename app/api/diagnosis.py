@@ -33,6 +33,8 @@ from app.integrations.java import JavaClient
 from app.telemetry.events import record
 
 router = APIRouter()
+# A resposta pode trazer saldo e extrato do titular.
+NO_STORE = {"Cache-Control": "no-store"}
 
 
 def error(
@@ -52,7 +54,9 @@ def error(
         }
     )
     record(request_id, started_ns, code, reads)
-    headers = {"Retry-After": str(retry_after)} if code == 429 else None
+    headers = dict(NO_STORE)
+    if code == 429:
+        headers["Retry-After"] = str(retry_after)
     return JSONResponse(body.model_dump(by_alias=True), status_code=code, headers=headers)
 
 
@@ -155,7 +159,7 @@ async def execute(
         elif mode == "LIVE":
             request.app.state.last_model_result = "live"
     record(rid, start, result.response.outcome, budget.used, mode=mode)
-    return JSONResponse(result.response.model_dump(mode="json", by_alias=True))
+    return JSONResponse(result.response.model_dump(mode="json", by_alias=True), headers=NO_STORE)
 
 
 @router.post("/v1/diagnoses", response_model=DiagnosisResponse, responses=ERRORS)
@@ -238,7 +242,7 @@ async def diagnose_stream(
     return StreamingResponse(
         events(),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        headers={**NO_STORE, "X-Accel-Buffering": "no"},
     )
 
 

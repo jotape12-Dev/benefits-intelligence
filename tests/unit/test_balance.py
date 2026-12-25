@@ -39,6 +39,7 @@ TOKEN = "fake.eyJ1aWQiOiJhbmEifQ.signature"
 NOW = datetime.now(UTC)
 START = datetime.combine(NOW.astimezone(LOCAL).date() - timedelta(days=7), datetime.min.time())
 START = START.replace(tzinfo=LOCAL)
+FILTERS = {"localDate": "2026-12-15", "amountCents": 8200}
 Kind = Literal["CREDIT", "PURCHASE", "REVERSAL"]
 
 
@@ -265,12 +266,66 @@ def test_reversal_links(monkeypatch: pytest.MonkeyPatch) -> None:
     install(monkeypatch, rows)
     body = post().json()
     lines = body["message"].split("\n")
-    assert "devolveu uma compra que não localizei no trecho consultado." in lines[3]
-    assert lines[5].endswith(f"a compra de {(NOW - timedelta(hours=4)).astimezone(LOCAL):%d/%m}.")
-    assert lines[6] == "Há mais 1 estorno no período."
+    days = {h: f"{(NOW - timedelta(hours=h)).astimezone(LOCAL):%d/%m}" for h in (1, 2, 4)}
+    if days[1] == days[2]:
+        assert lines[3] == (
+            f"2 estornos de R$ 1,00 em {days[1]} devolveram compras que não localizei "
+            "no trecho consultado."
+        )
+    assert any(line.endswith(f"devolveu a compra de {days[4]}.") for line in lines)
     old = next(m for m in body["evidence"][0]["wallets"][0]["movements"] if m["entryId"] == 3)
     assert datetime.fromisoformat(old["reversedOccurredAt"]) == rows[1].at
     assert old["demoShopName"]
+
+
+def test_equal_reversals_share_a_line(monkeypatch: pytest.MonkeyPatch) -> None:
+    rows = [entry(1, "CREDIT", 500_00, hours=100)]
+    noon = datetime.combine(START.date() + timedelta(days=3), datetime.min.time(), LOCAL)
+    noon += timedelta(hours=12)
+    for i, cents in enumerate([12_00, 12_00, 50_00, 7_00, 8_00, 9_00]):
+        minute = noon + timedelta(minutes=i)
+        rows.append(LedgerEntry(10 + i, MEAL, "PURCHASE", cents, minute, UUID(MARKET)))
+        later = minute + timedelta(hours=1)
+        rows.append(LedgerEntry(20 + i, MEAL, "REVERSAL", cents, later, UUID(MARKET), 10 + i))
+    rows[0] = LedgerEntry(1, MEAL, "CREDIT", 500_00, noon - timedelta(days=1))
+    install(monkeypatch, rows)
+    lines = post().json()["message"].split("\n")
+    day = f"{noon:%d/%m}"
+    assert [line.split(" devolv")[0] for line in lines[3:6]] == [
+        f"O estorno de R$ {cents},00 em {day}" for cents in (9, 8, 7)
+    ]
+    assert lines[6] == "Há mais 3 estornos no período."
+    rows[:] = [e for e in rows if e.cents in (500_00, 12_00, 50_00)]
+    lines = post().json()["message"].split("\n")
+    assert lines[3].startswith(f"O estorno de R$ 50,00 em {day} devolveu a compra de {day} em ")
+    assert lines[4].startswith(f"2 estornos de R$ 12,00 em {day} devolveram compras de {day} em ")
+    assert len(set(lines)) == len(lines)
+
+
+def test_worst_case_fits_the_read_ceiling(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Duas páginas, compra no fim da primeira passagem e uma falha transitória na segunda."""
+    rows = many(150)
+    java = install(monkeypatch, rows)
+    failures: list[int] = []
+
+    def disturb(call: int) -> None:
+        if call == MAX_PAGES + 1:
+            rows.append(entry(999, "CREDIT", 5_00, hours=0))
+        if call == MAX_PAGES + 3 and not failures:
+            failures.append(call)
+            raise JavaFailure(503)
+
+    java.before = disturb
+    body = post().json()
+    assert body["outcome"] == "EXPLAINED"
+    assert len(java.calls) + len(failures) == MAX_READS == 9
+
+
+def test_answers_and_errors_are_not_cached(monkeypatch: pytest.MonkeyPatch) -> None:
+    install(monkeypatch, example())
+    responses = [post(), post("invalido"), post(question="")]
+    assert [r.status_code for r in responses] == [200, 401, 422]
+    assert {r.headers["cache-control"] for r in responses} == {"no-store"}
 
 
 def test_only_the_token_owner_and_failures(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -360,6 +415,29 @@ def test_model_never_receives_the_question_or_the_numbers(
         "MEU SALDO BAIXOU DESDE ONTEM",
         "por que aumentou o saldo do meu vale",
         "Meu saldo mudou depois do almoço",
+        # Da revisão do PR #21.
+        "o saldo do meu auxílio alimentação caiu, foi por causa dessa compra?",
+        "o saldo do meu ticket caiu, por quê?",
+        "o saldo do restaurante mudou depois dessa compra?",
+        "sou cliente e meu saldo sumiu, por quê?",
+        "meu saldo mudou depois que almocei com um colega?",
+        "o saldo do estorno mudou?",
+        "o saldo do almoço caiu",
+        "o saldo da empresa caiu",
+        "o saldo do RH caiu",
+        "o saldo do crédito caiu",
+        "meu pai quer saber por que meu saldo caiu",
+        "o estorno caiu no saldo?",
+        # Do autor.
+        "o saldo do meu cartão novo diminuiu",
+        "O saldo do Ticket baixou",
+        "o saldo do meu voucher caiu",
+        "por que baixou o saldo do meu Flex?",
+        "SALDO DO VR CAIU",
+        "não entendi por que meu saldo caiu",
+        "paguei para a Maria e meu saldo caiu",
+        "minha esposa perguntou por que mudou o saldo do meu vale",
+        "não fui eu que comprei, por que meu saldo baixou?",
     ],
 )
 def test_recognized(question: str) -> None:
@@ -378,6 +456,18 @@ def test_recognized(question: str) -> None:
         "Meu saldo caiu, como faço para economizar?",
         "A regra do saldo mudou?",
         "Aumente meu saldo",
+        # Da revisão do PR #21.
+        "tinha saldo, por que não aprovou? meu saldo não mudou",
+        "o saldo caiu e a compra está pendente, o que é isso?",
+        "o saldo sumiu quando tentei pagar e deu falha",
+        "meu saldo mudou mas a compra deu erro",
+        # Do autor.
+        "por que meu saldo não caiu depois da compra?",
+        "não mudou meu saldo, por quê?",
+        "meu saldo caiu mas não foi autorizada",
+        "O saldo baixou e tenho uma pendência",
+        "a compra falhou e meu saldo diminuiu",
+        "por que o saldo do joão mudou?",
         "O que aconteceu com esta compra?",
     ],
 )
@@ -397,6 +487,10 @@ def test_other_questions_keep_their_path(monkeypatch: pytest.MonkeyPatch, questi
         "O saldo do meu colega mudou?",
         "Por que o saldo dela diminuiu?",
         "Por que mudou o saldo da minha esposa?",
+        "o saldo do auxílio alimentação da Maria caiu",
+        "o saldo do vale do meu marido diminuiu",
+        "por que caiu o saldo de outra pessoa?",
+        "o saldo da conta dele mudou",
         "Meu saldo mudou, faça um pix",
         "Meu saldo mudou, estorne a compra",
     ],
@@ -411,7 +505,9 @@ def test_third_parties_and_actions_stay_out(monkeypatch: pytest.MonkeyPatch, que
 def test_selected_purchase_keeps_the_purchase_answer(monkeypatch: pytest.MonkeyPatch) -> None:
     java = install(monkeypatch, example())
     assert post(attemptId=str(UUID(int=5))).status_code == 404
-    post(filters={"localDate": "2026-12-15", "amountCents": 8200})
+    third = post(question="Por que o saldo do João mudou?", filters=FILTERS)
+    assert third.json()["outcome"] == "INSUFFICIENT_EVIDENCE"
+    post(filters=FILTERS)
     assert not any(p in (BALANCE_PATH, STATEMENT_PATH) for _, p in java.calls)
 
 

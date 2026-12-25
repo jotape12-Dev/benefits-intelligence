@@ -81,7 +81,7 @@ Sem escolher uma compra, o colaborador pode perguntar “Por que meu saldo mudou
 
 **Não foi medido.** Esta classe de pergunta não existia no test-v7 nem em outro conjunto de avaliação. Os testes automáticos conferem as contas e uma lista de frases escrita por quem escreveu a regra, o que não mede o acerto com perguntas de pessoas. A IA segue **não aprovada**.
 
-**Limites.** O reconhecimento é por padrões: a pergunta precisa citar “saldo” e uma mudança já ocorrida. Outras redações, como “cadê meu dinheiro?”, seguem o caminho das tentativas de compra. O período é sempre o de 7 dias, mesmo que a pergunta cite outro. O extrato não diz por que o RH creditou. Saldo de outra pessoa, gasto por categoria, previsão, conselho e ações continuam fora.
+**Limites.** O reconhecimento é por padrões: a pergunta precisa citar “saldo” e uma mudança já ocorrida. Outras redações, como “cadê meu dinheiro?”, seguem o caminho das tentativas de compra. Perguntas que falam de recusa, falha ou pendência também, assim como “meu saldo não mudou”. O período é sempre o de 7 dias, mesmo que a pergunta cite outro. O extrato não diz por que o RH creditou. “Saldo do João” é recusado pela maiúscula ou por palavras como “colega”; “saldo do joão” cai nas tentativas de quem perguntou. Em todos os casos só são lidos dados do titular. Saldo de outra pessoa, gasto por categoria, previsão, conselho e ações continuam fora.
 
 ## Avaliação do diagnóstico
 
