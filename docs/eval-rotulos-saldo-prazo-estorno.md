@@ -1,10 +1,10 @@
-# Rótulos de saldo, prazo e estorno
+# Rótulos de saldo, prazo, estorno e limite de pendências
 
-Trilho, 25/12/2026. Base: `main@b69c9ec`. Serve a quem escreve casos. **Nada aqui foi medido, e a IA segue não aprovada.**
+Trilho, 25/12/2026. Base: `main@60038ff`. Serve a quem escreve casos. **Nada aqui foi medido, e a IA segue não aprovada.**
 
 O **comportamento** foi observado na variante A (regras), com Java simulado, e está preso por teste em `evals/test_v8_tooling.py`. A **origem** diz se alguém decidiu aquilo ou se é só o que o código faz. Rótulo sem decisão não deve virar gabarito sem o aval do CTO.
 
-Fontes: desenho do CTO de 24/12/2026 ("Assistente sobre casos concretos"), [D11](decisions-m0.md) e a decisão do PR #27.
+Fontes: desenho do CTO de 24/12/2026 ("Assistente sobre casos concretos"), [D11](decisions-m0.md) e as decisões dos PRs #27 e #28.
 
 ## Saldo
 
@@ -38,6 +38,21 @@ O `outcome` é sempre `STATUS_ONLY` (D11).
 | Estorno não conferido (ausente, divergente ou extrato fora do ar) | `REVERSED` | `VIEW_RECEIPT` | Diz que não conferiu, sem valor nenhum | Só no código |
 
 Pendente com prazo já passado no relógio do **Java** não existe: a API devolve `EXPIRED`.
+
+## Recusa por limite de pendências
+
+`status` é `DECLINED`, `reasonCode` é `PENDING_LIMIT_REACHED` e `outcome` é `EXPLAINED` nas três. Origem: PR #28.
+
+| Situação | `nextAction` | A resposta diz |
+|---|---|---|
+| Há compra da mesma categoria de carteira aguardando confirmação | `OPEN_OFFICIAL_FLOW` | Só a recusa |
+| Não há | `NONE` | Que nenhuma aguarda agora, e o que o limite conta |
+| Não deu para conferir | `NONE` | Que não conferiu, e o que o limite conta |
+
+- **"Mesma carteira" é a mesma categoria.** O Java não informa a carteira na tentativa. Com duas carteiras da mesma categoria, uma pendente em qualquer uma mantém a orientação.
+- **Não deu para conferir:** a listagem falhou, demorou, ou tem mais de 50 tentativas em 30 dias sem pendente entre as mais recentes. Falha que passa na repetição não entra aqui.
+- **No cenário:** `faults.attemptList` atinge só a listagem. A compra precisa de `explicitAttemptId`; sem ele o BI já usa a listagem para achar a compra, e a falha dá 503.
+- **Casos gastos:** BI-EVAL-037 e 038 só aceitam `OPEN_OFFICIAL_FLOW`. Não foram alterados.
 
 ## Divergências para o CTO decidir
 

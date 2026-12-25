@@ -16,8 +16,7 @@ _NUMBER = r"\d[\d.,]*\d|\d"
 _MONEY = re.compile(rf"R\$\s*(?P<a>{_NUMBER})|\b(?P<b>{_NUMBER})\s*(?:reais|real)\b", re.IGNORECASE)
 _BRL = re.compile(r"(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{2})?")
 _MONTHS = (
-    "janeiro fevereiro março abril maio junho "
-    "julho agosto setembro outubro novembro dezembro"
+    "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro"
 ).split()
 
 _DATE = re.compile(

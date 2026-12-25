@@ -32,6 +32,8 @@ from evals.scenario_data import (  # noqa: E402
 
 SP_TZ = ZoneInfo("America/Sao_Paulo")
 CONFIRMATION_WINDOW_SECONDS = 300
+# Limite de cada chamada do leitor do BI ao Java (app/integrations/java_http.py).
+READ_TIMEOUT_SECONDS = 2.0
 
 EXPECTED_TOTAL = 80
 EXPECTED_SPLITS = {"dev": 30, "test": 50}
@@ -546,13 +548,15 @@ def _projected_expiry(attempt: dict, case: dict, sc: dict) -> bool:
 
 
 def _persistent_fault(sc: dict) -> bool:
+    """Falha que derruba a leitura. O BI repete uma vez a transitória e nunca o corpo inválido."""
     faults = sc.get("faults") or {}
-    return any(
-        # O BI repete uma vez a falha transitória. Corpo inválido não é repetido.
-        faults.get(name)
-        and (faults[name]["times"] is None or faults[name]["times"] > 1 or faults[name]["kind"] == "INVALID_BODY")
-        for name in ("attempts", "balance", "statement")
-    )
+    for name in ("attempts", "attemptList", "balance", "statement"):
+        fault = faults.get(name)
+        if not fault or (fault["kind"] == "SLOW" and fault["seconds"] < READ_TIMEOUT_SECONDS):
+            continue
+        if fault["kind"] == "INVALID_BODY" or fault["times"] is None or fault["times"] > 1:
+            return True
+    return False
 
 
 def _gold_against_scenario(case: dict, sc: dict) -> list[str]:

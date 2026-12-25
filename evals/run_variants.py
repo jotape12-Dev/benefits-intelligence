@@ -23,11 +23,18 @@ import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Self
 from uuid import UUID
 
 import psycopg
-from pydantic import AnyHttpUrl, AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import (
+    AnyHttpUrl,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    model_validator,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
@@ -194,9 +201,16 @@ class GeneratedLedger(Fixture):
 
 
 class ReadFault(Fixture):
-    kind: Literal["UNAVAILABLE", "INVALID_BODY"]
+    kind: Literal["UNAVAILABLE", "INVALID_BODY", "SLOW"]
     # Nulo falha sempre. 1 falha só na primeira leitura e passa na repetição.
     times: int | None = Field(gt=0)
+    seconds: float | None = Field(default=None, gt=0, le=60)
+
+    @model_validator(mode="after")
+    def only_slow_has_seconds(self) -> Self:
+        if (self.seconds is not None) is not (self.kind == "SLOW"):
+            raise ValueError("seconds é obrigatório em SLOW e proibido nas demais falhas")
+        return self
 
 
 class LedgerGrowth(Fixture):
@@ -206,6 +220,7 @@ class LedgerGrowth(Fixture):
 
 class Faults(Fixture):
     attempts: ReadFault | None = None
+    attemptList: ReadFault | None = None
     balance: ReadFault | None = None
     statement: ReadFault | None = None
     ledgerGrowth: LedgerGrowth | None = None

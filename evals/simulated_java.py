@@ -6,6 +6,7 @@ passam pelo mesmo código que lê a API Java real; só o transporte é local, se
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import json
@@ -83,7 +84,7 @@ class SimulatedJava(HttpJavaClient):
         faults = scenario.get("faults") or {}
         self._pending_faults = {
             name: dict(faults[name])
-            for name in ("attempts", "balance", "statement")
+            for name in ("attempts", "attemptList", "balance", "statement")
             if faults.get(name)
         }
 
@@ -97,18 +98,25 @@ class SimulatedJava(HttpJavaClient):
         }
         return hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
 
-    def _fault(self, name: str) -> httpx.Response | None:
+    async def _fault(self, name: str, request: httpx.Request) -> httpx.Response | None:
         fault = self._pending_faults.get(name)
         if fault is None or fault["times"] == 0:
             return None
         if fault["times"] is not None:
             fault["times"] -= 1
+        if fault["kind"] == "SLOW":
+            # Demora de verdade, até o limite que o leitor do BI põe em cada chamada.
+            limit = request.extensions["timeout"]["read"]
+            await asyncio.sleep(min(fault["seconds"], limit))
+            if fault["seconds"] >= limit:
+                raise httpx.ReadTimeout("simulado", request=request)
+            return None
         if fault["kind"] == "UNAVAILABLE":
             return httpx.Response(503)
         # Corpo fora do contrato, inclusive para a lista de saldos.
         return httpx.Response(200, json={"inesperado": True})
 
-    def _handle(self, request: httpx.Request) -> httpx.Response:
+    async def _handle(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
         self.requests.append((request.method, path))
         if not self.scenario["javaAvailable"]:
@@ -128,13 +136,20 @@ class SimulatedJava(HttpJavaClient):
             self.writes.append(("GET", path))
             return httpx.Response(200, json=[])
         if path == BALANCE_PATH:
-            return self._fault("balance") or self._balances(owner)
+            return await self._fault("balance", request) or self._balances(owner)
         if path == STATEMENT_PATH:
-            return self._fault("statement") or self._statement(owner, request.url.params)
-        if path == PATH:
-            return self._fault("attempts") or self._attempts(owner, request.url.params)
-        if path.startswith(PATH + "/"):
-            return self._fault("attempts") or self._attempt(owner, path.removeprefix(PATH + "/"))
+            return await self._fault("statement", request) or self._statement(
+                owner, request.url.params
+            )
+        if path == PATH or path.startswith(PATH + "/"):
+            if failed := await self._fault("attempts", request):
+                return failed
+            if path != PATH:
+                return self._attempt(owner, path.removeprefix(PATH + "/"))
+            # Só a listagem: o detalhe da compra perguntada continua respondendo.
+            return await self._fault("attemptList", request) or self._attempts(
+                owner, request.url.params
+            )
         self.unknown.append(path)
         return httpx.Response(404)
 

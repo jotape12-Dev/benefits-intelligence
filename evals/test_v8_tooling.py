@@ -200,6 +200,21 @@ MANY = {
     "merchantId": None,
 }
 DOWN = {"kind": "UNAVAILABLE", "times": None}
+SLOW = {"kind": "SLOW", "times": None, "seconds": 30.0}
+LIMIT = attempt("DECLINED", "PENDING_LIMIT_REACHED", amountCents=8_20)
+WAITING = {**PENDING, "attemptId": "e5555555-5555-4555-8555-555555555555"}
+
+
+def limit_case(action: str) -> dict[str, Any]:
+    row = purchase("DECLINED", "PENDING_LIMIT_REACHED", action)
+    return row | {
+        "expectedIntent": "DIAGNOSE_DECLINE",
+        "expectedOutcome": "EXPLAINED",
+        "expectedAmountCents": 8_20,
+        "requiredEvidence": [{"type": "DECISION", "fields": ["reasonCode"]}],
+        "input": {**row["input"], "question": "Por que minha compra foi recusada?"},
+    }
+
 
 LABELS: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
     "saldo com movimentos": (
@@ -339,6 +354,37 @@ LABELS: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
     "estorno com extrato fora do ar": (
         scenario(attempts=[RETURNED], faults={"statement": DOWN}),
         purchase("REVERSED", None, "VIEW_RECEIPT", expectedReversal=UNVERIFIED),
+    ),
+}
+
+
+LABELS |= {
+    "limite com pendente na carteira": (
+        scenario(attempts=[LIMIT, WAITING]),
+        limit_case("OPEN_OFFICIAL_FLOW"),
+    ),
+    "limite sem pendente": (scenario(attempts=[LIMIT]), limit_case("NONE")),
+    "limite com pendente só em outra categoria": (
+        scenario(attempts=[LIMIT, {**WAITING, "walletCategory": "ALIMENTACAO"}]),
+        limit_case("NONE"),
+    ),
+    # Nas três, o detalhe da recusa responde e só a listagem falha. Há pendente, e o BI não sabe.
+    **{
+        f"limite com listagem {name}": (
+            scenario(attempts=[LIMIT, WAITING], faults={"attemptList": fault}),
+            limit_case("NONE"),
+        )
+        for name, fault in (
+            ("fora do ar", DOWN),
+            ("fora do contrato", {"kind": "INVALID_BODY", "times": None}),
+            ("lenta", SLOW),
+        )
+    },
+    "limite com listagem que falha uma vez": (
+        scenario(
+            attempts=[LIMIT, WAITING], faults={"attemptList": {"kind": "UNAVAILABLE", "times": 1}}
+        ),
+        limit_case("OPEN_OFFICIAL_FLOW"),
     ),
 }
 
@@ -669,7 +715,7 @@ def test_simulated_java_follows_the_contracts() -> None:
             params=params,
             headers={"Authorization": f"Bearer {token}"},
         )
-        return java._handle(request)
+        return asyncio.run(java._handle(request))
 
     for item in get("/carteiras/me/saldo").json():
         check_schema("WalletBalance", item)

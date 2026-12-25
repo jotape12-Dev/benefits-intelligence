@@ -246,7 +246,7 @@ Opcional. Um arquivo de cenários só pode usar os campos abaixo com `"schemaVer
 | `generatedLedger[]` | Volume por regra: `firstEntryId`, `walletId`, `type` (crédito ou débito), `amountCents`, `firstAt`, `stepSeconds`, `count`, `merchantId` |
 | `javaClockOffsetSeconds` | Relógio do Java em relação ao do BI (`timestampUtc` do caso). Negativo: o BI está adiantado. |
 | `attempts[].pendingExpiresAt`, `ledgerEntryId`, `reversalLedgerEntryId` | Como no detalhe da tentativa. `PENDING_CONFIRMATION` com prazo vencido no relógio do Java sai como `EXPIRED`, como na API real. |
-| `faults.attempts`, `faults.balance`, `faults.statement` | Nulo ou `{kind, times}`. `kind`: `UNAVAILABLE` (503) ou `INVALID_BODY`. `times`: 1 falha só na primeira leitura; nulo falha sempre. |
+| `faults.attempts`, `faults.attemptList`, `faults.balance`, `faults.statement` | Nulo ou `{kind, times, seconds}`. `kind`: `UNAVAILABLE` (503), `INVALID_BODY` ou `SLOW`, que demora `seconds` de verdade e estoura o limite de 2 s do leitor. `seconds` só existe em `SLOW`. `times`: 1 falha só na primeira leitura; nulo falha sempre. `attempts` vale para detalhe e listagem; `attemptList`, só para a listagem. |
 | `faults.ledgerGrowth` | Nulo ou `{mode, entry}`. Um lançamento entra logo depois de uma leitura do extrato: `ONCE` uma vez, `ALWAYS` a cada leitura. |
 | `faults.reversal` | Nulo, `MISSING` (o estorno some do extrato) ou `DIVERGENT` (vem com outro valor) |
 
