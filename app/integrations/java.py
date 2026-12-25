@@ -6,7 +6,7 @@ from typing import Literal, Protocol
 from uuid import UUID
 
 from app.domain.limits import JavaFailure
-from app.domain.models import Candidate
+from app.domain.models import Candidate, Status
 from app.domain.rules import Decision
 
 PATH = "/carteiras/me/tentativas"
@@ -63,6 +63,17 @@ class JavaClient(Protocol):
     async def list_my_attempts(
         self, *, token: str, start: datetime, end: datetime, cursor: str | None, limit: int
     ) -> Authorized[Page]: ...
+
+    async def has_open_confirmation(
+        self,
+        *,
+        token: str,
+        category: Literal["alimentação", "refeição"],
+        start: datetime,
+        end: datetime,
+    ) -> Authorized[bool | None]:
+        """None quando as tentativas mais recentes não bastam para negar."""
+        ...
 
     async def get_my_balances(self, *, token: str) -> Authorized[tuple[WalletBalance, ...]]: ...
 
@@ -137,6 +148,26 @@ class FakeJavaClient:
             more = token_urlsafe(24)
             self._keys[more] = (subject, last.occurred_at, last.attempt_id)
         return Authorized(subject, Page(tuple(rows[:limit]), datetime.now(UTC), more))
+
+    async def has_open_confirmation(
+        self,
+        *,
+        token: str,
+        category: Literal["alimentação", "refeição"],
+        start: datetime,
+        end: datetime,
+    ) -> Authorized[bool | None]:
+        subject = self._authorize(token, PATH)
+        return Authorized(
+            subject,
+            any(
+                d.status == Status.PENDING_CONFIRMATION
+                and d.wallet_category == category
+                and d.occurred_at
+                and start <= d.occurred_at < end
+                for d in self.fixtures[subject]
+            ),
+        )
 
     async def get_my_balances(self, *, token: str) -> Authorized[tuple[WalletBalance, ...]]:
         subject = self._authorize(token, BALANCE_PATH)

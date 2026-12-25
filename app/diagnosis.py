@@ -376,6 +376,7 @@ async def diagnose(
         # Só frases fixas: o modelo trocaria a frase e perderia o prazo, o estorno ou o aviso
         # de que a compra não pode mais ser confirmada.
         and response.status not in FIXED_TEXT
+        and response.reason_code != Reason.PENDING_LIMIT_REACHED
         and response.outcome in (Outcome.EXPLAINED, Outcome.STATUS_ONLY)
     ):
         try:
