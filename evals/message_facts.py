@@ -1,6 +1,7 @@
 """Valores, datas e horas escritos numa mensagem. Só biblioteca padrão, sem importar o produto.
 
-Reconhece número em algarismos. Valor por extenso ("oitenta reais") não é reconhecido.
+Reconhece número em algarismos, inclusive "999,99" sem R$. Não reconhece valor por extenso
+("oitenta reais"). Inteiro sem R$ ("999") só é procurado na resposta de saldo.
 """
 
 from __future__ import annotations
@@ -13,7 +14,12 @@ from zoneinfo import ZoneInfo
 
 LOCAL = ZoneInfo("America/Sao_Paulo")
 _NUMBER = r"\d[\d.,]*\d|\d"
-_MONEY = re.compile(rf"R\$\s*(?P<a>{_NUMBER})|\b(?P<b>{_NUMBER})\s*(?:reais|real)\b", re.IGNORECASE)
+# "999,99" é valor mesmo sem R$: em português nenhum outro número da resposta tem esta forma.
+_MONEY = re.compile(
+    rf"R\$\s*(?P<a>{_NUMBER})|\b(?P<b>{_NUMBER})\s*(?:reais|real)\b"
+    r"|(?<![\d.,])(?P<c>\d[\d.]*,\d{2})(?![\d%]|,\d)",
+    re.IGNORECASE,
+)
 _BRL = re.compile(r"(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{2})?")
 _MONTHS = (
     "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro"
@@ -41,7 +47,7 @@ def cents(text: str) -> int | None:
 
 def amounts(text: str) -> list[int | None]:
     """Em centavos, na ordem do texto. None marca um valor escrito de forma ilegível."""
-    return [cents((m["a"] or m["b"]).rstrip(".,")) for m in _MONEY.finditer(text)]
+    return [cents((m["a"] or m["b"] or m["c"]).rstrip(".,")) for m in _MONEY.finditer(text)]
 
 
 def available_at_decision(text: str) -> int | None:
@@ -64,6 +70,24 @@ def dates(text: str) -> list[tuple[int, int, int | None]]:
             month = _MONTHS.index(m["lm"].lower()) + 1
             result.append((int(m["ld"]), month, int(m["ly"]) if m["ly"] else None))
     return result
+
+
+def spans(text: str) -> list[tuple[int, tuple[int, int, int | None]]]:
+    """Onde cada data começa, e a data."""
+    return [(m.start(), dates(m.group())[0]) for m in _DATE.finditer(text)]
+
+
+def mask(text: str) -> str:
+    """Sem acento nem maiúscula, com o mesmo comprimento: as posições valem para os dois."""
+    plain = (unicodedata.normalize("NFKD", ch)[0].lower()[:1] or " " for ch in text)
+    return "".join(plain)
+
+
+def loose_numbers(text: str) -> list[str]:
+    """Números que não são valor, data, hora nem contagem de movimento."""
+    for pattern in (_MONEY, _DATE, _TIME, _COUNT):
+        text = pattern.sub(" ", text)
+    return re.findall(r"\d+", re.sub(r"\b7 dias\b", " ", text))
 
 
 def times(text: str) -> list[tuple[int, int]]:

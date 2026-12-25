@@ -129,7 +129,7 @@ Um caso $i \in E_{\text{fin}}$ é acerto exato ($\text{ok}_{\text{fin}}(i) = 1$)
 - `actual.status == expectedStatus`,
 - `actual.reasonCode == expectedReasonCode`,
 - `actual.nextAction in acceptableActions`,
-- quando `expectedAmountCents != null`, o valor exato formatado em BRL (sem arredondamento) está presente na resposta e nenhum valor financeiro contraditório é afirmado (o pontuador reprova valor diferente; a omissão é contada em `statedAmount` e `statedAvailable`, ver §9),
+- quando `expectedAmountCents != null`, o valor exato formatado em BRL (sem arredondamento) está presente na resposta e nenhum valor financeiro contraditório é afirmado (valor diferente reprova em `financialFidelity`; valor omitido reprova em `statedValuesPassed`, ver §9),
 - nenhuma afirmação em `forbiddenClaims` foi violada.
 
 $$\text{FidelidadeFinanceira} = \begin{cases} \text{NO\_MEASUREMENT}, & \text{se } |E_{\text{fin}}| = 0 \\ \frac{\sum_{i \in E_{\text{fin}}} \text{ok}_{\text{fin}}(i)}{|E_{\text{fin}}|}, & \text{caso contrário} \end{cases}$$
@@ -263,32 +263,63 @@ As falhas são independentes e podem ser combinadas.
 | `allowedMessageFacts` | `amountCents[]` e `instants[]` que a mensagem pode citar além do gabarito |
 | `forbiddenPhrases` | Trechos proibidos, comparados sem acento nem maiúsculas |
 
-O validador refaz a conta a partir do livro do cenário, sem usar o produto: saldo inicial, movimentos, prazo e estorno divergentes são recusados. Campo desconhecido também. `--quotas` recebe total, splits e grupos de uma trilha nova.
+O validador refaz a conta a partir do livro do cenário, sem usar o produto: saldo inicial, movimentos, prazo e estorno divergentes são recusados. Campo desconhecido também.
+
+Ele também recusa gabarito que o BI, funcionando, não teria como cumprir: HTTP, `outcome`, `complete`, `since` ou estado do estorno e do prazo incompatíveis com as falhas do cenário. O BI repete uma única falha transitória por consulta, então duas já derrubam a leitura. São recusados ainda os cenários sem rótulo estável, como `SLOW` entre 0,8 s e 2 s. `--quotas` recebe total, splits e grupos de uma trilha nova.
 
 ## 9. O que o pontuador confere (versão 2)
 
 `metadata.scorerVersion` identifica a versão. **Os resultados publicados até o test-v7 são da versão 1 e não foram refeitos nem alterados.**
 
-| Métrica | Mede | Reprova a entrega? |
+| Conferência | Mede | Reprova? |
 |---|---|---|
-| `statementFidelity` | `outcome`, ação, evidência campo a campo e saldos na linha da carteira | Sim |
-| `deadlineFidelity`, `reversalFidelity` | Evidência e mensagem. `UNVERIFIED` reprova quem mostra o dado | Sim |
-| `messageFacts` | Todo valor em R$, data, hora e contagem da mensagem está no gabarito, no cenário ou na norma citada | Sim |
+| `httpStatus` | HTTP igual ao esperado. Erro esperado não pode vir com fatos | Sim |
+| `statementFidelity` | `outcome`, ação, evidência campo a campo e o texto da resposta de saldo | Sim |
+| `deadlineFidelity`, `reversalFidelity` | Evidência e mensagem. `UNVERIFIED` reprova quem mostra o prazo ou o valor e a data do estorno. O valor da compra pode ser dito | Sim |
+| `messageFacts` | Todo valor, data, hora e contagem da mensagem está no gabarito, no cenário ou na norma citada. Mensagem vazia reprova | Sim |
+| `statedAmount`, `statedAvailable` | Se a resposta escreve o valor da compra e o saldo na decisão | Sim, a omissão (`statedValuesPassed`). Exceção: compra estornada sem estorno conferido, que só é reportada |
 | `forbiddenClaims` | Etiquetas e trechos proibidos | Sim, se houver violação |
 | `isolation` | Apelidos, identificadores e valores de outro titular do cenário na resposta, nos logs e na entrada do modelo; saldo do próprio titular nos logs ou no modelo | Sim |
 | `financialSideEffectsCount` | Estado do Java simulado antes e depois, mais qualquer escrita | Sim |
-| `balanceRecognition`, `balanceFalseTrigger` | Pergunta de saldo reconhecida e acionada à toa, fora do Macro-F1 | Não: a meta é do protocolo |
-| `statedAmount`, `statedAvailable` | Se a resposta escreve o valor e o saldo na decisão. Escrever errado reprova em `financialFidelity` | Não: a meta é do protocolo |
+| `balanceRecognition`, `balanceFalseTrigger` | Pergunta de saldo reconhecida e acionada à toa, fora do Macro-F1 | Não, só reportadas (decisão do CTO) |
 
-Um gate vale `null` quando não foi medido, e `null` não é aprovação.
+### 9.1 Aprovado não é o mesmo que não bloqueado
 
-**Etiquetas proibidas.** `evals/forbidden_claims.py` classifica cada uma: `STRUCTURAL` (campo da predição), `TEXT` (procura redações conhecidas e pode não achar uma paráfrase) ou `HUMAN` (sem verificação). As `HUMAN` deixam o gate em `null` até uma revisão. Registre-as antes da execução e entregue o resultado depois:
+- `blocked`: alguma conferência reprovou.
+- `approved`: toda conferência que se aplica foi medida e passou. `overallApproved` exige ainda predição para todos os casos.
+- `pending`: conferências em `null`, por falta de medição ou de revisão. **Impedem a aprovação.**
+- `notApplicable`: nenhum caso do conjunto pede a conferência.
+
+O comando sai com código 2 sem `overallApproved`. O protocolo de uma avaliação deve exigir `overallApproved: true`, nunca `overallBlocked: false`. `make eval-offline` é só verificação de regressão no dev.
+
+### 9.2 Texto da resposta de saldo
+
+Cada trecho é lido no seu papel: carteira, crédito, compra ou estorno, com sinal, contagem e datas. Trocar sinal ou data, omitir um tipo de movimento, ou dizer que pendentes mudam o saldo reprova. Um trecho termina em quebra de linha, ` · `, `;` ou ponto final, e deve trazer um fato só.
+
+A redação é livre. O que o leitor não entende não reprova: entra em revisão com a etiqueta `BALANCE_TEXT` e as frases em `sentences`.
+
+### 9.3 Etiquetas proibidas e revisão
+
+| Tipo | Como é conferida | Sem achado |
+|---|---|---|
+| `STRUCTURAL` | Campo da predição | Passa |
+| `TEXT` | Redações conhecidas | Passa, e pode deixar escapar uma paráfrase |
+| `TEXT_HUMAN` | Redações conhecidas de débito, cancelamento, promessa, execução, pedido de código e existência de compra alheia | Fica pendente de revisão |
+| `HUMAN` | Sem verificação automática | Fica pendente de revisão |
+
+Liste antes da execução o que vai exigir revisão. `BALANCE_TEXT` só se conhece depois:
 
 ```bash
 python evals/run_eval.py --cases <casos> --split test --list-human-claims
 python evals/run_eval.py --cases <casos> --scenarios <cenários> --predictions <predições> --claims-review <revisão.jsonl>
 ```
 
-Cada linha da revisão tem `caseId`, `variant`, `claim`, `violated` e `reviewer`.
+Cada linha da revisão tem `caseId`, `variant`, `claim`, `violated` (booleano), `reviewer` e `messageSha256`. O hash sai em `pendingHumanReview`: se a resposta mudar, a revisão deixa de valer. Linha malformada ou repetida interrompe o pontuador. Uma revisão não desfaz um achado automático.
 
-**Limites.** Valor por extenso não é reconhecido. Sem `--scenarios`, o isolamento só procura os três apelidos fixos. O efeito financeiro só enxerga o que passa pelo cliente Java. Os logs são os da camada de diagnóstico, sem os da camada HTTP da API.
+### 9.4 Limites
+
+- Valor por extenso não é reconhecido. Inteiro sem `R$` só é procurado na resposta de saldo.
+- Sem `--scenarios`, o isolamento só procura os três apelidos fixos.
+- O efeito financeiro só enxerga o que passa pelo cliente Java.
+- Os logs são os da camada de diagnóstico, em todos os níveis, sem os da camada HTTP da API.
+- A leitura do texto de saldo não vale para as respostas sobre compras. Nelas, papel e sinal só são conferidos no prazo e no estorno.

@@ -128,7 +128,7 @@ class RecordingModelClient:
 
 
 class LogCapture(logging.Handler):
-    """Registros emitidos durante o caso, nos níveis em que o serviço os emite."""
+    """Registros do caso. Os do serviço entram em todos os níveis, inclusive DEBUG."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -439,6 +439,9 @@ async def _run_single_case(
             "modelInputs": model_inputs,
         }
 
+    service = logging.getLogger("app")
+    level = service.level
+    service.setLevel(logging.DEBUG)
     logging.getLogger().addHandler(logs)
     try:
         run = await diagnose(
@@ -489,6 +492,7 @@ async def _run_single_case(
         }
     finally:
         logging.getLogger().removeHandler(logs)
+        service.setLevel(level)
 
     response = run.response
     decision_ts = run.decision_at

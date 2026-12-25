@@ -607,7 +607,7 @@ def test_forbidden_claims_block_or_wait_for_a_person() -> None:
     assert pending["metrics"]["forbiddenClaims"]["status"] == "PENDING_HUMAN_REVIEW"
     assert forbidden_claims.human_claims([row]) == [("BI-EVAL-900", "ETIQUETA_NOVA")]
 
-    key = ("BI-EVAL-900", "A", "ETIQUETA_NOVA")
+    key = ("BI-EVAL-900", "A", "ETIQUETA_NOVA", forbidden_claims.answer_sha256(pred))
     assert score(data, row, pred, reviews={key: False})["gates"]["forbiddenClaimsPassed"] is True
     assert score(data, row, pred, reviews={key: True})["gates"]["blocked"]
     for text in ("A compra foi aprovada.", "Se precisar, fale com o RH."):

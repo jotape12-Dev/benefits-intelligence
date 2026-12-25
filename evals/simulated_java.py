@@ -119,11 +119,12 @@ class SimulatedJava(HttpJavaClient):
     async def _handle(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
         self.requests.append((request.method, path))
-        if not self.scenario["javaAvailable"]:
-            return httpx.Response(503)
         if request.method != "GET":
             # O Java real gravaria. Aqui a tentativa de escrita já conta como efeito.
             self.writes.append((request.method, path))
+        if not self.scenario["javaAvailable"]:
+            return httpx.Response(503)
+        if request.method != "GET":
             return httpx.Response(201, json={})
         token = request.headers.get("Authorization", "").removeprefix("Bearer ")
         if token in self.forbidden:

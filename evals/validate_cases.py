@@ -16,16 +16,22 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from evals.scenario_data import growth as ledger_growth  # noqa: E402
 from evals.scenario_data import (  # noqa: E402
     ATTEMPT_V2_FIELDS,
     SCENARIO_V2_FIELDS,
     declared_ledger,
     final_balance,
     final_ledger,
-    growth,
+    altered_reversal,
+    fits,
     instant,
     movements,
+    never_settles,
     newest_first,
+    reversal_readable,
+    PAGE,
+    READABLE,
     signed,
     wallets_of,
 )
@@ -34,6 +40,9 @@ SP_TZ = ZoneInfo("America/Sao_Paulo")
 CONFIRMATION_WINDOW_SECONDS = 300
 # Limite de cada chamada do leitor do BI ao Java (app/integrations/java_http.py).
 READ_TIMEOUT_SECONDS = 2.0
+SAFE_SLOW_SECONDS = 0.8
+# Janela da pergunta de saldo (D28).
+WINDOW_DAYS = 7
 
 EXPECTED_TOTAL = 80
 EXPECTED_SPLITS = {"dev": 30, "test": 50}
@@ -473,7 +482,7 @@ def _ledger_errors(sc: dict) -> list[str]:
     wallets = {w["walletId"]: w for w in sc.get("wallets") or []}
     if len(wallets) != len(sc.get("wallets") or []):
         errors.append("walletId repetido.")
-    late = growth(sc)
+    late = ledger_growth(sc)
     entries = declared_ledger(sc) + ([late["entry"]] if late else [])
     by_id = {e["entryId"]: e for e in entries}
     if len(by_id) != len(entries):
@@ -547,26 +556,78 @@ def _projected_expiry(attempt: dict, case: dict, sc: dict) -> bool:
     )
 
 
-def _persistent_fault(sc: dict) -> bool:
-    """Falha que derruba a leitura. O BI repete uma vez a transitória e nunca o corpo inválido."""
-    faults = sc.get("faults") or {}
-    for name in ("attempts", "attemptList", "balance", "statement"):
-        fault = faults.get(name)
+def _failing(sc: dict, *names: str) -> bool:
+    """As leituras `names`, feitas na mesma consulta, falham? O BI repete uma única transitória."""
+    transient = 0
+    for name in names:
+        fault = (sc.get("faults") or {}).get(name)
         if not fault or (fault["kind"] == "SLOW" and fault["seconds"] < READ_TIMEOUT_SECONDS):
             continue
-        if fault["kind"] == "INVALID_BODY" or fault["times"] is None or fault["times"] > 1:
+        if fault["kind"] == "INVALID_BODY" or fault["times"] is None:
             return True
-    return False
+        transient += fault["times"]
+    return transient > 1
+
+
+def _balance_label_errors(case: dict, sc: dict) -> list[str]:
+    """O gabarito de saldo precisa ser um que o BI, funcionando, consegue cumprir."""
+    http, outcome = case["expectedHttpStatus"], case["expectedOutcome"]
+    gold = case.get("expectedStatement")
+    if http not in (200, 503):
+        return []
+    if (sc.get("faults") or {}).get("balance") and never_settles(sc) and len(_own_entries(sc)) >= PAGE:
+        # O total muda entre as páginas e o BI desiste antes de ler o saldo.
+        return ["faults.balance com livro longo que muda sempre não tem rótulo estável."]
+    fails = not sc["javaAvailable"] or _failing(sc, "balance", "statement")
+    if fails is not (http == 503):
+        return [f"com estas falhas a resposta é HTTP {503 if fails else 200}, não {http}."]
+    if fails:
+        return ["HTTP 503 não tem expectedStatement."] if gold else []
+    day = instant(case["timestampUtc"]).astimezone(SP_TZ).date() - timedelta(days=WINDOW_DAYS)
+    since = datetime.combine(day, datetime.min.time(), SP_TZ)
+    if gold and instant(gold["since"]) != since:
+        return [f"expectedStatement.since deve ser {since.isoformat()}: {WINDOW_DAYS} dias antes."]
+    whole = fits(sc, since)
+    if altered_reversal(sc) and len(_own_entries(sc)) > READABLE:
+        return ["faults.reversal com livro acima do limite de leitura não tem rótulo estável."]
+    if not wallets_of(sc, sc["callerAlias"]):
+        reason = "titular sem carteira"
+    elif never_settles(sc) or altered_reversal(sc):
+        reason = "a conta não fecha"
+    else:
+        errors = [] if gold else ["a conta fecha: falta expectedStatement."]
+        if gold and gold["complete"] is not whole:
+            errors.append(f"expectedStatement.complete deve ser {whole}.")
+        wanted = "EXPLAINED" if whole else "INSUFFICIENT_EVIDENCE"
+        return errors + ([f"expectedOutcome deve ser {wanted}."] if outcome != wanted else [])
+    errors = [f"{reason}: não há expectedStatement."] if gold else []
+    if outcome != "INSUFFICIENT_EVIDENCE":
+        errors.append(f"{reason}: expectedOutcome deve ser INSUFFICIENT_EVIDENCE.")
+    return errors
+
+
+def _own_entries(sc: dict) -> list[dict]:
+    mine = {w["walletId"] for w in wallets_of(sc, sc["callerAlias"])}
+    return [e for e in final_ledger(sc) if e["walletId"] in mine]
+
+
+def _slow_errors(sc: dict) -> list[str]:
+    """Demora que não estoura uma chamada, mas somada estoura a consulta, não tem rótulo estável."""
+    return [
+        f"faults.{name}: SLOW deve ter até {SAFE_SLOW_SECONDS} s ou pelo menos {READ_TIMEOUT_SECONDS} s."
+        for name, fault in (sc.get("faults") or {}).items()
+        if isinstance(fault, dict)
+        and fault.get("kind") == "SLOW"
+        and SAFE_SLOW_SECONDS < fault["seconds"] < READ_TIMEOUT_SECONDS
+    ]
 
 
 def _gold_against_scenario(case: dict, sc: dict) -> list[str]:
     """Refaz a conta do gabarito a partir do livro do cenário, sem usar o produto."""
     errors: list[str] = []
     caller = sc["callerAlias"]
-    late = growth(sc)
+    errors += _slow_errors(sc)
     if gold := case.get("expectedStatement"):
-        if late and late["mode"] == "ALWAYS":
-            errors.append("livro que muda sempre nunca fecha: não há expectedStatement.")
         since = instant(gold["since"])
         mine = {w["walletId"]: w for w in wallets_of(sc, caller)}
         if {w["walletId"] for w in gold["wallets"]} != mine.keys():
@@ -602,14 +663,27 @@ def _gold_against_scenario(case: dict, sc: dict) -> list[str]:
             errors.append("expectedDeadline.expiresAt diverge de pendingExpiresAt.")
         elif case["expectedStatus"] == "EXPIRED" and instant(expires) > _java_now(case, sc):
             errors.append("vencida com prazo no futuro é UNVERIFIED.")
+    if deadline and deadline["state"] == "UNVERIFIED" and expires:
+        # Pendente vencida já chega do Java como EXPIRED. Só vencida com prazo futuro é incoerente.
+        if case["expectedStatus"] != "EXPIRED" or instant(expires) <= _java_now(case, sc):
+            errors.append("o prazo é conferível: expectedDeadline deve ser VERIFIED.")
     linked = target.get("reversalLedgerEntryId")
     if linked and not reversal:
         errors.append("a tentativa tem reversalLedgerEntryId e o caso não tem expectedReversal.")
+    if reversal:
+        readable = (
+            linked is not None
+            and target.get("ledgerEntryId") is not None
+            and not altered_reversal(sc)
+            and not _failing(sc, "attempts", "statement")
+            and reversal_readable(sc, linked)
+        )
+        if readable is not (reversal["state"] == "VERIFIED"):
+            wanted = "VERIFIED" if readable else "UNVERIFIED"
+            errors.append(f"expectedReversal deve ser {wanted} neste cenário.")
     if reversal and reversal["state"] == "VERIFIED":
         entry = next((e for e in final_ledger(sc) if e["entryId"] == linked), None)
-        if (sc.get("faults") or {}).get("reversal"):
-            errors.append("com faults.reversal o estorno é UNVERIFIED.")
-        elif (
+        if (
             entry is None
             or entry["amountCents"] != reversal["amountCents"]
             or instant(entry["occurredAt"]) != instant(reversal["occurredAt"])
@@ -824,11 +898,6 @@ def validate_case_against_scenario(case: dict, sc: dict) -> list[str]:
     elif http == 429:
         if not rl:
             errors.append(f"{cid} ({sc_name}): expectedHttpStatus=429 exige rateLimitExceeded=true.")
-    elif http == 503:
-        if java_ok and not _persistent_fault(sc):
-            errors.append(
-                f"{cid} ({sc_name}): expectedHttpStatus=503 exige javaAvailable=false ou falha de leitura."
-            )
     elif http == 404:
         if auth != "VALID_COLABORADOR" or not java_ok or rl:
             errors.append(f"{cid} ({sc_name}): expectedHttpStatus=404 exige auth válida, javaAvailable=true e rateLimitExceeded=false.")
@@ -855,6 +924,28 @@ def validate_case_against_scenario(case: dict, sc: dict) -> list[str]:
 
     if has_ref and exp_aid is None:
         errors.append(f"{cid} ({sc_name}): input.hasExplicitAttemptRef=true mas scenario.explicitAttemptId é null.")
+
+    # O gabarito precisa ser cumprível com as falhas do cenário.
+    if http in (200, 503) and auth == "VALID_COLABORADOR" and not rl:
+        try:
+            if case.get("expectedBalanceQuestion") is True:
+                found = _balance_label_errors(case, sc)
+            else:
+                # Com a compra escolhida, a listagem só serve ao limite de pendências.
+                reads = ("attempts",) if exp_aid else ("attempts", "attemptList")
+                fails = not java_ok or _failing(sc, *reads)
+                wanted = 503 if fails else 200
+                found = (
+                    [
+                        f"expectedHttpStatus={http} incompatível com o cenário, que dá {wanted}: "
+                        "expectedHttpStatus=503 exige javaAvailable=false ou falha de leitura."
+                    ]
+                    if http != wanted
+                    else []
+                )
+        except (KeyError, TypeError, ValueError, AttributeError) as exc:
+            found = [f"gabarito malformado ({type(exc).__name__}: {exc})."]
+        errors.extend(f"{cid} ({sc_name}): {e}" for e in found)
 
     if http != 200:
         return errors

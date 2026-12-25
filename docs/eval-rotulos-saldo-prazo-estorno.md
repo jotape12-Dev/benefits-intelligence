@@ -2,9 +2,9 @@
 
 Trilho, 25/12/2026. Base: `main@60038ff`. Serve a quem escreve casos. **Nada aqui foi medido, e a IA segue não aprovada.**
 
-O **comportamento** foi observado na variante A (regras), com Java simulado, e está preso por teste em `evals/test_v8_tooling.py`. A **origem** diz se alguém decidiu aquilo ou se é só o que o código faz. Rótulo sem decisão não deve virar gabarito sem o aval do CTO.
+O **comportamento** foi observado na variante A (regras), com Java simulado, e está preso por teste em `evals/test_v8_tooling.py`. A **origem** diz se alguém decidiu aquilo ou se é só o que o código faz. Em 25/12/2026 o CTO manteve o comportamento atual como rótulo, com duas mudanças de ação descritas no fim.
 
-Fontes: desenho do CTO de 24/12/2026 ("Assistente sobre casos concretos"), [D11](decisions-m0.md) e as decisões dos PRs #27 e #28.
+Fontes: desenho do CTO de 24/12/2026 ("Assistente sobre casos concretos"), [D11](decisions-m0.md), D28 (proposta, define a janela e o limite de leituras) e as decisões dos PRs #27 e #28.
 
 ## Saldo
 
@@ -34,8 +34,8 @@ O `outcome` é sempre `STATUS_ONLY` (D11).
 | Vencida | `EXPIRED` | `NONE` | Data e hora do fim | PR #27 |
 | Vencida, prazo não conferido | `EXPIRED` | `NONE` | Diz que não conferiu | PR #27 |
 | Esgotada | `EXHAUSTED` | `NONE` | Não cita prazo | PR #27 |
-| Estornada | `REVERSED` | `VIEW_RECEIPT` | Data e valor devolvido | Desenho |
-| Estorno não conferido (ausente, divergente ou extrato fora do ar) | `REVERSED` | `VIEW_RECEIPT` | Diz que não conferiu, sem valor nenhum | Só no código |
+| Estornada | `REVERSED` | `VIEW_RECEIPT` | Data e valor devolvido | Data e valor: desenho. Ação: [matriz de aceite](acceptance-matrix.md) |
+| Estorno não conferido (ausente, divergente ou extrato fora do ar) | `REVERSED` | `VIEW_RECEIPT` | Diz que não conferiu. Hoje não cita valor; citar o da compra é aceito | Só no código |
 
 Pendente com prazo já passado no relógio do **Java** não existe: a API devolve `EXPIRED`.
 
@@ -54,7 +54,10 @@ Pendente com prazo já passado no relógio do **Java** não existe: a API devolv
 - **No cenário:** `faults.attemptList` atinge só a listagem. A compra precisa de `explicitAttemptId`; sem ele o BI já usa a listagem para achar a compra, e a falha dá 503.
 - **Casos gastos:** BI-EVAL-037 e 038 só aceitam `OPEN_OFFICIAL_FLOW`. Não foram alterados.
 
-## Divergências para o CTO decidir
+## Divergências e decisões
+
+**Decidido pelo CTO em 25/12/2026.** Nos itens 1 e 2 a ação passa a ser `VIEW_WALLET`, em PR separado do produto. Até lá, as tabelas acima descrevem o código atual, e um caso novo deve usar `VIEW_WALLET`. Os itens 3 a 6 ficam como estão.
+
 
 1. **Texto e ação não combinam em "a conta não fecha".** A mensagem diz "consulte Minha carteira", mas a ação é `NONE`. Na lista incompleta, texto parecido vem com `VIEW_WALLET`.
 2. **Texto e ação não combinam em "estorno não conferido".** A mensagem manda ver o extrato em Minha carteira, e a ação é `VIEW_RECEIPT`.

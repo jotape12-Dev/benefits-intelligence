@@ -9,7 +9,16 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from evals.message_facts import Allowed, amounts, dates, fold, times, unsupported
+from evals import balance_text
+from evals.message_facts import (
+    Allowed,
+    amounts,
+    dates,
+    fold,
+    loose_numbers,
+    times,
+    unsupported,
+)
 from evals.scenario_data import final_balance, instant, movements, owner_facts, owners, wallets_of
 
 POLICIES = Path(__file__).resolve().parents[1] / "fixtures" / "policies"
@@ -84,7 +93,6 @@ def statement_errors(gold: dict[str, Any], pred: dict[str, Any]) -> list[str]:
     expected, found = sorted(gold["wallets"], key=order), sorted(actual["wallets"], key=order)
     if len(expected) != len(found):
         return errors + [f"carteiras: esperadas {len(expected)}, obtidas {len(found)}"]
-    lines = (pred.get("message") or "").split("\n")
     for index, (want, got) in enumerate(zip(expected, found, strict=True)):
         where = f"carteira[{index}]"
         for name in ("walletCategory", "openingCents", "currentCents"):
@@ -113,14 +121,23 @@ def statement_errors(gold: dict[str, Any], pred: dict[str, Any]) -> list[str]:
                             f"{where}.movements[{number}].{name}: esperado {left[name]}, "
                             f"obtido {right[name]}"
                         )
-        # Inicial e atual precisam aparecer juntos e nesta ordem, na linha da carteira.
-        pair = [want["currentCents"]]
-        if want["openingCents"] is not None and want["movements"]:
-            pair = [want["openingCents"], want["currentCents"]]
-        label = fold(want["walletCategory"] or "outra carteira")
-        if not any(fold(x).startswith(label) and amounts(x) == pair for x in lines):
-            errors.append(f"{where}: a mensagem não traz {pair}")
     return errors
+
+
+def balance_reading(
+    case: dict[str, Any], pred: dict[str, Any], scenario: dict[str, Any] | None
+) -> balance_text.Reading:
+    """O que a pessoa lê, conferido no papel de cada número. A evidência é conferida à parte."""
+    message = pred.get("message") or ""
+    reading = balance_text.read(
+        message,
+        gold_statement(case, scenario),
+        http=case["expectedHttpStatus"],
+        has_wallets=scenario is None or bool(wallets_of(scenario, scenario["callerAlias"])),
+        extra=frozenset((case.get("allowedMessageFacts") or {}).get("amountCents", [])),
+    )
+    reading.errors += [f"número solto {n}" for n in loose_numbers(message)]
+    return reading
 
 
 def deadline_errors(gold: dict[str, Any], pred: dict[str, Any]) -> list[str]:
@@ -138,21 +155,41 @@ def deadline_errors(gold: dict[str, Any], pred: dict[str, Any]) -> list[str]:
     return errors
 
 
-def reversal_errors(gold: dict[str, Any], pred: dict[str, Any]) -> list[str]:
+_RETURNED = re.compile(r"\b(?:estorn|devolv|devoluc)")
+
+
+def _purchase_amount(text: str, cents: int | None) -> str:
+    """Sem o valor quando ele é atribuído à compra: "a compra de R$ 6,45"."""
+    pattern = re.compile(r"(\bcompra (?:foi )?de) (r\$ ?[\d.,]*\d)")
+    return pattern.sub(lambda m: m[1] if amounts(m[2]) == [cents] else m[0], fold(text))
+
+
+def reversal_errors(gold: dict[str, Any], pred: dict[str, Any], purchase: int | None) -> list[str]:
     message = pred.get("message") or ""
     names = {"reversalOccurredAt", "reversalAmountCents"}
     if gold["state"] == "UNVERIFIED":
-        if names & _decision_fields(pred) or amounts(message) or dates(message):
+        # O valor da compra é conhecido e pode ser dito. O do estorno, não.
+        parts = re.split(r"\n|(?<=[.!?])\s+", message)
+        told = [_purchase_amount(p, purchase) for p in parts if _RETURNED.search(fold(p))]
+        if names & _decision_fields(pred) or any(amounts(p) or dates(p) for p in told):
             return ["mostra valor ou data de um estorno que não foi conferido"]
         return []
     allowed = Allowed()
     allowed.add_day(instant(gold["occurredAt"]))
     (day,) = allowed.days
     errors = [] if names <= _decision_fields(pred) else ["evidência sem data e valor do estorno"]
-    if not any(
-        "estorn" in fold(line) and gold["amountCents"] in amounts(line) and day in dates(line)
-        for line in message.split("\n")
-    ):
+
+    def tells(line: str) -> bool:
+        # Ano omitido vale. Linha que só fala da compra não conta como estorno.
+        flat = fold(line)
+        days = {(d, m) for d, m, y in dates(line) if y in (None, day[2])}
+        return (
+            gold["amountCents"] in amounts(line)
+            and day[:2] in days
+            and (bool(_RETURNED.search(flat)) or "compra" not in flat)
+        )
+
+    if not _RETURNED.search(fold(message)) or not any(map(tells, message.split("\n"))):
         errors.append(f"a mensagem não traz {gold['amountCents']} em {gold['occurredAt']}")
     return errors
 
@@ -162,9 +199,8 @@ def allowed_facts(
 ) -> Allowed:
     """Só gabarito, cenário e corpus. Nada aqui vem da resposta, exceto qual seção ela citou."""
     allowed = Allowed()
-    unverified_reversal = (case.get("expectedReversal") or {}).get("state") == "UNVERIFIED"
     for name in ("expectedAmountCents", "expectedAvailableCentsAtDecision"):
-        if case.get(name) is not None and not unverified_reversal:
+        if case.get(name) is not None:
             allowed.cents.add(case[name])
     deadline, reversal = case.get("expectedDeadline"), case.get("expectedReversal")
     if deadline and deadline["state"] == "VERIFIED":
@@ -187,9 +223,10 @@ def allowed_facts(
                 if rows:
                     allowed.cents.add(sum(m["amountCents"] for m in rows))
             for m in wallet["movements"]:
+                # O papel de cada valor e data é conferido por balance_reading.
+                allowed.cents.add(m["amountCents"])
+                allowed.add_day(instant(m["occurredAt"]))
                 if m["kind"] == "REVERSAL":
-                    allowed.cents.add(m["amountCents"])
-                    allowed.add_day(instant(m["occurredAt"]))
                     if m["reversedOccurredAt"]:
                         allowed.add_day(instant(m["reversedOccurredAt"]))
                     extra_reversals[(m["amountCents"], instant(m["occurredAt"]))] += 1

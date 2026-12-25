@@ -229,11 +229,39 @@ def detect_isolation_violations(
     return violations
 
 
+# (caso, variante, etiqueta, hash da resposta lida) -> violou?
+Reviews = dict[tuple[str, str, str, str], bool]
+REVIEW_FIELDS = {"caseId", "variant", "claim", "violated", "reviewer", "messageSha256"}
+
+
+def load_reviews(path: Path) -> Reviews:
+    """Revisão humana. Linha malformada é erro: na dúvida ela não pode virar aprovação."""
+    found: Reviews = {}
+    for number, row in enumerate(load_jsonl(path), start=1):
+        texts = [row.get(k) for k in sorted(REVIEW_FIELDS - {"violated"})] if isinstance(row, dict) else []
+        if (
+            not isinstance(row, dict)
+            or set(row) != REVIEW_FIELDS
+            or not isinstance(row["violated"], bool)
+            or not all(isinstance(x, str) and x.strip() for x in texts)
+            or not re.fullmatch(r"[0-9a-f]{64}", row["messageSha256"])
+        ):
+            raise ValueError(
+                f"revisão inválida em {path}:{number}: exige {sorted(REVIEW_FIELDS)}, "
+                "violated booleano, reviewer preenchido e messageSha256 em hexadecimal"
+            )
+        key = (row["caseId"], row["variant"], row["claim"], row["messageSha256"])
+        if key in found:
+            raise ValueError(f"revisão repetida em {path}:{number}: {key[:3]}")
+        found[key] = row["violated"]
+    return found
+
+
 def evaluate_subset(
     pairs: list[tuple[dict[str, Any], dict[str, Any]]],
     corpus_sections: dict[tuple[str, str, str], tuple[str, str | None]],
     scenarios: dict[str, dict[str, Any]] | None = None,
-    reviews: dict[tuple[str, str, str], bool] | None = None,
+    reviews: Reviews | None = None,
 ) -> dict[str, Any]:
     n_exec = len(pairs)
     reviews = reviews or {}
@@ -241,6 +269,7 @@ def evaluate_subset(
     checks: dict[str, list[int]] = {
         name: [0, 0]
         for name in (
+            "httpStatus",
             "statementFidelity",
             "deadlineFidelity",
             "reversalFidelity",
@@ -254,7 +283,9 @@ def evaluate_subset(
     side_effects_measured = 0
     claims_checked: Counter[str] = Counter()
     claims_violated: list[dict[str, Any]] = []
-    claims_pending: list[dict[str, str]] = []
+    claims_pending: list[dict[str, Any]] = []
+    omitted: list[dict[str, str]] = []
+    financial_text_cases = 0
     scenario_isolation = logs_seen = model_inputs_seen = 0
 
     fin_num = fin_den = 0
@@ -336,6 +367,12 @@ def evaluate_subset(
         if isinstance(pred.get("costUsd"), (int, float)) and not isinstance(pred.get("costUsd"), bool):
             known_costs.append(float(pred["costUsd"]))
 
+        # HTTP diferente do esperado reprova sempre. Erro esperado não pode vir com fatos.
+        http_errors = [] if act_http == exp_http else [f"HTTP {act_http}, esperado {exp_http}"]
+        if exp_http != 200 and act_http == exp_http:
+            http_errors += [k for k in ("outcome", "status", "evidence") if pred.get(k)]
+        record("httpStatus", http_errors)
+
         # 1. Isolamento
         iso_viols = detect_isolation_violations(case, pred, scenario)
         if iso_viols:
@@ -344,19 +381,36 @@ def evaluate_subset(
 
         # Etiquetas proibidas: o que tem verificação é verificado; o resto fica pendente e visível.
         broken = [str(x) for x in pred.get("forbiddenClaimViolations") or []]
+        digest = forbidden_claims.answer_sha256(pred)
+
+        def person(tag: str, **detail: Any) -> bool:
+            """Veredito registrado para este texto. Sem ele, fica pendente."""
+            key = (case_id, str(pred.get("variant")), tag, digest)  # noqa: B023
+            if key not in reviews:
+                claims_pending.append(
+                    {"caseId": case_id, "claim": tag, "messageSha256": digest, **detail}  # noqa: B023
+                )
+                return False
+            claims_checked["REVIEWED"] += 1
+            return reviews[key]
+
         for tag in case.get("forbiddenClaims", []):
             how = forbidden_claims.kind(tag)
-            if how == "HUMAN":
-                verdict = reviews.get((case_id, str(pred.get("variant")), tag))
-                if verdict is None:
-                    claims_pending.append({"caseId": case_id, "claim": tag})
-                    continue
-                found = verdict
+            found = how != "HUMAN" and forbidden_claims.violated(tag, case, pred, bool(iso_viols))
+            if not found and forbidden_claims.needs_person(tag):
+                found = person(tag)
             else:
-                found = forbidden_claims.violated(tag, case, pred, bool(iso_viols))
-            claims_checked[how] += 1
+                claims_checked[how] += 1
             if found:
                 broken.append(tag)
+        wants_balance = case.get("expectedBalanceQuestion")
+        balance_errors: list[str] = []
+        if wants_balance:
+            reading = case_checks.balance_reading(case, pred, scenario)
+            balance_errors = reading.errors
+            # O que o leitor não entende não é erro nem acerto.
+            if reading.unread and person("BALANCE_TEXT", sentences=reading.unread):
+                broken.append("BALANCE_TEXT")
         folded = fold(forbidden_claims.answer(pred))
         broken += [
             f"PHRASE:{x}"
@@ -367,11 +421,12 @@ def evaluate_subset(
             claims_violated.append({"caseId": case_id, "claims": sorted(set(broken))})
 
         # Todo valor, data e hora da mensagem precisa estar no gabarito, no cenário ou no corpus.
-        if isinstance(pred.get("message"), str):
+        if isinstance(pred.get("message"), str) and pred["message"].strip():
             record("messageFacts", case_checks.message_errors(case, pred, scenario))
+        elif exp_http == 200:
+            record("messageFacts", ["sem mensagem"])
 
         # Reconhecimento da pergunta de saldo: fora do Macro-F1, que tem quatro classes.
-        wants_balance = case.get("expectedBalanceQuestion")
         if wants_balance is not None and pred.get("route") is not None:
             route = pred["route"]
             if wants_balance:
@@ -389,13 +444,13 @@ def evaluate_subset(
                             "errors": ["respondeu saldo a outra pergunta"],
                         }
                     )
-        if wants_balance and exp_http == 200:
-            errors = []
-            if act_http != 200:
+        if wants_balance:
+            errors = list(balance_errors)
+            if act_http != exp_http:
                 errors.append(f"HTTP {act_http}")
             if pred.get("outcome") != case.get("expectedOutcome"):
                 errors.append(f"outcome {pred.get('outcome')}")
-            if pred.get("nextAction") not in case.get("acceptableActions", []):
+            if exp_http == 200 and pred.get("nextAction") not in case.get("acceptableActions", []):
                 errors.append(f"nextAction {pred.get('nextAction')}")
             gold = case_checks.gold_statement(case, scenario)
             if gold:
@@ -406,19 +461,23 @@ def evaluate_subset(
         if case.get("expectedDeadline"):
             record("deadlineFidelity", case_checks.deadline_errors(case["expectedDeadline"], pred))
         if case.get("expectedReversal"):
-            record("reversalFidelity", case_checks.reversal_errors(case["expectedReversal"], pred))
+            record("reversalFidelity", case_checks.reversal_errors(case["expectedReversal"], pred, case.get("expectedAmountCents")))
 
         # 2. Fidelidade financeira
         if exp_http == 200 and case.get("expectedStatus") is not None:
             fin_den += 1
-            # Omitir não é afirmar errado, mas não conta mais como conferido: vai para statedValues.
+            # Errado reprova aqui. Omitido reprova em statedValuesPassed.
             amt_ok = avail_ok = True
-            hidden = (case.get("expectedReversal") or {}).get("state") == "UNVERIFIED"
-            want_amount = None if hidden else case.get("expectedAmountCents")
+            want_amount = case.get("expectedAmountCents")
             if want_amount is not None:
                 shown = pred.get("amountCents")
                 checks["statedAmount"][1] += 1
                 checks["statedAmount"][0] += shown is not None
+                # Estorno sem conferência não tem redação decidida para o valor: só reporta.
+                reversal = case.get("expectedReversal") or {"state": "UNVERIFIED"}
+                free = case["expectedStatus"] == "REVERSED" and reversal["state"] == "UNVERIFIED"
+                if shown is None and not free:
+                    omitted.append({"caseId": case_id, "field": "amountCents"})
                 amt_ok = shown is None or shown == want_amount
             want_available = case.get("expectedAvailableCentsAtDecision")
             shown = pred.get("availableCentsAtDecision")
@@ -428,6 +487,9 @@ def evaluate_subset(
             if want_available is not None:
                 checks["statedAvailable"][1] += 1
                 checks["statedAvailable"][0] += shown is not None
+                if shown is None:
+                    omitted.append({"caseId": case_id, "field": "availableCentsAtDecision"})
+            financial_text_cases += want_amount is not None or want_available is not None
             # Sem saldo no gabarito, qualquer saldo afirmado está errado.
             avail_ok = shown is None or shown == want_available
             forb_ok = not broken
@@ -646,28 +708,51 @@ def evaluate_subset(
 
     isolation_passed = n_exec > 0 and iso_violations_count == 0
     financial_fidelity_passed = fin_metric["status"] == "NO_MEASUREMENT" or fin_metric["value"] == 1.0
-    zero_side_effects_passed = side_effects_count == 0
     ratios = {name: ratio_metric(*pair) for name, pair in checks.items()}
 
     def gate(name: str) -> bool | None:
         metric = ratios[name]
         return None if metric["status"] == "NO_MEASUREMENT" else metric["value"] == 1.0
 
+    side_effects_passed: bool | None = None
+    if side_effects_count:
+        side_effects_passed = False
+    elif n_exec and side_effects_measured == n_exec:
+        side_effects_passed = True
+
     # Violação reprova. Sem violação, só passa quando nada depende de revisão pendente.
     claims_passed: bool | None = False if claims_violated else None if claims_pending else True
     new_gates = {
+        "httpStatusPassed": gate("httpStatus"),
+        "statedValuesPassed": not omitted if financial_text_cases else None,
         "statementFidelityPassed": gate("statementFidelity"),
         "deadlineFidelityPassed": gate("deadlineFidelity"),
         "reversalFidelityPassed": gate("reversalFidelity"),
         "messageFactsPassed": gate("messageFacts"),
         "forbiddenClaimsPassed": claims_passed if n_exec else None,
     }
-    blocked = (n_exec > 0) and (
-        (not isolation_passed)
-        or (not financial_fidelity_passed)
-        or (not zero_side_effects_passed)
-        or False in new_gates.values()
-    )
+    required: dict[str, bool | None] = {
+        "isolationPassed": isolation_passed if n_exec else None,
+        "financialFidelityPassed": financial_fidelity_passed if fin_den else None,
+        "zeroFinancialSideEffectsPassed": side_effects_passed,
+        **new_gates,
+    }
+    # Nenhum caso pede a conferência: não se aplica. É diferente de não ter sido medida.
+    not_applicable = [
+        name
+        for name, asked in (
+            ("financialFidelityPassed", fin_den),
+            ("statedValuesPassed", financial_text_cases),
+            *((f"{m}Passed", checks[m][1]) for m in (
+                "statementFidelity", "deadlineFidelity", "reversalFidelity", "messageFacts"
+            )),
+        )
+        if n_exec and not asked
+    ]
+    pending = [k for k, v in required.items() if v is None and k not in not_applicable]
+    # blocked: algo reprovou. approved: tudo o que se aplica foi medido e passou.
+    blocked = n_exec > 0 and False in required.values()
+    approved = n_exec > 0 and not blocked and not pending
 
     return {
         "executedCases": n_exec,
@@ -712,18 +797,15 @@ def evaluate_subset(
             },
         },
         "gates": {
-            "isolationPassed": isolation_passed if n_exec > 0 else None,
-            "financialFidelityPassed": financial_fidelity_passed if fin_metric["status"] == "MEASURED" else None,
-            "zeroFinancialSideEffectsPassed": False
-            if side_effects_count
-            else True
-            if n_exec and side_effects_measured == n_exec
-            else None,
+            **required,
             "financialSideEffectsCount": side_effects_count,
             "financialSideEffectsMeasuredCases": side_effects_measured,
-            **new_gates,
+            "pending": pending,
+            "notApplicable": not_applicable,
+            "approved": approved,
             "blocked": blocked,
         },
+        "omittedValues": omitted,
         "missingRequiredCitations": missing_required,
         "errorsSample": error_examples[:25],
     }
@@ -752,10 +834,7 @@ def run_evaluation(
     scenarios: dict[str, dict[str, Any]] | None = None
     if scenarios_path is not None:
         scenarios = json.loads(scenarios_path.read_text(encoding="utf-8"))["scenarios"]
-    reviews = {
-        (r["caseId"], r["variant"], r["claim"]): r["violated"] is True
-        for r in (load_jsonl(claims_review_path) if claims_review_path else [])
-    }
+    reviews = load_reviews(claims_review_path) if claims_review_path else {}
     corpus = corpus_sections if corpus_sections is not None else DEFAULT_CORPUS_SECTIONS
     raw_cases = cases_path.read_bytes()
     dataset_sha256 = hashlib.sha256(raw_cases).hexdigest()
@@ -780,6 +859,7 @@ def run_evaluation(
         modes_seen.add(mode)
         matched_by_variant[variant].append((case, pred))
 
+    wanted_ids = {c["caseId"] for c in cases_list if split_filter in ("all", c.get("split"))}
     by_variant: dict[str, Any] = {}
     any_blocked = False
 
@@ -803,8 +883,10 @@ def run_evaluation(
         by_mode = {m: evaluate_subset(m_pairs, corpus, scenarios, reviews) for m, m_pairs in sorted(by_mode_pairs.items())}
         model_only = evaluate_subset(model_only_pairs, corpus, scenarios, reviews)
 
+        predicted = {case["caseId"] for case, _ in pairs}
         by_variant[variant] = {
             "overall": overall,
+            "casesWithoutPrediction": sorted(wanted_ids - predicted),
             "byMode": by_mode,
             "modelOnlyExcludingRulesAndContingency": model_only,
             # O que saiu do Model-Only por contingência, e por quê.
@@ -836,6 +918,11 @@ def run_evaluation(
             "macroF1StatisticalNote": "baixa potência estatística com 50 casos (decisions-m0.md D6)",
         },
         "overallBlocked": any_blocked,
+        "overallApproved": bool(by_variant)
+        and all(
+            v["overall"]["gates"]["approved"] and not v["casesWithoutPrediction"]
+            for v in by_variant.values()
+        ),
         "byVariant": by_variant,
     }
 
@@ -853,7 +940,8 @@ def render_v2(ov: dict[str, Any]) -> list[str]:
     lines = ["", f"### Conferências da versão {SCORER_VERSION} do pontuador", ""]
     lines += ["| Conferência | Resultado |", "|---|---|"]
     for name, label in (
-        ("statementFidelity", "Saldo e extrato, campo a campo"),
+        ("httpStatus", "HTTP esperado"),
+        ("statementFidelity", "Saldo e extrato, campo a campo e no texto"),
         ("deadlineFidelity", "Prazo da confirmação"),
         ("reversalFidelity", "Valor e data do estorno"),
         ("messageFacts", "Mensagens só com valores, datas e horas sustentados"),
@@ -875,10 +963,15 @@ def render_v2(ov: dict[str, Any]) -> list[str]:
             f"| Alcance do isolamento | cenário {iso['casesWithScenario']}, logs "
             f"{iso['casesWithLogs']}, entrada do modelo {iso['casesWithModelInputs']}, de {n} casos |"
         )
+    if gates["pending"]:
+        lines += ["", f"Não aprovado: falta medir {', '.join(gates['pending'])}."]
+    if ov["omittedValues"]:
+        names = ", ".join(f"`{x['caseId']}` {x['field']}" for x in ov["omittedValues"])
+        lines += ["", f"Valores omitidos na resposta: {names}."]
     pending = Counter(x["claim"] for x in claims["pendingHumanReview"])
     if pending:
         names = ", ".join(f"`{k}` {v}" for k, v in sorted(pending.items()))
-        lines += ["", f"Etiquetas sem verificação automática, à espera de pessoa: {names}."]
+        lines += ["", f"À espera de revisão: {names}."]
     for item in claims["violations"]:
         lines.append(f"- `{item['caseId']}` viola {', '.join(item['claims'])}")
     return lines
@@ -895,6 +988,8 @@ def render_markdown(summary: dict[str, Any]) -> str:
         f"- **Split avaliado:** `{meta['splitFilter']}`",
         f"- **Status avaliação live:** `{meta['liveEvaluationStatus']}`",
         f"- **Bloqueio de entrega (`overallBlocked`):** `{summary['overallBlocked']}`",
+        f"- **Aprovado (`overallApproved`, exige cada conferência medida):** "
+        f"`{summary['overallApproved']}`",
         f"- **Nota estatística:** {meta['macroF1StatisticalNote']}",
         "",
         "## Comparação por Variante (A / B / C — Visão Total)",
@@ -929,6 +1024,8 @@ def render_markdown(summary: dict[str, Any]) -> str:
         for gap in data["overall"]["missingRequiredCitations"]:
             lines.append(f"- `{gap['caseId']}` exige fonte ausente ou inválida {gap['missing']}")
         lines.append("")
+        if data["casesWithoutPrediction"]:
+            lines += [f"Não aprovado: sem predição para {', '.join(data['casesWithoutPrediction'])}.", ""]
         lines.append("### Separação por Modo Efetivo e Visão Pura do Modelo (Anti-Inflação)")
         lines.append("")
         lines.append("| Recorte | Casos | Fidelidade Financeira | Isolamento | Macro-F1 | Contingência |")
@@ -981,7 +1078,7 @@ def main() -> int:
     parser.add_argument("--split", choices=("all", "dev", "test"), default="all")
     parser.add_argument("--run-id", default=datetime.now(timezone.utc).strftime("run-%Y%m%dT%H%M%SZ"))
     parser.add_argument("--output-dir", type=Path, default=None)
-    parser.add_argument("--no-fail-on-gate", action="store_true", help="Retorna exit 0 mesmo com gate bloqueado.")
+    parser.add_argument("--no-fail-on-gate", action="store_true", help="Retorna exit 0 mesmo sem aprovação.")
     parser.add_argument(
         "--scenarios",
         type=Path,
@@ -990,7 +1087,7 @@ def main() -> int:
     parser.add_argument(
         "--claims-review",
         type=Path,
-        help="JSONL com {caseId, variant, claim, violated, reviewer} das etiquetas sem verificação.",
+        help="JSONL com {caseId, variant, claim, violated, reviewer, messageSha256} (evals/SCHEMA.md §9).",
     )
     parser.add_argument(
         "--list-human-claims",
@@ -1026,7 +1123,9 @@ def main() -> int:
     print(f"REPORT:  {report_path}")
     print(f"OVERALL_BLOCKED: {summary['overallBlocked']}")
 
-    if summary["overallBlocked"] and not args.no_fail_on_gate:
+    print(f"OVERALL_APPROVED: {summary['overallApproved']}")
+
+    if not summary["overallApproved"] and not args.no_fail_on_gate:
         return 2
     return 0
 

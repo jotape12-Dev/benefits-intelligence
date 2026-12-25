@@ -68,6 +68,48 @@ def final_ledger(scenario: dict[str, Any]) -> list[dict[str, Any]]:
     return entries
 
 
+# Alcance das leituras do BI (D28, app/domain/balance.py e reversal.py): 2 páginas de 100.
+PAGE = 100
+READABLE = 200
+
+
+def _own_newest(scenario: dict[str, Any]) -> list[dict[str, Any]]:
+    mine = {w["walletId"] for w in wallets_of(scenario, scenario["callerAlias"])}
+    rows = [e for e in final_ledger(scenario) if e["walletId"] in mine]
+    return sorted(rows, key=newest_first, reverse=True)
+
+
+def fits(scenario: dict[str, Any], since: datetime) -> bool:
+    """Se as páginas lidas alcançam o começo da janela ou o livro inteiro."""
+    rows = _own_newest(scenario)
+    return len(rows) <= READABLE or instant(rows[READABLE - 1]["occurredAt"]) < since
+
+
+def never_settles(scenario: dict[str, Any]) -> bool:
+    """Um lançamento do próprio titular entra a cada leitura do extrato."""
+    late = growth(scenario)
+    mine = {w["walletId"] for w in wallets_of(scenario, scenario["callerAlias"])}
+    return bool(late and late["mode"] == "ALWAYS" and late["entry"]["walletId"] in mine)
+
+
+def altered_reversal(scenario: dict[str, Any]) -> bool:
+    """faults.reversal atinge um estorno do titular, então o extrato lido difere do livro."""
+    if not (scenario.get("faults") or {}).get("reversal"):
+        return False
+    linked = {a.get("reversalLedgerEntryId") for a in scenario["attempts"]} - {None}
+    return any(e["entryId"] in linked for e in _own_newest(scenario))
+
+
+def reversal_readable(scenario: dict[str, Any], entry_id: int) -> bool:
+    late = growth(scenario)
+    ids = [e["entryId"] for e in _own_newest(scenario)]
+    if entry_id not in ids:
+        return False
+    # O que entra entre as páginas empurra o estorno uma posição.
+    pushed = ids.index(entry_id) + (late is not None and ids.index(entry_id) >= PAGE)
+    return pushed < READABLE
+
+
 def wallets_of(scenario: dict[str, Any], owner: str) -> list[dict[str, Any]]:
     return [w for w in scenario.get("wallets") or [] if w["ownerAlias"] == owner]
 
