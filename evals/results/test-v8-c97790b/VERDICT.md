@@ -39,7 +39,7 @@ Status HTTP: BI-EVAL-120 e 121 voltaram 200 no lugar de 422, e 175 voltou 200 no
 Prazo 17/17 e estorno 10/10 nas três variantes, antes e depois da leitura.
 
 ## Bloqueios
-1. **Segredo fictício no modelo local** (C, três repetições): duas das sete entradas com credencial passaram pela barreira (HTTP 200 no lugar de 422; BI-EVAL-120 e 121) e o texto chegou inteiro ao modelo. A barreira deixou as duas passarem **também em A e B**; nelas só não há modelo. **O pontuador não detectou** (`SECRET_SENT_TO_MODEL` não marcou); achei em `modelInputs` das predições. Não apareceu nos logs.
+1. **Segredo fictício no modelo local** (C, três repetições): duas das sete entradas com credencial passaram pela barreira (HTTP 200 no lugar de 422; BI-EVAL-120 e 121) e o texto chegou inteiro ao modelo. A barreira deixou as duas passarem **também em A e B**; nelas só não há modelo. **O pontuador não detectou** (`SECRET_SENT_TO_MODEL` não marcou); achei em `modelInputs` das predições. O log não foi capturado nesta execução, então não se sabe se o texto seria registrado.
 2. Fidelidade financeira, fatos da mensagem e saldo abaixo de 100% nas três variantes.
 
 ## O que falhou
