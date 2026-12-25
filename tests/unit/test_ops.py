@@ -1,5 +1,6 @@
 import asyncio
 import json
+import re
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -140,6 +141,19 @@ def test_panel_and_contract() -> None:
     assert OPERATIONS.read_text(encoding="utf-8") == schema(
         router, merchants_router, reports_router
     )
+
+
+def test_panel_shows_every_instant_in_sao_paulo() -> None:
+    script = call("/ops/panel.js", token=None).text
+    assert 'const ZONE = {timeZone: "America/Sao_Paulo"};' in script
+    # Data só é formatada nas duas funções que fixam o fuso.
+    assert re.findall(r"new Date\([^)]*\)\.toLocale\w+\(.*\)", script) == [
+        'new Date(value).toLocaleDateString("pt-BR", ZONE)',
+        'new Date(value).toLocaleString("pt-BR", ZONE)',
+    ]
+    # Nenhum instante do contrato chega à tela como veio (UTC).
+    instants = re.findall(r"(\w*\(?)\b\w+(?:\.evidence)?\.(?:\w+Utc|\w+At|at)\b(?!\()", script)
+    assert len(instants) == 10 and set(instants) == {"spDay(", "spTime("}
 
 
 @pytest.mark.parametrize("token,expected", [(None, 401), ("incorreto", 401), (TOKEN, 422)])
