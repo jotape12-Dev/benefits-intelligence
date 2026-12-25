@@ -180,6 +180,9 @@ class Detail(Summary):
                 "walletCategory": CATEGORY.get(self.wallet_category),
                 "acceptedCategory": CATEGORY.get(self.accepted_category),
                 "availableCentsAtDecision": self.available_cents_at_decision,
+                "pendingExpiresAt": self.pending_expires_at,
+                "ledgerEntryId": self.ledger_entry_id,
+                "reversalLedgerEntryId": self.reversal_ledger_entry_id,
             }
         )
 

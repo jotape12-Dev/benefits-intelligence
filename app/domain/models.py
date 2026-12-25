@@ -114,6 +114,9 @@ class DecisionEvidence(Contract):
             "reasonCode",
             "availableCentsAtDecision",
             "occurredAt",
+            "pendingExpiresAt",
+            "reversalOccurredAt",
+            "reversalAmountCents",
         ]
     ] = Field(min_length=1)
 

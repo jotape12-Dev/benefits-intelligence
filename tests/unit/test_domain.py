@@ -49,7 +49,8 @@ def test_declines() -> None:
 )
 def test_status(status: Status, action: Action) -> None:
     result = response(status=status, occurredAt="2026-12-15T12:00:00Z", amountCents=20000)
-    assert "R$ 200,00" in result.message
+    # Estorno sem o lançamento conferido não mostra valor.
+    assert ("R$ 200,00" in result.message) == (status != Status.REVERSED)
     assert result.outcome == Outcome.STATUS_ONLY and result.status == status
     assert result.next_action == action
     assert result.reason_code is None
