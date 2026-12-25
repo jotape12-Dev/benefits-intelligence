@@ -143,6 +143,15 @@ def test_panel_and_contract() -> None:
     )
 
 
+def test_panel_announces_errors_as_alert() -> None:
+    page = call("/ops", token=None).text
+    assert '<p id="status" role="status"' in page
+    assert '<p id="error" role="alert">' in page and '<p id="report-error" role="alert">' in page
+    script = call("/ops/panel.js", token=None).text
+    assert '$("error").textContent = error.message;' in script
+    assert '$("status").textContent = error.message' not in script
+
+
 def test_panel_shows_every_instant_in_sao_paulo() -> None:
     script = call("/ops/panel.js", token=None).text
     assert 'const ZONE = {timeZone: "America/Sao_Paulo"};' in script
