@@ -12,7 +12,7 @@ from app.ai.client import ModelRequest, ModelResponse
 from app.diagnosis import diagnose
 from app.domain import reversal as reversal_module
 from app.domain.limits import JavaFailure, ReadBudget, UserLimiter
-from app.domain.models import DiagnosisRequest
+from app.domain.models import Action, DiagnosisRequest
 from app.domain.reversal import MAX_PAGES, PAGE_SIZE
 from app.domain.rules import CONFIRM_IN_APP, Decision, Reversal, explain
 from app.integrations.java import (
@@ -120,12 +120,45 @@ def test_expired_says_when_it_ended() -> None:
     item = decision("EXPIRED", reasonCode="CONFIRMATION_EXPIRED", pendingExpiresAt=AS_OF)
     assert explain(item, "r", AS_OF).message == (
         "Compra de R$ 200,00. A confirmação expirou.\n"
-        "O prazo terminou em 25/12/2026 às 15:00 (horário de São Paulo). Consulte o app."
+        "O prazo terminou em 25/12/2026 às 15:00 (horário de São Paulo). "
+        "Ela não pode mais ser confirmada."
     )
     for expires in (None, AS_OF + timedelta(seconds=1)):
         body = explain(item.model_copy(update={"pending_expires_at": expires}), "r", AS_OF)
-        assert body.message == "Compra de R$ 200,00. A confirmação expirou. Consulte o app."
+        assert body.message == (
+            "Compra de R$ 200,00. A confirmação expirou.\n"
+            "Não foi possível conferir quando o prazo terminou. Ela não pode mais ser confirmada."
+        )
+        assert body.next_action == Action.NONE
         assert "pendingExpiresAt" not in evidence_fields(body)
+
+
+def test_exhausted_offers_no_step() -> None:
+    item = decision("EXHAUSTED", reasonCode="CONFIRMATION_ATTEMPTS_EXHAUSTED")
+    body = explain(item, "r", AS_OF)
+    assert body.message == (
+        "Compra de R$ 200,00. As tentativas de confirmação se esgotaram.\n"
+        "Ela não pode mais ser confirmada."
+    )
+    assert body.next_action == Action.NONE
+
+
+@pytest.mark.parametrize(
+    ("expires", "now", "offered"),
+    [
+        (AS_OF + timedelta(minutes=1), AS_OF, True),
+        (None, AS_OF, True),
+        (AS_OF + timedelta(minutes=1), AS_OF + timedelta(minutes=1), False),
+        (AS_OF, AS_OF, False),
+    ],
+)
+def test_pending_only_sends_to_confirm_while_it_can(
+    expires: datetime | None, now: datetime, offered: bool
+) -> None:
+    body = explain(pending(expires), "r", now)
+    assert (body.next_action == Action.OPEN_OFFICIAL_FLOW) == offered
+    assert (CONFIRM_IN_APP in body.message) == offered
+    assert body.next_action in (Action.OPEN_OFFICIAL_FLOW, Action.NONE)
 
 
 def test_reversal_date_is_local() -> None:

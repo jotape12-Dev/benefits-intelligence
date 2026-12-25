@@ -66,10 +66,11 @@ STATUS_RULES = {
         "A compra aguarda confirmação.",
         Action.OPEN_OFFICIAL_FLOW,
     ),
-    Status.EXPIRED: ("A confirmação expirou.", Action.OPEN_OFFICIAL_FLOW),
+    # O Java recusa confirmar nos dois casos: nenhum passo a oferecer.
+    Status.EXPIRED: ("A confirmação expirou.", Action.NONE),
     Status.EXHAUSTED: (
-        "As tentativas de confirmação se esgotaram. Consulte o app.",
-        Action.OPEN_OFFICIAL_FLOW,
+        "As tentativas de confirmação se esgotaram.\nEla não pode mais ser confirmada.",
+        Action.NONE,
     ),
     Status.APPROVED: ("A compra foi aprovada.", Action.VIEW_RECEIPT),
     Status.REVERSED: ("A compra foi estornada.", Action.VIEW_RECEIPT),
@@ -90,22 +91,23 @@ def _minute(instant: datetime) -> str:
     return instant.astimezone(LOCAL).strftime("%d/%m/%Y às %H:%M (horário de São Paulo)")
 
 
-def _deadline(decision: Decision, now: datetime | None) -> tuple[str, bool]:
-    """Frase do prazo e se ela mostra a data. O prazo é exclusivo, como no Java."""
+def _deadline(decision: Decision, now: datetime | None) -> tuple[str, bool, bool]:
+    """Frase do prazo, se ela mostra a data e se ele já passou. É exclusivo, como no Java."""
     expires, as_of = decision.pending_expires_at, decision.as_of
     # O app destaca a primeira linha. O estado fica nela, e os detalhes na seguinte.
     unknown = "\nNão foi possível conferir até quando ela vale."
-    if expires is None or as_of is None:
-        return "" if decision.status == Status.EXPIRED else unknown, False
     if decision.status == Status.EXPIRED:
-        ended = expires <= as_of
-        return (f"\nO prazo terminou em {_minute(expires)}." if ended else ""), ended
+        if expires is None or as_of is None or expires > as_of:
+            return "\nNão foi possível conferir quando o prazo terminou.", False, True
+        return f"\nO prazo terminou em {_minute(expires)}.", True, True
+    if expires is None or as_of is None:
+        return unknown, False, False
     if expires <= as_of:
         # O Java já deveria informar EXPIRED: estado e prazo divergem.
-        return unknown, False
+        return unknown, False, True
     if now is not None and expires <= now:
-        return f"\nO prazo era até {_minute(expires)} e pode já ter terminado.", True
-    return f"\nEla vale até {_minute(expires)}.", True
+        return f"\nO prazo era até {_minute(expires)} e pode já ter terminado.", True, True
+    return f"\nEla vale até {_minute(expires)}.", True, False
 
 
 def explain(
@@ -206,8 +208,8 @@ def explain(
                     "devolvido. Consulte o extrato em Minha carteira."
                 )
         if status == Status.EXPIRED:
-            text, dated = _deadline(decision, now)
-            message += text + " Consulte o app."
+            text, dated, _ = _deadline(decision, now)
+            message += text + " Ela não pode mais ser confirmada."
             if dated:
                 evidence.fields.append("pendingExpiresAt")
 
@@ -221,8 +223,14 @@ def explain(
         else:
             message += " A última confirmação não foi validada."
     if status == Status.PENDING_CONFIRMATION:
-        text, dated = _deadline(decision, now)
-        message += text + CONFIRM_IN_APP
+        text, dated, ended = _deadline(decision, now)
+        message += text
+        if ended:
+            # Mandar confirmar contradiria o prazo, e o Java recusaria.
+            message += " Consulte novamente."
+            action = Action.NONE
+        else:
+            message += CONFIRM_IN_APP
         if dated:
             evidence.fields.append("pendingExpiresAt")
     return DiagnosisResponse(

@@ -24,12 +24,12 @@
     },
     "explanation:EXPIRED:CONFIRMATION_EXPIRED": {
       "messageTemplate": "O prazo de confirmação expirou e a compra não foi efetivada.",
-      "nextAction": "OPEN_OFFICIAL_FLOW",
+      "nextAction": "NONE",
       "evidenceIds": ["{{DECISION_EVENT_ID}}"]
     },
     "explanation:EXHAUSTED:CONFIRMATION_ATTEMPTS_EXHAUSTED": {
       "messageTemplate": "As tentativas de confirmação por código se esgotaram e a compra não foi efetivada.",
-      "nextAction": "OPEN_OFFICIAL_FLOW",
+      "nextAction": "NONE",
       "evidenceIds": ["{{DECISION_EVENT_ID}}"]
     },
     "explanation:APPROVED:NONE": {

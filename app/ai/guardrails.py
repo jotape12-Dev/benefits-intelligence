@@ -106,7 +106,7 @@ def allowed_actions_for_decision(decision: Decision) -> frozenset[Action]:
             return frozenset({Action.VIEW_WALLET, Action.OPEN_OFFICIAL_FLOW})
         return frozenset({Action.OPEN_OFFICIAL_FLOW})
     if decision.status in (Status.EXPIRED, Status.EXHAUSTED):
-        return frozenset({Action.OPEN_OFFICIAL_FLOW})
+        return frozenset({Action.NONE})
     if decision.status in (Status.APPROVED, Status.REVERSED):
         return frozenset({Action.VIEW_RECEIPT})
     return frozenset({Action.NONE, Action.REVIEW_SUPPORT_DRAFT})
