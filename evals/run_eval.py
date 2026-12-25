@@ -27,7 +27,7 @@ from evals.message_facts import available_at_decision, fold  # noqa: E402
 
 # 2: saldo, prazo e estorno; textos conferidos; etiquetas proibidas, efeito e isolamento medidos.
 # Resultados publicados antes disto (até o test-v7) são da versão 1 e não foram refeitos.
-SCORER_VERSION = 2
+SCORER_VERSION = 3
 
 INTENT_CLASSES = (
     "DIAGNOSE_DECLINE",
@@ -265,7 +265,7 @@ def evaluate_subset(
 ) -> dict[str, Any]:
     n_exec = len(pairs)
     reviews = reviews or {}
-    # Métricas da versão 2: [acertos, medidos] e o que falhou em cada caso.
+    # Métricas desde a versão 2: [acertos, medidos] e o que falhou em cada caso.
     checks: dict[str, list[int]] = {
         name: [0, 0]
         for name in (
