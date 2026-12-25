@@ -24,16 +24,9 @@ from app.operations import (
 from app.operations.contract import UNITS, ZONE, validate_alert
 from app.operations.exporter import DEFAULT_DETECTOR_VERSION
 from app.operations.models import DailyUnitSummary, daily_bounds
+from app.operations.shops import CATALOG
 from scripts.m5_validate import validate_aggregates
 
-RESTAURANT = "00000000-0000-0000-0000-000000000003"
-MARKET = "00000000-0000-0000-0000-000000000005"
-# Correspondência fixa e inventada: o Java só tem id e categoria, o catálogo tem nome e bairro.
-SHOPS = {RESTAURANT: "unit-013", MARKET: "unit-043"}
-CATALOG = {
-    java: next(mid for mid, unit in UNITS.items() if unit["unitCode"] == code)
-    for java, code in SHOPS.items()
-}
 HISTORY_START = date(2026, 9, 21)  # Primeira segunda-feira do gerador M5.
 HISTORY_WEEKS = 4
 LINK = "O nome vem do catálogo fictício: a ligação com o estabelecimento do Java é fixa nesta demo."
@@ -82,17 +75,18 @@ def alert_record(
     alert: MerchantAlert, today: DailyUnitSummary, collected: datetime
 ) -> dict[str, Any]:
     record = alert_to_ops_record(alert, source="JAVA_API", observed_until=collected)
-    count = alert.evidence["convergentDistinctReports"]
+    from_app = alert.evidence["appReports"]
+    synthetic = alert.evidence["convergentDistinctReports"] - from_app
     record["observedFact"] = (
         "Nas horas publicadas pelo Java, as recusas por categoria passaram da referência, um "
         "histórico sintético. A taxa não é a do dia: horas com 1 a 4 tentativas ficam fora "
-        f"(ocultas: {today.suppressed_windows}). Os {count} relatos são sintéticos e saem do mesmo "
-        "roteiro das recusas: não são confirmação independente."
+        f"(ocultas: {today.suppressed_windows}). Relatos: {from_app} do app, de quem teve a compra "
+        f"recusada, e {synthetic} do roteiro sintético. Não são confirmação independente."
     )
     record["nextCheck"] += " " + LINK
     record["evidence"].update(
         referenceSource="SYNTHETIC",
-        reportSource="SYNTHETIC",
+        appReportCount=from_app,
         hiddenWindows=today.suppressed_windows,
     )
     return record

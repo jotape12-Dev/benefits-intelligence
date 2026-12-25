@@ -74,6 +74,7 @@ async function api(path, body, resource = "alerts") {
 async function list() {
   const { items } = await api("");
   await loadReports();
+  await loadAppReports();
   const rows = {queue: [], info: []};
   const zone = {timeZone: "America/Sao_Paulo"};
   for (const alert of items) {
@@ -134,7 +135,8 @@ function show(alert) {
     ["Falhas técnicas confirmadas", value(e.confirmedTechnicalFailures)],
     ["Recusas pessoais fora da taxa técnica", value(e.personalDeclines)],
     ["Recusas por categoria", value(e.categoryDeclines) + coverageNote(e)],
-    ["Relatos distintos", value(e.reportCount) + (e.reportSource === "SYNTHETIC" ? " (sintéticos)" : "")],
+    ["Relatos distintos", value(e.reportCount) + (e.appReportCount === undefined ? "" :
+      " (" + e.appReportCount + " do app, " + (e.reportCount - e.appReportCount) + " do roteiro sintético)")],
     ["Origem do observado", origin(e)],
     ["Origem da referência", e.referenceValue === null || e.referenceValue === undefined ? "sem referência" :
       (e.referenceSource || e.source) === "SYNTHETIC" ? "histórico sintético" : "Java"],
@@ -213,12 +215,29 @@ $("toggle-reports").addEventListener("click", () => expandReports($("reports").h
 
 function clearReports() {
   reports = [];
+  $("app-reports").hidden = true;
+  $("app-report-list").replaceChildren();
   $("toggle-reports").hidden = true;
   expandReports(false);
   for (const id of ["report", "excerpt", "members", "report-title", "decisions", "unit", "unit-notice", "report-error"]) {
     $(id).replaceChildren();
   }
   $("reason").value = "";
+}
+
+async function loadAppReports() {
+  let items = [];
+  try {
+    ({items} = await api("", null, "app-reports"));
+  } catch (error) {
+    if (error.status === 401) throw error;
+    $("report-error").textContent = "Relatos do app indisponíveis. A fila de alertas continua disponível.";
+  }
+  $("app-reports").hidden = items.length === 0;
+  // textContent: o texto da pessoa nunca é interpretado como HTML.
+  $("app-report-list").replaceChildren(...items.map(r => element("li",
+    [r.unitName, new Date(r.reportedAt).toLocaleString("pt-BR", {timeZone: "America/Sao_Paulo"}),
+      "pessoa " + r.person + " nesta loja", r.text].join(" · "))));
 }
 
 async function loadReports(preferred = $("report").value) {

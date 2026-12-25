@@ -3,6 +3,8 @@
 import base64
 import json
 import logging
+from contextlib import suppress
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 from uuid import UUID
@@ -169,6 +171,14 @@ class Detail(Summary):
         )
 
 
+@dataclass(frozen=True)
+class ReportedAttempt:
+    java_shop: UUID
+    occurred_at: datetime
+    status: Status | None
+    reason: Reason | None
+
+
 def _warn_unrecognized(items: list[Summary]) -> None:
     """A tolerância não pode esconder a divergência de contrato de quem opera."""
     count = sum(item.has_unrecognized_code() for item in items)
@@ -228,8 +238,13 @@ class HttpJavaClient:
             raise JavaFailure(503) from None
         if response.status_code != 200:
             status = response.status_code
+            subject = None
+            if status in {403, 404}:
+                with suppress(ValueError):
+                    subject = verified_subject(token)
             raise JavaFailure(
-                status if status in {400, 401, 403, 404} else (503 if status >= 500 else 500)
+                status if status in {400, 401, 403, 404} else (503 if status >= 500 else 500),
+                subject=subject,
             )
         try:
             return verified_subject(token), response.content
@@ -245,6 +260,23 @@ class HttpJavaClient:
             return Authorized(subject, decision)
         except ValueError:
             raise JavaFailure(500) from None
+
+    async def get_reported_attempt(
+        self, *, token: str, attempt_id: UUID
+    ) -> Authorized[ReportedAttempt]:
+        """Loja e motivo como o Java registrou, só para tentativa do titular do token."""
+        subject, raw = await self._get(token, attempt_id, {})
+        try:
+            detail = Detail.model_validate_json(raw)
+            decision = detail.decision(attempt_id)
+        except ValueError:
+            raise JavaFailure(500) from None
+        return Authorized(
+            subject,
+            ReportedAttempt(
+                detail.merchant_id, detail.occurred_at, decision.status, decision.reason_code
+            ),
+        )
 
     async def list_my_attempts(
         self, *, token: str, start: datetime, end: datetime, cursor: str | None, limit: int

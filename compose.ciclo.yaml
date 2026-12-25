@@ -9,7 +9,10 @@ services:
       SPRING_CONFIG_IMPORT: "configtree:/run/ciclo/"
       OPERACAO_INCLUIR_HORA_EM_CURSO: "true"
   api:
+    secrets: [report_key]
     environment:
+      # Liga POST /v1/reports. A chave gera o código que substitui o titular.
+      REPORT_KEY_FILE: /run/secrets/report_key
       ENABLE_MERCHANTS: "true"
       ENABLE_STREAMING: "true"
       OPS_ALERTS_FILE: /ops-input/ciclo.jsonl
@@ -17,3 +20,5 @@ services:
 secrets:
   operacao_token:
     file: .local/operacao_token
+  report_key:
+    file: .local/report_key

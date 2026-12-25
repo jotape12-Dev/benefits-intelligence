@@ -45,8 +45,10 @@ class ReadLimitExceeded(Exception):
 
 
 class JavaFailure(Exception):
-    def __init__(self, status: int, retry_after: int = 60) -> None:
+    def __init__(self, status: int, retry_after: int = 60, subject: str | None = None) -> None:
         self.status = status
+        # Titular, só quando o Java autenticou o token e recusou o pedido.
+        self.subject = subject
         # Sem informação do Java, um 429 espera a janela inteira.
         self.retry_after = retry_after
 

@@ -9,6 +9,7 @@ import pytest
 
 from app.api.merchants import router as merchants_router
 from app.api.ops import router
+from app.api.reports import router as reports_router
 from app.export_contract import OPERATIONS, schema
 from app.main import app
 from app.operations.contract import EXAMPLES, UNITS
@@ -136,7 +137,9 @@ def test_panel_and_contract() -> None:
     assert not any(unit["name"] in page.text for unit in UNITS.values())
     script = call("/ops/panel.js", token=None).text
     assert "innerHTML" not in script and "localStorage" not in script
-    assert OPERATIONS.read_text(encoding="utf-8") == schema(router, merchants_router)
+    assert OPERATIONS.read_text(encoding="utf-8") == schema(
+        router, merchants_router, reports_router
+    )
 
 
 @pytest.mark.parametrize("token,expected", [(None, 401), ("incorreto", 401), (TOKEN, 422)])
