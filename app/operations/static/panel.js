@@ -159,7 +159,9 @@ function show(alert) {
   $("detail-title").focus();
 }
 
+// Sucesso e andamento vão para role="status"; erro vai para role="alert", que o leitor de tela interrompe para ler.
 async function run(action, done) {
+  $("error").textContent = "";
   $("status").textContent = "Carregando…";
   try {
     await action();
@@ -170,7 +172,8 @@ async function run(action, done) {
       clearReports();
       $("queue").hidden = $("info").hidden = $("detail").hidden = true;
     }
-    $("status").textContent = error.message;
+    $("status").textContent = "";
+    $("error").textContent = error.message;
   }
 }
 
