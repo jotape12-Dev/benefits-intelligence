@@ -13,5 +13,11 @@ CATALOG = {
 }
 
 
+def shop_name(java_merchant: UUID) -> str | None:
+    """Nome inventado, para mostrar sempre com rótulo."""
+    shop = catalog_shop(java_merchant)
+    return str(UNITS[shop]["name"]) if shop else None
+
+
 def catalog_shop(java_merchant: UUID) -> str | None:
     return CATALOG.get(str(java_merchant))

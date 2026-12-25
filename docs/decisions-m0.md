@@ -125,3 +125,13 @@ O M4 fica encerrado com o resultado do test-v6, sem nova rodada: **não aprovado
 **Prova:** `python -m evals.reader_mutation_check` afrouxa o código uma regra por vez e exige que a suíte reprove. Roda em `make mutation-check`.
 
 **Risco aceito:** um campo novo que mude o sentido de um campo antigo passa sem ser notado. Uma mudança assim exige versão nova do contrato.
+
+## D28 (proposta do Trilho, 25/12/2026; aguarda revisão) — pergunta sobre saldo usa até 8 leituras Java
+
+**Problema:** o desenho previa duas leituras, saldo e extrato, e supunha que um lançamento entre elas faria a conta não fechar. Com duas leituras não há com o que comparar: o saldo inicial sai errado sem sinal.
+
+**Escolha:** ler o extrato, o saldo e de novo o total de lançamentos. O livro só recebe inclusões, então total igual nas duas pontas prova que nada entrou no meio. São 3 leituras no caso comum e 8 no pior: duas páginas, saldo e total, com uma repetição. O teto de 3 continua nas demais perguntas, e o prazo total de 8 segundos vale para todas.
+
+**Contrato:** `outcome` e `nextAction` não ganham valores. Entra um tipo de evidência, `STATEMENT`. O app iOS em `979ee6f` o decodifica como fonte não reconhecida e mostra o texto da mensagem.
+
+**Modelo:** a pergunta é reconhecida por regra e respondida antes de criar o cliente do modelo, em qualquer modo. A classe não entrou nas intenções do classificador. Na execução de variantes ela aparece como `CHECK_PURCHASE_STATUS`; um test-v8 precisaria de rótulo próprio.

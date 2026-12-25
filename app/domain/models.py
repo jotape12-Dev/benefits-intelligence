@@ -126,6 +126,40 @@ class PolicyEvidence(Contract):
     section: str
 
 
+class Movement(Contract):
+    model_config = ConfigDict(validate_by_name=True)
+    entry_id: int
+    kind: Literal["CREDIT", "PURCHASE", "REVERSAL"]
+    amount_cents: Cents
+    occurred_at: AwareDatetime
+    demo_shop_name: str | None = Field(
+        description="Nome do catálogo fictício. O Java só tem identificador e categoria da loja."
+    )
+    reversed_entry_id: int | None
+    reversed_occurred_at: AwareDatetime | None = Field(
+        description="Instante da compra estornada, quando ela está no trecho lido do extrato."
+    )
+
+
+class WalletStatement(Contract):
+    model_config = ConfigDict(validate_by_name=True)
+    wallet_category: Literal["alimentação", "refeição"] | None
+    opening_cents: int | None = Field(ge=0, description="Nulo quando a lista está incompleta.")
+    current_cents: int = Field(ge=0)
+    movements: list[Movement]
+
+
+class StatementEvidence(Contract):
+    """Saldo e extrato do titular, lidos agora. Não são gravados nem enviados ao modelo."""
+
+    model_config = ConfigDict(validate_by_name=True)
+    id: Reference
+    type: Literal["STATEMENT"] = "STATEMENT"
+    since: AwareDatetime
+    complete: bool
+    wallets: list[WalletStatement]
+
+
 class Candidate(Contract):
     reason_code: None = None
     attempt_id: UUID
@@ -151,7 +185,9 @@ class DiagnosisResponse(Contract):
     as_of: AwareDatetime | None = None
     message: str
     next_action: Action
-    evidence: list[DecisionEvidence | PolicyEvidence] = Field(default_factory=list)
+    evidence: list[DecisionEvidence | PolicyEvidence | StatementEvidence] = Field(
+        default_factory=list
+    )
     mode: Literal["RULES", "REPLAY", "LIVE"] = "RULES"
     real_model_stages: list[Literal["intent", "explanation", "embedding", "retrieval"]] = Field(
         default_factory=list

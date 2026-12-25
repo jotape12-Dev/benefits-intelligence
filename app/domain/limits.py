@@ -56,19 +56,20 @@ class JavaFailure(Exception):
 class ReadBudget:
     """Instanciar uma vez por diagnóstico, somente para leituras Java."""
 
-    def __init__(self) -> None:
+    def __init__(self, limit: int = 3) -> None:
+        self.limit = limit
         self.used = 0
         self.retried = False
 
     async def read[T](self, operation: Callable[[], Awaitable[T]]) -> T:
-        while self.used < 3:
+        while self.used < self.limit:
             self.used += 1
             try:
                 return await operation()
             except (JavaFailure, TimeoutError, ConnectionError) as exc:
                 if isinstance(exc, JavaFailure) and exc.status not in {502, 503, 504}:
                     raise
-                if self.retried or self.used >= 3:
+                if self.retried or self.used >= self.limit:
                     raise
                 self.retried = True
         raise ReadLimitExceeded

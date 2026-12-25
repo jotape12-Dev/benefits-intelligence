@@ -27,7 +27,6 @@ from app.ai.intent import (
 from app.domain.input import SensitiveInput, guard_model_input
 from app.domain.models import (
     Action,
-    DecisionEvidence,
     DiagnosisResponse,
     PolicyEvidence,
     Reason,
@@ -474,7 +473,7 @@ def validate_and_render_output(
 
     # Citações e evidências montadas EXCLUSIVAMENTE pelo servidor
     citation_by_id = {c.id: c for c in policy_citations}
-    evidence: list[DecisionEvidence | PolicyEvidence] = list(baseline.evidence)
+    evidence = list(baseline.evidence)
     seen_ids = {ev.id for ev in evidence}
     for ev_id in schema.evidenceIds:
         if ev_id in seen_ids:

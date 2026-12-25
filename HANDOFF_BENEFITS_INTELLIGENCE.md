@@ -63,6 +63,7 @@ O Java autentica o colaborador. Use dados fictícios e consulte o [contrato de d
 
 - `GET /v1/attempts` lista tentativas em uma janela de até 30 dias. Informe `from` e `to` com fuso. Use `cursor` e `limit` (1 a 50, padrão 20) para paginar.
 - `POST /v1/diagnoses` recebe `question`, `locale` (padrão pt-BR) e, opcionalmente, `attemptId` ou `filters` com `localDate` e `amountCents`. Se `candidatesHasMore` for verdadeiro, reenvie os mesmos filtros com `cursor` igual a `candidatesNextCursor`. Para confirmar a escolha, use o UUID em `attemptId`.
+- Sem `attemptId`, `filters` ou `cursor`, uma pergunta sobre mudança de saldo recebe uma evidência `STATEMENT`, com saldo e movimentos por carteira. Veja [a regra e os limites](README.md#por-que-meu-saldo-mudou).
 - `POST /v1/diagnoses/stream` aceita o mesmo corpo com `ENABLE_STREAMING=true`. Desligado, retorna 503. Antes de abrir o fluxo, autorização, limite de uso e validação podem retornar erros HTTP. O fluxo SSE envia `progress` com `stage=CHECKING` após a primeira leitura Java, seguido de um único `result` ou `error`. O resultado equivale ao diagnóstico comum. Fim sem evento terminal indica interrupção. Desconectar cancela o trabalho pendente e a chamada conta no limite.
 
 Para testar as duas falhas de confirmação (D10) e a ausência de saldo histórico (J1), use o clone Java configurado no README e um conjunto vazio exclusivo. Escolha um nome novo a cada execução.

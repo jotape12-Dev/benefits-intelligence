@@ -15,6 +15,7 @@ from app.domain.models import (
     PolicyEvidence,
     Reason,
     Reference,
+    StatementEvidence,
     Status,
 )
 
@@ -144,7 +145,7 @@ def explain(decision: Decision, request_id: str) -> DiagnosisResponse:
             else:
                 message = message.replace("A compra", f"A compra de {value}")
 
-    sources: list[DecisionEvidence | PolicyEvidence] = [evidence]
+    sources: list[DecisionEvidence | PolicyEvidence | StatementEvidence] = [evidence]
     if status == Status.PENDING_CONFIRMATION and confirmation:
         event_id = decision.confirmation_event_id or decision.event_id
         failure = DecisionEvidence(id=event_id, fields=["reasonCode"])

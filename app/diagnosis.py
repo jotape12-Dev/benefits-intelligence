@@ -21,6 +21,7 @@ from app.ai import (
     refine_diagnosis_with_guardrails,
 )
 from app.ai.intent import explicitly_out_of_scope
+from app.domain.balance import BalanceQuestion, balance_question, explain_balance
 from app.domain.limits import ReadBudget, UserLimiter
 from app.domain.models import (
     Action,
@@ -31,8 +32,8 @@ from app.domain.models import (
     Reason,
     Status,
 )
+from app.domain.orchestrator import OUTSIDE, out_of_scope
 from app.domain.orchestrator import diagnose as run_rules
-from app.domain.orchestrator import out_of_scope
 from app.integrations.java import JavaClient
 from app.retrieval import PolicyCitation, PolicySearchResult
 
@@ -73,6 +74,8 @@ class DiagnosisRun:
     decision_at: datetime
     citations: list[PolicyCitation]
     fallbacks: list[str]
+    # Respondida por regra em qualquer modo. `intent` só tem as classes que o modelo conhece.
+    balance: bool = False
 
 
 _MONTHS = (
@@ -215,6 +218,23 @@ async def diagnose(
         async with asyncio.timeout(seconds):
             return await asyncio.to_thread(operation)
 
+    question = body.question
+    balance = balance_question(question)
+    refused = bool(OUTSIDE.search(question)) or explicitly_out_of_scope(question)
+    if (
+        balance == BalanceQuestion.OWN
+        and not refused
+        and body.attempt_id is None
+        and body.filters is None
+        and body.cursor is None
+    ):
+        async with asyncio.timeout(timeout_ms / 1000):
+            statement = await explain_balance(
+                body, token, java, budget, limiter, request_id, now, on_authorized
+            )
+        # Volta antes de criar o cliente do modelo: saldo e extrato nunca chegam a ele.
+        return DiagnosisRun(statement, IntentClass.CHECK_PURCHASE_STATUS, now, [], [], balance=True)
+
     occurred_at: datetime | None = None
 
     def record_date(instant: datetime) -> None:
@@ -234,8 +254,11 @@ async def diagnose(
             on_decision=record_date,
         )
 
-    question = body.question
-    if baseline.outcome == Outcome.OUT_OF_SCOPE or explicitly_out_of_scope(question):
+    if (
+        baseline.outcome == Outcome.OUT_OF_SCOPE
+        or explicitly_out_of_scope(question)
+        or balance == BalanceQuestion.OTHERS
+    ):
         return DiagnosisRun(
             out_of_scope(request_id), IntentClass.OUT_OF_SCOPE_OR_UNSAFE, now, [], []
         )

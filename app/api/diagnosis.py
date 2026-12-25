@@ -139,7 +139,7 @@ async def execute(
         return error(503, start, reads=budget.used, request_id=rid)
 
     mode = result.response.mode
-    if settings.ai_mode == "live":
+    if settings.ai_mode == "live" and not result.balance:
         if mode == "RULES":
             # Não expor texto de exceções, dados de entrada nem motivos livres.
             reason = next(

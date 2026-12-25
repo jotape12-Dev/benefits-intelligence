@@ -3,6 +3,7 @@ import logging
 from time import monotonic_ns
 from uuid import UUID
 
+from app.domain.balance import MAX_READS
 from app.domain.models import Outcome
 
 
@@ -11,7 +12,7 @@ def record(
 ) -> None:
     if mode not in ("LIVE", "RULES", "REPLAY"):
         raise ValueError("Modo inválido")
-    if not isinstance(request_id, UUID) or type(reads) is not int or not 0 <= reads <= 3:
+    if not isinstance(request_id, UUID) or type(reads) is not int or not 0 <= reads <= MAX_READS:
         raise ValueError("Metadados inválidos")
     if isinstance(result, Outcome):
         label = result.value

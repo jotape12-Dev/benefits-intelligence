@@ -64,6 +64,25 @@ O resultado `INSUFFICIENT_EVIDENCE` oferece um rascunho para atendimento com a p
 
 Capturas do simulador iOS (`36e59f2`, M7) e da demo local. O mapa não exibe pinos individuais. Todos os dados são fictícios.
 
+## Por que meu saldo mudou?
+
+Sem escolher uma compra, o colaborador pode perguntar “Por que meu saldo mudou?”. O BI lê o saldo e o extrato no Java com o token dele e responde por carteira, desde o início do dia de 7 dias atrás. Exemplo com valores ilustrativos:
+
+> Suas carteiras desde o início de 17/12:
+> Refeição: de R$ 50,00 para R$ 132,00.
+> \+ R$ 200,00 em 1 crédito · − R$ 130,00 em 3 compras · + R$ 12,00 em 1 estorno.
+> Recusas e compras pendentes não mudam o saldo.
+
+- **Conta:** o saldo inicial é o atual menos os movimentos do período. O texto sai de frases fixas. Nenhum modelo participa, nem em `AI_MODE=live`.
+- **Conferência:** o BI lê o extrato, o saldo e de novo o total de lançamentos do extrato. Se algo entrou no meio, repete uma vez. Se ainda não fechar, diz que não foi possível conferir e não mostra valores.
+- **Muitos movimentos:** são lidos até 200 lançamentos. Se o período não couber, a resposta diz que a lista está incompleta e não calcula o saldo inicial.
+- **Loja:** o Java só tem identificador e categoria. O nome vem do catálogo fictício e aparece com esse rótulo.
+- **Privacidade:** saldo e extrato não são gravados, não vão para os logs nem para o modelo.
+
+**Não foi medido.** Esta classe de pergunta não existia no test-v7 nem em outro conjunto de avaliação. Os testes automáticos conferem as contas e uma lista de frases escrita por quem escreveu a regra, o que não mede o acerto com perguntas de pessoas. A IA segue **não aprovada**.
+
+**Limites.** O reconhecimento é por padrões: a pergunta precisa citar “saldo” e uma mudança já ocorrida. Outras redações, como “cadê meu dinheiro?”, seguem o caminho das tentativas de compra. O período é sempre o de 7 dias, mesmo que a pergunta cite outro. O extrato não diz por que o RH creditou. Saldo de outra pessoa, gasto por categoria, previsão, conselho e ações continuam fora.
+
 ## Avaliação do diagnóstico
 
 ### Resultado do test-v7: NÃO APROVADO
