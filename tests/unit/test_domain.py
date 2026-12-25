@@ -42,8 +42,8 @@ def test_declines() -> None:
     [
         (Status.APPROVED, Action.VIEW_RECEIPT),
         (Status.REVERSED, Action.VIEW_RECEIPT),
-        (Status.EXPIRED, Action.OPEN_OFFICIAL_FLOW),
-        (Status.EXHAUSTED, Action.OPEN_OFFICIAL_FLOW),
+        (Status.EXPIRED, Action.NONE),
+        (Status.EXHAUSTED, Action.NONE),
         (Status.PENDING_CONFIRMATION, Action.OPEN_OFFICIAL_FLOW),
     ],
 )

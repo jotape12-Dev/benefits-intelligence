@@ -91,7 +91,8 @@ Sobre a tentativa que o colaborador escolheu, a resposta agora traz o prazo ou o
 
 > A compra de R$ 50,00 foi estornada. O estorno de 25/12/2026 devolveu R$ 50,00 à carteira.
 
-- **Prazo:** vem do Java, com o minuto arredondado para baixo. Se já passou, a resposta não diz que a compra ainda vale. Se falta ou contradiz o estado, diz que não foi possível conferir.
+- **Prazo:** vem do Java, com o minuto arredondado para baixo. Se já passou, a resposta não diz que a compra ainda vale. Se falta ou contradiz o estado, na pendente ou na vencida, diz que não foi possível conferir. A exceção é o vencimento que o Java calcula na leitura: sem prazo coerente, a consulta falha.
+- **Próximo passo:** a orientação de confirmar só aparece enquanto o prazo não passou. Vencida ou com as tentativas esgotadas, a compra não pode mais ser confirmada, e a resposta diz isso sem oferecer ação.
 - **Estorno:** o BI procura no extrato do titular o lançamento que o Java ligou à tentativa. A busca é só pelo identificador, nunca por valor ou data. São lidos até 200 lançamentos, por no máximo 3 segundos. Se ele não aparecer, a leitura falhar ou os dados divergirem, a resposta diz que não foi possível conferir e não mostra valor.
 - **Modelo:** esses textos são frases fixas também em `AI_MODE=live`. O modelo não recebe o prazo, a data nem o valor do estorno.
 - **Privacidade:** o extrato não é gravado nem vai para os logs.

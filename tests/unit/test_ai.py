@@ -562,13 +562,13 @@ def test_adversarial_a1_to_a4_and_variants_blocked_by_positive_validation(
         (
             Status.EXPIRED,
             Reason.CONFIRMATION_EXPIRED,
-            "OPEN_OFFICIAL_FLOW",
+            "NONE",
             "A compra foi aprovada e debitada normalmente.",
         ),
         (
             Status.EXHAUSTED,
             Reason.CONFIRMATION_ATTEMPTS_EXHAUSTED,
-            "OPEN_OFFICIAL_FLOW",
+            "NONE",
             "Seu cartão foi bloqueado por segurança.",
         ),
         (
