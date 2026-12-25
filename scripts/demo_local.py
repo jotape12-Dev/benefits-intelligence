@@ -13,7 +13,7 @@ from typing import NoReturn
 
 ROOT = Path(__file__).resolve().parents[1]
 JAVA_URL = "https://github.com/jotape12-Dev/beneficios-api.git"
-JAVA_REF = "255ae57b5ef345d0ab5d5aac2eca40c20decfc97"
+JAVA_REF = "f185f8faa014c384900ea3f57f84c7446dbc758c"
 
 
 def fail(message: str) -> NoReturn:
@@ -107,7 +107,7 @@ def prepare_java() -> Path:
             str(clone),
             "cat-file",
             "-e",
-            JAVA_REF + ":src/main/resources/db/migration/V9__purchase_attempt_evidence.sql",
+            JAVA_REF + ":src/main/resources/db/migration/V10__credit_idempotency.sql",
         ]
     )
     print("Java da main fixado em " + JAVA_REF, flush=True)

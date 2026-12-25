@@ -3,7 +3,7 @@
 ## Preparar a fila
 
 Execute `make demo` na raiz do checkout. O comando prepara a venv e o Java da main
-`255ae57b5ef345d0ab5d5aac2eca40c20decfc97` automaticamente, sobe a stack por regras
+`f185f8faa014c384900ea3f57f84c7446dbc758c` automaticamente, sobe a stack por regras
 e confere a fila. Não é necessário exportar caminho de clone Java ou ter o
 histórico completo do BI. O detector fixado em `6faa597` é buscado separadamente
 quando necessário. Veja [o preparo e seus limites](demo-um-comando.md).

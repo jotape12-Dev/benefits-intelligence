@@ -149,7 +149,7 @@ make demo
 
 O comando valida os pré-requisitos, instala a venv com dependências travadas, obtém o Java público em `.local/java`, compila e sobe a stack local em `AI_MODE=rules`, sem Ollama. Em seguida gera os dados fictícios e compara saldos, extrato e tentativas antes e depois das consultas. Se faltar um pré-requisito, informa o componente e como corrigir. O daemon Docker deve estar acessível pelo contexto ou `DOCKER_HOST` configurado na sua máquina.
 
-O Java usado é a revisão da **main** `255ae57b5ef345d0ab5d5aac2eca40c20decfc97`, que contém a migração V9 e `/carteiras/me/tentativas`. O PR #1 foi integrado em `b4c9c0515bb6b8cc100f38ea2e10e5347854fb2b`. Não é preciso clonar a branch antiga ou exportar `JAVA_API_CLONE`. A revisão é fixa para reprodução, não acompanha automaticamente futuros commits da main.
+O Java usado é a revisão da **main** `f185f8faa014c384900ea3f57f84c7446dbc758c`, que contém `/carteiras/me/tentativas` (migração V9) e exige `Idempotency-Key` no crédito (V10). O PR #1 foi integrado em `b4c9c0515bb6b8cc100f38ea2e10e5347854fb2b`. Não é preciso clonar a branch antiga ou exportar `JAVA_API_CLONE`. A revisão é fixa para reprodução, não acompanha automaticamente futuros commits da main. Quando ela muda, a demo começa com um banco Java novo e o volume da revisão anterior continua no Docker, sem uso.
 
 O detector continua fixado em `6faa597fc39b5284b1c95e821df2cea4f6921c92`. Se o objeto não existir no checkout, o comando o busca no repositório público em `.local/detector.git`. Assim, clone raso ou código extraído sem histórico Git também podem iniciar a demo, com rede disponível na preparação. Os clones auxiliares, dependências e arquivos locais ficam ignorados pelo Git.
 
