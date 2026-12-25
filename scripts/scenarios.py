@@ -141,9 +141,13 @@ def seed(java: LocalJava, user: str, stamp: Path) -> None:
     rh = java.login("rh.demo")
     merchant = java.login("estabelecimento.demo")
 
-    def credit(wallet: str, amount: int) -> None:
+    def credit(case: str, wallet: str, amount: int) -> None:
         java.call(
-            f"/carteiras/{wallet}/creditos", rh, payload={"valorCentavos": amount}, expected=201
+            f"/carteiras/{wallet}/creditos",
+            rh,
+            payload={"valorCentavos": amount},
+            key="local-rules-credito-" + case,
+            expected=201,
         )
 
     def buy(case: str, wallet: str, amount: int, expected: int) -> Any:
@@ -155,18 +159,18 @@ def seed(java: LocalJava, user: str, stamp: Path) -> None:
             expected=expected,
         )
 
-    credit(FOOD, 35000)
+    credit("A", FOOD, 35000)
     buy("A", FOOD, 8200, 422)
-    credit(MEAL, 2400)
+    credit("B", MEAL, 2400)
     buy("B", MEAL, 8200, 422)
-    credit(MEAL, 10000)
+    credit("B2", MEAL, 10000)
     after_b = java.financial(user)
     require(
         after_b[0] == {FOOD: 35000, MEAL: 12400} and len(after_b[1]) == 3,
         "As recusas ou os créditos alteraram o saldo de forma inesperada.",
     )
     print("A/B créditos 201, compras 422/422, sem débito. Crédito posterior 201.")
-    credit(MEAL, 50000)
+    credit("C", MEAL, 50000)
     prior = java.financial(user)
     pending = buy("C", MEAL, 20000, 202)
     require(java.financial(user) == prior, "Pendência gerou débito.")
@@ -365,7 +369,13 @@ def check_confirmations(java: LocalJava, user: str, api: httpx.Client) -> None:
     require(java.financial(user) == ({MEAL: 0, FOOD: 0}, []), "D10 exige JAVA_DATASET novo.")
     merchant = java.login("estabelecimento.demo")
     rh = java.login("rh.demo")
-    java.call(f"/carteiras/{MEAL}/creditos", rh, payload={"valorCentavos": 20000}, expected=201)
+    java.call(
+        f"/carteiras/{MEAL}/creditos",
+        rh,
+        payload={"valorCentavos": 20000},
+        expected=201,
+        key="d10-credito",
+    )
     pending = java.call(
         "/compras",
         merchant,

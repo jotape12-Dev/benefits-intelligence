@@ -89,7 +89,7 @@ Na revisão `f36ead7`, foram verificados os seguintes fatos que constituem pré-
   - Expor a tentativa em `GET /carteiras/me/tentativas` e `GET /carteiras/me/tentativas/{attemptId}` para `colab-ana`.
 - **Passos HTTP verificáveis:**
   1. `POST /auth/login` como `rh-demo` -> obter `token_rh`.
-  2. `POST /carteiras/{wallet-ana-alim}/creditos` com `{"valorCentavos": 35000}` -> esperar `201`.
+  2. `POST /carteiras/{wallet-ana-alim}/creditos` com `Idempotency-Key: scen-a-credito` e `{"valorCentavos": 35000}` -> esperar `201`.
   3. `POST /auth/login` como `estab-ref-01` -> obter `token_estab_ref`.
   4. `POST /compras` com `Authorization: Bearer {token_estab_ref}`, `Idempotency-Key: scen-a-001`, body `{"carteiraId": "{wallet-ana-alim}", "valorCentavos": 8200}` -> esperar recusa HTTP (conforme contrato atual do Java, `422` ou erro de domínio mapeado).
   5. `POST /auth/login` como `colab-ana` -> obter `token_ana`.
@@ -140,9 +140,9 @@ Na revisão `f36ead7`, foram verificados os seguintes fatos que constituem pré-
   - Imutabilidade do evento histórico: o crédito em `T2` não pode sobrescrever nem reavaliar a tentativa de `T1`.
   - **Decisão ratificada (`decisions-m0.md` D2):** o Java **captura `availableCentsAtDecision = 2400` somente em `INSUFFICIENT_FUNDS`**, portanto o diagnóstico do Cenário B **cita explicitamente `R$ 24,00`** como saldo disponível no momento da decisão (`T1`), preservando o fato histórico mesmo com saldo atual de `R$ 124,00`.
 - **Passos HTTP verificáveis:**
-  1. Creditar `2400` em `wallet-ana-ref` via `POST /carteiras/{wallet-ana-ref}/creditos` (`rh-demo`) -> `201`.
+  1. Creditar `2400` em `wallet-ana-ref` via `POST /carteiras/{wallet-ana-ref}/creditos` (`rh-demo`, `Idempotency-Key: scen-b-credito-1`) -> `201`.
   2. `POST /compras` (`estab-ref-01`, `Idempotency-Key: scen-b-001`, `carteiraId: wallet-ana-ref`, `valorCentavos: 8200`) -> recusa HTTP.
-  3. Creditar `10000` em `wallet-ana-ref` via `POST /carteiras/{wallet-ana-ref}/creditos` (`rh-demo`) -> `201`.
+  3. Creditar `10000` em `wallet-ana-ref` via `POST /carteiras/{wallet-ana-ref}/creditos` (`rh-demo`, `Idempotency-Key: scen-b-credito-2`) -> `201`.
   4. `GET /carteiras/me/saldo` (`colab-ana`) -> confirmar saldo atual `12400` (> `8200`).
   5. `GET /v1/attempts` (`colab-ana`) -> obter `attemptId` de `T1`.
   6. `POST /v1/diagnoses` (`colab-ana`) com `attemptId` e `question: "Agora eu tenho R$ 124 de saldo, por que minha compra de R$ 82 falhou?"`.
