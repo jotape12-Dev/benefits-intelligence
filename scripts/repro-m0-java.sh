@@ -12,7 +12,7 @@ snap() { echo "    [db] lancamento=$(DB "SELECT string_agg(tipo||':'||valor_cent
 RH=$(tok rh.demo@example.invalid); COL=$(tok colaborador.demo@example.invalid)
 EST=$(tok estabelecimento.demo@example.invalid); MER=$(tok estabelecimento.mercado@example.invalid)
 echo "tabelas: $(DB "SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables WHERE schemaname='public'")"
-call "credito RH 30000" -X POST $B/carteiras/$W/creditos -H "Authorization: Bearer $RH" -H 'Content-Type: application/json' -d '{"valorCentavos":30000}'; snap
+call "credito RH 30000" -X POST $B/carteiras/$W/creditos -H "Authorization: Bearer $RH" -H "Idempotency-Key: k-credito" -H 'Content-Type: application/json' -d '{"valorCentavos":30000}'; snap
 buy "ACEITA 1500 (REFEICAO)" "$EST" k-ok 1500; snap
 buy "REPLAY ACEITA mesma chave" "$EST" k-ok 1500; snap
 buy "RECUSA saldo 29000" "$EST" k-saldo 29000; snap

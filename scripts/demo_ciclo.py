@@ -9,6 +9,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
+from uuid import uuid4
 
 import httpx
 
@@ -109,6 +110,8 @@ class Cycle:
                     f"/carteiras/{wallet}/creditos",
                     rh,
                     payload={"valorCentavos": 20000},
+                    # Chave nova a cada vez: o mesmo dia pode precisar de outro crédito.
+                    key=f"ciclo-credito-{uuid4()}",
                     expected=201,
                 )
 
