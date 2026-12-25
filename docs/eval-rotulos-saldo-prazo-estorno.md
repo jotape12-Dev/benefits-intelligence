@@ -56,7 +56,7 @@ Pendente com prazo já passado no relógio do **Java** não existe: a API devolv
 
 ## Divergências e decisões
 
-**Decidido pelo CTO em 25/12/2026.** Nos itens 1 e 2 a ação passa a ser `VIEW_WALLET`, em PR separado do produto. Até lá, as tabelas acima descrevem o código atual, e um caso novo deve usar `VIEW_WALLET`. Os itens 3 a 6 ficam como estão.
+**Decidido pelo CTO em 25/12/2026.** Nos itens 1 e 2 a ação passa a ser `VIEW_WALLET`, em PR separado do produto. Até lá, as tabelas acima descrevem o código atual. A mudança ainda depende do app e do caso `BI-EVAL-011`: não escreva casos para essas duas linhas antes de ela ser resolvida. Os itens 3 a 6 ficam como estão.
 
 
 1. **Texto e ação não combinam em "a conta não fecha".** A mensagem diz "consulte Minha carteira", mas a ação é `NONE`. Na lista incompleta, texto parecido vem com `VIEW_WALLET`.
