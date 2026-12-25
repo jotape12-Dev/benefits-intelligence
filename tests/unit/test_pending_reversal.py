@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
@@ -326,7 +327,18 @@ class Model:
 
     def call(self, request: ModelRequest) -> ModelResponse:
         self.requests.append(request)
-        return ModelResponse('{"intent":"CHECK_PURCHASE_STATUS"}', "replay", False, "teste")
+        raw = '{"intent":"CHECK_PURCHASE_STATUS"}'
+        if request.stage == "explanation":
+            # Resposta válida para a esgotada: se fosse pedida, trocaria a frase fixa.
+            raw = json.dumps(
+                {
+                    "messageTemplate": "As tentativas de confirmação por código se esgotaram "
+                    "e a compra não foi efetivada.",
+                    "nextAction": "NONE",
+                    "evidenceIds": ["evt"],
+                }
+            )
+        return ModelResponse(raw, "replay", False, "teste")
 
 
 @pytest.mark.parametrize(
@@ -338,6 +350,10 @@ class Model:
             "O prazo terminou em 25/12/2026 às 15:00",
         ),
         (reversed_purchase(), "devolveu R$ 50,00"),
+        (
+            decision("EXHAUSTED", reasonCode="CONFIRMATION_ATTEMPTS_EXHAUSTED"),
+            "Ela não pode mais ser confirmada.",
+        ),
     ],
 )
 def test_model_neither_writes_nor_receives_these_facts(

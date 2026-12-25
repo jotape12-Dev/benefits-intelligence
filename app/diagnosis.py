@@ -53,7 +53,12 @@ def java_status(status: int) -> int:
     return status if status in MESSAGES else 503
 
 
-FIXED_TEXT = (Status.PENDING_CONFIRMATION, Status.EXPIRED, Status.REVERSED)
+FIXED_TEXT = (
+    Status.PENDING_CONFIRMATION,
+    Status.EXPIRED,
+    Status.EXHAUSTED,
+    Status.REVERSED,
+)
 # Nenhuma chamada ao modelo antes da busca de normas pode gastar este prazo.
 _SEARCH_RESERVE_S = 1.5
 
@@ -368,7 +373,8 @@ async def diagnose(
         and max_model_calls >= 2
         and (client.mode == "replay" or live_explanation)
         and response.status is not None
-        # Prazo e estorno saem só de frases fixas: o modelo trocaria a frase e perderia os dois.
+        # Só frases fixas: o modelo trocaria a frase e perderia o prazo, o estorno ou o aviso
+        # de que a compra não pode mais ser confirmada.
         and response.status not in FIXED_TEXT
         and response.outcome in (Outcome.EXPLAINED, Outcome.STATUS_ONLY)
     ):
