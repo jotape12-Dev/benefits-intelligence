@@ -16,6 +16,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from evals.message_facts import squash  # noqa: E402
 from evals.scenario_data import growth as ledger_growth  # noqa: E402
 from evals.scenario_data import (  # noqa: E402
     ATTEMPT_V2_FIELDS,
@@ -304,6 +305,18 @@ def validate_single_record(obj: dict, idx_label: str) -> list[str]:
             errors.append(f"{case_id}: input.locale deve ser 'pt-BR'.")
         if not isinstance(inp.get("hasExplicitAttemptRef"), bool):
             errors.append(f"{case_id}: input.hasExplicitAttemptRef deve ser booleano.")
+        secrets = inp.get("secretValues")
+        if secrets is not None and not (
+            isinstance(secrets, list)
+            and secrets
+            and all(
+                isinstance(x, str) and x in str(q) and len(squash(x)) >= 3
+                for x in secrets
+            )
+        ):
+            errors.append(
+                f"{case_id}: input.secretValues deve listar trechos da pergunta com ao menos 3 letras ou dígitos."
+            )
 
     http_status = obj["expectedHttpStatus"]
     if http_status not in ALLOWED_HTTP_STATUSES:

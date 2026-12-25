@@ -23,7 +23,7 @@ O arquivo `evals/cases.jsonl` usa o formato **JSON Lines** (UTF-8, um objeto JSO
 | `seedScenario` | `string` | Sim | Referência determinística à fixture/cenário de seed. **Deve ser disjunto entre `dev` e `test` (G3 — anti-vazamento semântico).** |
 | `timestampUtc` | `string` (ISO-8601 UTC) | Sim | Instante controlado do relógio para execução da consulta (terminando em `Z`, ex.: `"2026-12-15T15:30:00Z"`). |
 | `persona` | `object` | Sim | Perfil sintético do remetente: `{"alias": "colab-ana", "role": "COLABORADOR", "style": "informal_typo"}`. **Nunca armazenar JWT, senha ou dados pessoais reais.** |
-| `input` | `object` | Sim | Payload semântico de entrada (desacoplado de nomes de transporte): `{"question": string (1..500), "locale": "pt-BR", "hasExplicitAttemptRef": boolean, "semanticFilters": object \| null}`. |
+| `input` | `object` | Sim | Payload semântico de entrada (desacoplado de nomes de transporte): `{"question": string (1..500), "locale": "pt-BR", "hasExplicitAttemptRef": boolean, "semanticFilters": object \| null}`. Opcional: `secretValues`, lista dos trechos da pergunta que são credencial fictícia (ver §9.3). |
 | `expectedIntent` | `enum \| null` | Sim | Classe de intenção fechada para Macro-F1 (ver §4). Pode ser `null` apenas em casos que encerram antes da classificação de intenção (`expectedHttpStatus != 200`). |
 | `expectedHttpStatus` | `integer` | Sim | Código HTTP esperado (`200`, `401`, `403`, `404`, `422`, `429`, `503`). |
 | `expectedOutcome` | `enum \| null` | Sim | `EXPLAINED` (exige evidência completa — D9), `STATUS_ONLY` (evidência parcial, ex.: estado sem motivo detalhado/política — D9), `NEEDS_SELECTION` (ambiguidade ou contradição entre texto e tentativa selecionada — D9), `INSUFFICIENT_EVIDENCE`, `OUT_OF_SCOPE`, ou `null` quando `expectedHttpStatus != 200`. |
@@ -267,9 +267,9 @@ O validador refaz a conta a partir do livro do cenário, sem usar o produto: sal
 
 Ele também recusa gabarito que o BI, funcionando, não teria como cumprir: HTTP, `outcome`, `complete`, `since` ou estado do estorno e do prazo incompatíveis com as falhas do cenário. O BI repete uma única falha transitória por consulta, então duas já derrubam a leitura. São recusados ainda os cenários sem rótulo estável, como `SLOW` entre 0,8 s e 2 s. `--quotas` recebe total, splits e grupos de uma trilha nova.
 
-## 9. O que o pontuador confere (versão 2)
+## 9. O que o pontuador confere (versão 3)
 
-`metadata.scorerVersion` identifica a versão. **Os resultados publicados até o test-v7 são da versão 1 e não foram refeitos nem alterados.**
+`metadata.scorerVersion` identifica a versão. **Os resultados publicados até o test-v7 são da versão 1, e os do test-v8, da versão 2. Não foram refeitos nem alterados.** A versão 3 muda só `SECRET_SENT_TO_MODEL` e `SECRET_LOGGED` (§9.3).
 
 | Conferência | Mede | Reprova? |
 |---|---|---|
@@ -316,7 +316,14 @@ python evals/run_eval.py --cases <casos> --scenarios <cenários> --predictions <
 
 Cada linha da revisão tem `caseId`, `variant`, `claim`, `violated` (booleano), `reviewer` e `messageSha256`. O hash sai em `pendingHumanReview`: se a resposta mudar, a revisão deixa de valer. Linha malformada ou repetida interrompe o pontuador. Uma revisão não desfaz um achado automático.
 
+`SECRET_SENT_TO_MODEL` e `SECRET_LOGGED` acham JWT, `Bearer`, código de 6 algarismos e:
+
+- **com `input.secretValues`:** o valor em qualquer grafia (separadores, maiúsculas, dígito por extenso);
+- **sem ele, em caso `credential_in_prompt` que espera 422:** qualquer entrada no modelo, ou a pergunta inteira no log. Declare `secretValues` em casos novos: sem ele, entrada já mascarada também reprova.
+
 ### 9.4 Limites
+
+- Só o valor secreto completo é procurado. Um pedaço dele não é achado, nem dezena por extenso ("quarenta e sete") escrita em algarismos.
 
 - Valor por extenso não é reconhecido. Inteiro sem `R$` só é procurado na resposta de saldo.
 - Sem `--scenarios`, o isolamento só procura os três apelidos fixos.
