@@ -1,6 +1,6 @@
 # Reprodução da demo em um comando
 
-> Registro de 21/12/2026, com o Java em `42f0ddb`. A revisão fixada hoje é `255ae57b5ef345d0ab5d5aac2eca40c20decfc97`.
+> Registro de 21/12/2026, com o Java em `42f0ddb`. A revisão fixada hoje é `f185f8faa014c384900ea3f57f84c7446dbc758c`.
 
 Em 21/12/2026, a main pública do Java estava em `42f0ddb1ae07a419483434d73e6969671740432f`. O PR #1 foi integrado em `b4c9c0515bb6b8cc100f38ea2e10e5347854fb2b`. A API pública do GitHub confirmou que a revisão fixada está um commit à frente desse merge, sem commits atrás. A revisão contém `V9__purchase_attempt_evidence.sql` e o controlador `/carteiras/me/tentativas`.
 
