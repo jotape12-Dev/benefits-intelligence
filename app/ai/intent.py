@@ -6,7 +6,13 @@ from datetime import date, datetime, timedelta
 from enum import StrEnum
 from typing import Literal, Protocol, runtime_checkable
 
-from app.domain.input import LOCAL, SensitiveInput, guard_model_input, relative_date
+from app.domain.input import (
+    LOCAL,
+    SensitiveInput,
+    guard_model_input,
+    mask_opaque,
+    relative_date,
+)
 from app.retrieval.models import PolicyCategory
 
 
@@ -116,13 +122,13 @@ _STATUS_RE = re.compile(
 
 
 def sanitize_question_for_intent(question: str) -> str:
-    """AI-2: aplica guard_model_input e mascara valores/datas/UUIDs antes do classificador."""
+    """AI-2: aplica guard_model_input e mascara valores, datas, UUIDs e o que parecer segredo."""
     guard_model_input(question)
     masked = _AMOUNT_RE.sub("{{AMOUNT}}", question)
     masked = _ISO_DATE_RE.sub("{{DATE}}", masked)
     masked = _BR_DATE_RE.sub("{{DATE}}", masked)
     masked = _UUID_RE.sub("{{ID}}", masked)
-    return masked
+    return mask_opaque(masked)
 
 
 def extract_amount_cents(text: str) -> int | None:
