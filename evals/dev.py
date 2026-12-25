@@ -159,7 +159,9 @@ def evaluate(work: Path, live: bool) -> int:
             row.pop("latencyMs", None)
         predictions.write_text("".join(json.dumps(row) + "\n" for row in rows))
 
-    summary = run_evaluation(cases, predictions, split_filter="dev")
+    summary = run_evaluation(
+        cases, predictions, split_filter="dev", scenarios_path=Path("evals/scenarios.json")
+    )
     meta = summary["metadata"]
     if not live:
         meta.pop("generatedAtUtc")
@@ -175,6 +177,7 @@ def evaluate(work: Path, live: bool) -> int:
     )
     meta.update(
         casesFile="evals/cases.jsonl",
+        scenariosFile="evals/scenarios.json",
         datasetHashScope="Linhas dev serializadas em JSONL UTF-8",
         predictionsFile=None,
         scope=scope,

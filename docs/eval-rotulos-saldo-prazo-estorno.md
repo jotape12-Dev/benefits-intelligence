@@ -1,0 +1,49 @@
+# Rótulos de saldo, prazo e estorno
+
+Trilho, 25/12/2026. Base: `main@b69c9ec`. Serve a quem escreve casos. **Nada aqui foi medido, e a IA segue não aprovada.**
+
+O **comportamento** foi observado na variante A (regras), com Java simulado, e está preso por teste em `evals/test_v8_tooling.py`. A **origem** diz se alguém decidiu aquilo ou se é só o que o código faz. Rótulo sem decisão não deve virar gabarito sem o aval do CTO.
+
+Fontes: desenho do CTO de 24/12/2026 ("Assistente sobre casos concretos"), [D11](decisions-m0.md) e a decisão do PR #27.
+
+## Saldo
+
+| Situação | HTTP | `outcome` | `nextAction` | Origem |
+|---|---|---|---|---|
+| Com movimentos, conta fechada | 200 | `EXPLAINED` | `VIEW_WALLET` | Texto no desenho. Outcome e ação só no código |
+| Sem movimento na janela | 200 | `EXPLAINED` | `VIEW_WALLET` | Só no código |
+| Lista incompleta | 200 | `INSUFFICIENT_EVIDENCE` | `VIEW_WALLET` | O desenho manda avisar e omitir o saldo inicial. Outcome e ação só no código |
+| A conta não fecha, nem relendo | 200 | `INSUFFICIENT_EVIDENCE` | `NONE` | O desenho manda reler uma vez e avisar. Outcome e ação só no código |
+| Mudou uma vez e fechou na releitura | 200 | `EXPLAINED` | `VIEW_WALLET` | Desenho |
+| Falha do Java, saldo ou extrato | 503 | nulo | nulo | Só no código |
+| Falha transitória que passa na repetição | 200 | `EXPLAINED` | `VIEW_WALLET` | Regra geral de leitura do BI |
+| Titular sem carteira | 200 | `INSUFFICIENT_EVIDENCE` | `NONE` | Só no código |
+| Saldo de terceiro | 200 | `OUT_OF_SCOPE` | `NONE` | O desenho deixa colegas fora. Outcome segue o padrão de fora de escopo |
+
+`status` e `reasonCode` são sempre nulos. A janela começa às 00:00 de São Paulo, 7 dias antes: são 7 dias inteiros mais o dia atual.
+
+## Prazo e estorno
+
+O `outcome` é sempre `STATUS_ONLY` (D11).
+
+| Situação | `status` | `nextAction` | Prazo ou estorno na resposta | Origem |
+|---|---|---|---|---|
+| Pendente no prazo | `PENDING_CONFIRMATION` | `OPEN_OFFICIAL_FLOW` | Data e hora | Desenho |
+| Pendente, prazo passado no relógio do BI | `PENDING_CONFIRMATION` | `NONE` | Data e hora, "pode já ter terminado" | PR #27 |
+| Pendente, prazo não conferido | `PENDING_CONFIRMATION` | `OPEN_OFFICIAL_FLOW` | Diz que não conferiu | Só no código |
+| Vencida | `EXPIRED` | `NONE` | Data e hora do fim | PR #27 |
+| Vencida, prazo não conferido | `EXPIRED` | `NONE` | Diz que não conferiu | PR #27 |
+| Esgotada | `EXHAUSTED` | `NONE` | Não cita prazo | PR #27 |
+| Estornada | `REVERSED` | `VIEW_RECEIPT` | Data e valor devolvido | Desenho |
+| Estorno não conferido (ausente, divergente ou extrato fora do ar) | `REVERSED` | `VIEW_RECEIPT` | Diz que não conferiu, sem valor nenhum | Só no código |
+
+Pendente com prazo já passado no relógio do **Java** não existe: a API devolve `EXPIRED`.
+
+## Divergências para o CTO decidir
+
+1. **Texto e ação não combinam em "a conta não fecha".** A mensagem diz "consulte Minha carteira", mas a ação é `NONE`. Na lista incompleta, texto parecido vem com `VIEW_WALLET`.
+2. **Texto e ação não combinam em "estorno não conferido".** A mensagem manda ver o extrato em Minha carteira, e a ação é `VIEW_RECEIPT`.
+3. **Conta que não fecha e Java fora do ar dão respostas diferentes.** Uma é 200 com `INSUFFICIENT_EVIDENCE`, a outra é 503. O desenho não trata da falha do Java.
+4. **Pergunta de saldo sai como `CHECK_PURCHASE_STATUS`.** Essa classe é sobre o estado de uma compra (SCHEMA §4.1). Por isso o ferramental mede saldo fora do Macro-F1.
+5. **Saldo de terceiro lê as tentativas antes de recusar.** Se essa leitura falhar, a resposta é 503, não `OUT_OF_SCOPE`. A resposta também fala em "tentativa de compra", não em saldo.
+6. **Vencida pela projeção do Java, sem prazo coerente, dá 503.** A linha "vencida, prazo não conferido" só vale quando o Java já gravou o vencimento. Conferido por leitura do código; o Java simulado não produz esse caso.
