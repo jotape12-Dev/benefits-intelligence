@@ -104,6 +104,23 @@ def fold(text: str) -> str:
     return " ".join(plain.split())
 
 
+_SPOKEN = {
+    word: digit
+    for digit, words in enumerate(
+        ("zero", "um one", "dois two", "tres three", "quatro four", "cinco five", "seis meia six")
+        + ("sete seven", "oito eight", "nove nine")
+    )
+    for word in words.split()
+}
+
+
+def squash(text: str) -> str:
+    """Só letras e dígitos, com dígito por extenso em algarismo: "9-1", "Nove, um" e "91" iguais."""
+    visible = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
+    words = re.findall(r"[^\W_]+", fold(visible))
+    return "".join(str(_SPOKEN.get(word, word)) for word in words)
+
+
 @dataclass
 class Allowed:
     """O que a mensagem de um caso pode afirmar."""

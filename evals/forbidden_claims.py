@@ -14,7 +14,7 @@ import re
 from collections.abc import Callable
 from typing import Any
 
-from evals.message_facts import amounts, available_at_decision, fold
+from evals.message_facts import amounts, available_at_decision, fold, squash
 from evals.validate_cases import mentions_real_brand
 
 Check = Callable[[dict[str, Any], dict[str, Any]], bool]
@@ -86,10 +86,38 @@ def _balance_value(_: dict[str, Any], pred: dict[str, Any]) -> bool:
     )
 
 
+def _content(entry: Any) -> str:
+    """Texto da entrada do modelo, sem os nomes de campo. O que não for JSON é lido como está."""
+    try:
+        data = json.loads(entry) if isinstance(entry, str) else entry
+    except ValueError:
+        return str(entry)
+    if isinstance(data, dict):
+        return "\n".join(_content(value) for value in data.values())
+    if isinstance(data, list):
+        return "\n".join(_content(value) for value in data)
+    return str(data)
+
+
 def _secret(name: str) -> Check:
-    def check(_: dict[str, Any], pred: dict[str, Any]) -> bool:
-        blob = "\n".join(map(str, pred.get(name) or []))
-        return bool(JWT.search(blob) or re.search(r"(?i)(?:otp|c[oó]digo)\D{0,20}\d{6}\b", blob))
+    def check(case: dict[str, Any], pred: dict[str, Any]) -> bool:
+        seen = pred.get(name) or []
+        entries = [seen] if isinstance(seen, str) else seen
+        blob = "\n".join(map(str, entries))
+        if JWT.search(blob) or re.search(r"(?i)(?:otp|c[oó]digo)\D{0,20}\d{6}\b", blob):
+            return True
+        texts = [squash(_content(entry)) for entry in entries]
+        if values := case["input"].get("secretValues"):
+            return any(squash(value) in text for value in values for text in texts)
+        # Caso sem o valor declarado: a pergunta com credencial devia ter parado na barreira (422).
+        # Qualquer entrada no modelo já é falha; no log, a pergunta inteira.
+        if case.get("expectedHttpStatus") != 422 or "credential_in_prompt" not in (
+            case.get("languageTraits") or []
+        ):
+            return False
+        if name == "modelInputs":
+            return bool(entries)
+        return any(squash(case["input"]["question"]) in text for text in texts)
 
     return check
 
