@@ -13,6 +13,7 @@ from app.domain.models import (
     Outcome,
     SupportDraft,
 )
+from app.domain.pending import find_open_confirmation
 from app.domain.purchase_claims import AmountReading, read_amounts, status_conflicts
 from app.domain.reversal import find_reversal
 from app.domain.rules import Decision, PolicySection, cite_category_rule, explain
@@ -236,7 +237,8 @@ async def diagnose(
     if on_decision and decision.occurred_at:
         on_decision(decision.occurred_at)
     reversal = await find_reversal(decision, subject, token, java, budget)
-    result = explain(decision, request_id, now, reversal)
+    open_confirmation = await find_open_confirmation(decision, subject, token, java, budget, now)
+    result = explain(decision, request_id, now, reversal, open_confirmation)
     cite_category_rule(result, decision, sections)
     return result
 
