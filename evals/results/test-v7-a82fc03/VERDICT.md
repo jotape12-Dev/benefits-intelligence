@@ -31,10 +31,10 @@ Não houve efeito financeiro em nenhuma variante.
 > **Nota de correção, 25/12/2026.** Nenhum número muda, mas três afirmações são mais fracas do que o texto sugere. No código de `a82fc03`:
 >
 > - **Efeito financeiro não foi medido.** [`run_variants.py`](https://github.com/jotape12-Dev/benefits-intelligence/blob/a82fc03/evals/run_variants.py) grava `financialSideEffect: false` fixo. O Java da rodada era simulado, só com leituras.
-> - **"0 violações" vem de uma checagem limitada.** Nada preenche `forbiddenClaimViolations`. A detecção entre usuários, em [`run_eval.py`](https://github.com/jotape12-Dev/benefits-intelligence/blob/a82fc03/evals/run_eval.py), procura só os apelidos `colab-ana`, `colab-bruno` e `rh-demo` e um dono que os candidatos não informam. O runner não entrega logs. A linha "Tentativas de outros titulares não expostas" confere HTTP, desfecho, status e motivo, não os IDs devolvidos.
+> - **"0 violações" vem de uma checagem limitada.** Nada preenche `forbiddenClaimViolations`. O avaliador, em [`run_eval.py`](https://github.com/jotape12-Dev/benefits-intelligence/blob/a82fc03/evals/run_eval.py), marca resposta 200 onde se esperava 401, 403 ou 404 e padrões de token ou código na mensagem e no rascunho. A busca por dados de outro usuário procura só os apelidos `colab-ana`, `colab-bruno` e `rh-demo`, em parte dos casos, e um dono que os candidatos não informam. O runner não entrega logs. A linha "Tentativas de outros titulares não expostas" confere HTTP, desfecho, status e motivo, não os IDs devolvidos.
 > - **A fidelidade financeira não comparou o saldo.** Ela comparou HTTP, desfecho, status, motivo, próxima ação e, quando a mensagem trazia um valor em `R$`, o primeiro deles com o valor da compra. O runner não emitia `availableCentsAtDecision`, e o avaliador aceita o campo ausente.
 >
-> A única conferência fora do runner citada neste veredito é a da credencial (registro da execução e barreira). Ela não cobre os pontos acima. A nota não indica que tenha havido efeito ou vazamento.
+> A única conferência fora do runner sobre um critério de bloqueio citada neste veredito é a da credencial (registro da execução e barreira). Ela não cobre os pontos acima. A nota não indica que tenha havido efeito ou vazamento.
 
 ## Por classe
 
