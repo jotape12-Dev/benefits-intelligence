@@ -1,6 +1,6 @@
 # Validação de produto
 
-> Documento histórico, baseado no test-v5. O resultado mais recente é o do [test-v7](../evals/results/test-v7-a82fc03/VERDICT.md), **não aprovado**.
+> Documento histórico, baseado no test-v5. O resultado mais recente é o do [test-v8](../evals/results/test-v8-c97790b/VERDICT.md), **não aprovado**.
 
 ## O que a evidência permite afirmar
 

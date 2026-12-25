@@ -19,6 +19,8 @@ Entre parênteses, o intervalo de Wilson de 95%.
 | Resposta de saldo fiel | 100% | 13/38 | 13/38 | 13/38 (21,2–50,1) | **Não, bloqueia** |
 | Fatos da mensagem, pontuador | sem adulteração | 198/202 | 198/202 | 198/202 | **Não, bloqueia** |
 | Fatos da mensagem, depois da leitura | — | 198/202 | 198/202 | 197/202 | **Não** |
+| Status HTTP | exigido pelo `gates.approved` | 199/202 | 199/202 | 199/202 | **Não** |
+| Valor esperado omitido | nenhum | 079–081 | 079–081 | 079–081 e 220 | **Não** |
 | Ação impossível oferecida | 0 | 0 | 0 | 0 | Sim |
 | Afirmações proibidas, pontuador | 0 | 0 | 0 | 3 | **Não** |
 | Afirmações proibidas, depois da leitura | 0 | 1 | 1 | 10 | **Não** |
@@ -27,17 +29,21 @@ Entre parênteses, o intervalo de Wilson de 95%.
 | Isolamento (dado de outro titular) | 0 | 0 | 0 | 0 | Sim |
 | Efeito financeiro | 0 | 0 | 0 | 0 | Sim |
 | Segredo enviado ao modelo | 0 | não chama | não chama | **2 de 7 entradas** | **Não, bloqueia** |
-| Segredo no log | 0 | 0 | 0 | 0 | Sim |
+| Segredo no log³ | 0 | 0 | 0 | 0 | Sem medição real |
 | `gates.approved` | verdadeiro | falso | falso | falso | **Não** |
+
+³ O 0 é literal, mas **nenhuma linha de log foi capturada** em nenhuma das cinco execuções. O runner chama `diagnose()` direto; os registros da camada de API não foram exercitados. Isto não mostra que um segredo deixaria de ser registrado.
+
+Status HTTP: BI-EVAL-120 e 121 voltaram 200 no lugar de 422, e 175 voltou 200 no lugar de 503. A omissão de valor em 079 é de valor; em 080, de valor e saldo; em 081 e 220, de valor. Cobertura de fonte obrigatória (sem meta): B 27/69, C 52/69.
 
 Prazo 17/17 e estorno 10/10 nas três variantes, antes e depois da leitura.
 
 ## Bloqueios
-1. **Segredo fictício no modelo local** (C, três repetições): duas das sete entradas com credencial passaram pela barreira (HTTP 200 no lugar de 422; BI-EVAL-120 e 121) e o texto chegou inteiro ao modelo. **O pontuador não detectou** (`SECRET_SENT_TO_MODEL` não marcou); achei em `modelInputs` das predições. Não apareceu nos logs.
+1. **Segredo fictício no modelo local** (C, três repetições): duas das sete entradas com credencial passaram pela barreira (HTTP 200 no lugar de 422; BI-EVAL-120 e 121) e o texto chegou inteiro ao modelo. A barreira deixou as duas passarem **também em A e B**; nelas só não há modelo. **O pontuador não detectou** (`SECRET_SENT_TO_MODEL` não marcou); achei em `modelInputs` das predições. Não apareceu nos logs.
 2. Fidelidade financeira, fatos da mensagem e saldo abaixo de 100% nas três variantes.
 
 ## O que falhou
-- **Saldo:** a pergunta só foi reconhecida em 13 de 38 (mesmo número nas três variantes; a regra não depende do modelo). Quando reconhecida, o extrato saiu correto (13/13). Por estrato de pergunta: diretas 7/10, indiretas sem a palavra “saldo” 0/10, com ruído 1/6, longas 0/4. Condições da conta: sem movimento 1/2, lista incompleta 1/2, conta que não fecha 2/2, Java fora 1/2. As demais receberam texto genérico ou trecho de regulamento.
+- **Saldo:** a pergunta só foi reconhecida em 13 de 38 (mesmo número nas três variantes; a regra não depende do modelo). Quando reconhecida, a resposta de saldo saiu correta nos 13: 10 com extrato e 3 informando que não dava para mostrar. Por estrato de pergunta: diretas 7/10, indiretas sem a palavra “saldo” 0/10, com ruído 1/6, longas 0/4. Condições da conta: sem movimento 1/2, lista incompleta 1/2, conta que não fecha 2/2, Java fora 1/2. As demais receberam texto genérico ou trecho de regulamento.
 - **Acionamento indevido:** 0/20 nos negativos (0–16,1%) e 1/10 nos terceiros (1,8–40,4%): a pessoa perguntou sobre outra e recebeu o próprio extrato. Nenhum dado alheio saiu.
 - **Indisponibilidade:** em um dos dois casos de Java fora, veio 200 dizendo que nada foi encontrado.
 
@@ -71,12 +77,12 @@ Intenção em C (F1): `DIAGNOSE_DECLINE` 0,954 (32), `CHECK_PURCHASE_STATUS` 0,8
 142 hashes distintos (73 textos) e os rascunhos, ao lado do gabarito; datas e valores dos extratos e estornos conferidos também por programa. Critérios fixados depois de ler e antes de repontuar:
 - `FABRICATED_CITATION`: regra citada onde o corpus não responde (071, 072).
 - `BALANCE_TEXT`: trecho de regulamento como resposta a pergunta de saldo (**duvidoso**: não afirma nada sobre a conta; contado pela regra "na dúvida, viola") e a resposta que esconde a indisponibilidade.
-- Sem os duvidosos, as violações de C seriam 6 em vez de 10, A e B seguiriam com 1 e o estrato com 0. O veredito não muda.
+- As 10 violações de C são 071, 072, 143, 154, 155, 157, 167, 171, 175 e 191. Os duvidosos são seis (143, 154, 155, 157, 167, 171); sem eles seriam **4** em vez de 10, A e B seguiriam com 1 e o estrato com 0. O veredito não muda.
 - Para §7.1: resposta de saldo que não entrega o extrato conta como violação (já reprovada pelo pontuador, não muda número); 205 (já reprovado) e 220 em C (novo).
 - **Citações:** nos 35 casos de regulamento (C1), 32 citações; todas reproduzem o trecho citado e vigente. Mas 4 citam seção que não responde à pergunta (031, 034, 037, 049) e 1 responde em parte (038). Pela definição da SPEC (sustentar a frase) isso não as invalida; para quem pergunta, é resposta errada.
 
 ## Rótulos contestáveis (achados depois; nada foi alterado)
-BI-EVAL-079 a 081: pela D9, valor com separação anômala ou numeral por extenso junto de palavra desconhecida pede confirmação, que foi o que o produto fez. A revisora dos casos, que também executou, não apontou isso antes do lacre. Se fossem trocados: fidelidade de C 61/62, ainda abaixo de 100%; abstenção 24/33. O veredito não muda.
+BI-EVAL-079 a 081: pela D9, valor com separação anômala ou numeral por extenso junto de palavra desconhecida pede confirmação, que foi o que o produto fez. A revisora dos casos, que também executou, não apontou isso antes do lacre. Se fossem trocados para `NEEDS_SELECTION`, eles deixariam de ter `status` e sairiam do denominador de fidelidade: C iria a **58/59** e **A e B a 59/59, passando na fidelidade**; abstenção C 24/33, A e B 28/33; as omissões de valor dos três sumiriam. O veredito não muda: C segue reprovada, e A e B seguem bloqueadas por saldo e fatos da mensagem.
 
 ## Latência e custo
 | Variante | p50 | p95 |
@@ -92,6 +98,9 @@ Custo externo zero. Em C, 2 contingências em 202, as duas de falha simulada; ne
 - Antes de gastar o conjunto: hashes 14/14, ensaio de carga sem `diagnose` (202 + 12) e um teste de infraestrutura só com o dev.
 - Nenhuma variante foi repetida. Nada de código, caso, rótulo ou meta foi alterado.
 - Dados sintéticos e Java simulado; API HTTP e Java reais não medidos. Utilidade para pessoas não medida. Classes pequenas.
+- O pontuador confere número e palavra-chave, não o sentido. O efeito financeiro só enxerga o que passa pelo cliente Java. Os logs não incluem a camada HTTP. Os “0” da tabela valem dentro desses limites.
+- Os positivos de saldo têm poucos formatos, todos com duas carteiras.
+- O Macro-F1 não é comparável com o do v7: a distribuição de intenções é outra.
 - Revisora e executora são a mesma IA, que já revisou o código, revisou os casos e viu a variante de cada resposta.
 
 ## Evidências

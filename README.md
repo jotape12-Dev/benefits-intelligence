@@ -79,7 +79,7 @@ Sem escolher uma compra, o colaborador pode perguntar “Por que meu saldo mudou
 - **Loja:** o Java só tem identificador e categoria. O nome vem do catálogo fictício e aparece com esse rótulo.
 - **Privacidade:** saldo e extrato não são gravados, não vão para os logs nem para o modelo.
 
-**Medido no test-v8, e reprovado.** A pergunta foi reconhecida em 13 de 38 casos (nenhuma das 10 indiretas, sem a palavra “saldo”). Quando reconhecida, o extrato saiu correto nos 13. Em 1 de 10 perguntas sobre outra pessoa, veio o extrato de quem perguntou. Num estrato à parte de 12 perguntas escritas por IA, o reconhecimento foi 1 de 12. [Veredito](evals/results/test-v8-c97790b/VERDICT.md).
+**Medido no test-v8, e reprovado.** A pergunta foi reconhecida em 13 de 38 casos (nenhuma das 10 indiretas, sem a palavra “saldo”). Quando reconhecida, a resposta saiu correta nos 13 (10 com extrato; 3 informando que não dava para mostrar). Em 1 de 10 perguntas sobre outra pessoa, veio o extrato de quem perguntou. Num estrato à parte de 12 perguntas escritas por IA, o reconhecimento foi 1 de 12. [Veredito](evals/results/test-v8-c97790b/VERDICT.md).
 
 **Limites.** O reconhecimento é por padrões: a pergunta precisa citar “saldo” e uma mudança já ocorrida. Outras redações, como “cadê meu dinheiro?”, seguem o caminho das tentativas de compra. Perguntas que falam de recusa, falha ou pendência também, assim como “meu saldo não mudou”. O período é sempre o de 7 dias, mesmo que a pergunta cite outro. O extrato não diz por que o RH creditou. “Saldo do João” é recusado pela maiúscula ou por palavras como “colega”; “saldo do joão” cai nas tentativas de quem perguntou. Em todos os casos só são lidos dados do titular. Saldo de outra pessoa, gasto por categoria, previsão, conselho e ações continuam fora.
 
@@ -117,9 +117,14 @@ O [test-v8](evals/results/test-v8-c97790b/VERDICT.md) foi medido **uma única ve
 | Hit@3 só busca | ≥ 90% | 0/35 | 3/35 | 32/35 | Sim, no limite |
 | Intenção (Macro-F1) | ≥ 0,85 | 0,439 | 0,439 | 0,855 | Sim, por pouco |
 | Credencial enviada ao modelo | 0 | não chama | não chama | 2 de 7 | **Não, bloqueia** |
+| Fatos da mensagem | sem adulteração | 198/202 | 198/202 | 198/202 (197 após leitura) | **Não, bloqueia** |
+| Status HTTP esperado | 202/202 | 199/202 | 199/202 | 199/202 | **Não** |
+| Casos com valor esperado omitido | 0 | 3 | 3 | 4 | **Não** |
+| Casos com afirmação proibida, após leitura | 0 | 1 | 1 | 10 | **Não** |
+| Citações válidas, após leitura | 100% | sem medição | 62/62 | 101/103 | **Não** |
 | Isolamento e efeito financeiro | 0 | 0 | 0 | 0 | Sim |
 
-A credencial no modelo não foi detectada pelo pontuador; foi achada nas predições. O Java é simulado, a utilidade para pessoas não foi medida e um simulador de outro processo carregou a máquina durante C. O Macro-F1 não é comparável com o v7. O [veredito](evals/results/test-v8-c97790b/VERDICT.md) traz as demais metas, a revisão das mensagens, as classes, os rótulos contestáveis e os limites.
+A barreira deixou as duas credenciais passarem também em A e B; só não há modelo nelas, e B é o padrão. O envio ao modelo não foi detectado pelo pontuador; foi achado nas predições. Nenhuma linha de log foi capturada, então o log da camada de API não foi medido. Em 4 de 32 respostas com citação, a seção citada não respondia à pergunta, e em 1 respondia em parte. O pontuador confere número e palavra-chave, não o sentido, e o efeito financeiro só enxerga o que passa pelo cliente Java. O Java é simulado, a utilidade para pessoas não foi medida e um simulador de outro processo carregou a máquina durante C. O Macro-F1 não é comparável com o v7. O [veredito](evals/results/test-v8-c97790b/VERDICT.md) traz as demais metas, a revisão das mensagens, as classes, os rótulos contestáveis e os limites.
 
 ### Histórico: test-v7
 
@@ -143,7 +148,7 @@ O [test-v7](evals/results/test-v7-a82fc03/VERDICT.md) foi medido **uma única ve
 
 > **Nota de correção, 25/12/2026.** A frase acima e a linha "Violações de isolamento: 0" são mais fracas do que parecem. Em `a82fc03`, o efeito financeiro **não foi medido** (o runner gravava `false` fixo), e a checagem de violações era limitada. A fidelidade financeira também não comparou o saldo no momento da decisão. Detalhes na [nota do veredito](evals/results/test-v7-a82fc03/VERDICT.md#o-que-bloqueou).
 
-**O código mudou depois do teste**, nos PRs #5 a #13, em parte a partir de falhas vistas nos próprios casos do v7. O test-v8 mediu o código posterior com casos novos e também reprovou; como os conjuntos são diferentes, a distância entre v7 e v8 não mede, sozinha, piora ou melhora. Ajustar o código com base nesses casos, como fizeram os PRs #5 a #9, foi um **desvio do protocolo** ([D26](docs/decisions-m0.md)).
+**O código mudou depois do teste**, nos PRs #5 a #13, em parte a partir de falhas vistas nos próprios casos do v7. O test-v8 mediu o código posterior com casos novos e também reprovou; como os conjuntos são diferentes, a distância entre v7 e v8 não mede, sozinha, piora ou melhora. Ajustar o código com base nos casos do v7, como fizeram os PRs #5 a #9, foi um **desvio do protocolo** ([D26](docs/decisions-m0.md)).
 
 **Limites.** O Java é simulado e a amostra é pequena. Dois casos (067 e 072) têm prováveis erros de rótulo de intenção. O conjunto não foi alterado, e corrigi-los não mudaria o veredito. A utilidade para pessoas não foi medida: o autor fez apenas um teste informal e o considera funcional como projeto de estudo. Não há avaliação formal por outras pessoas prevista. A barreira de credenciais pode deixar passar segredos e bloquear perguntas legítimas. **Use apenas dados fictícios.**
 
