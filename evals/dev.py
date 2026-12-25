@@ -13,6 +13,7 @@ from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import FrameType
+from typing import Any
 
 import httpx
 import psycopg
@@ -22,6 +23,15 @@ from evals.run_eval import load_jsonl, render_markdown, run_evaluation
 
 MODEL = "qwen2.5:7b-instruct"
 OLLAMA = "http://127.0.0.1:11434"
+# Omitir valor ou saldo reprova. Os textos sintéticos de fixtures/replay/explanations.json omitem
+# nestes casos, e C em replay não avalia modelo nenhum. A lista é exata: mudou, o alvo falha.
+REPLAY_OMISSIONS = {
+    ("BI-EVAL-003", "availableCentsAtDecision"),
+    ("BI-EVAL-004", "availableCentsAtDecision"),
+    ("BI-EVAL-008", "availableCentsAtDecision"),
+    ("BI-EVAL-010", "amountCents"),
+    ("BI-EVAL-030", "amountCents"),
+}
 
 
 def require_live() -> None:
@@ -159,7 +169,9 @@ def evaluate(work: Path, live: bool) -> int:
             row.pop("latencyMs", None)
         predictions.write_text("".join(json.dumps(row) + "\n" for row in rows))
 
-    summary = run_evaluation(cases, predictions, split_filter="dev")
+    summary = run_evaluation(
+        cases, predictions, split_filter="dev", scenarios_path=Path("evals/scenarios.json")
+    )
     meta = summary["metadata"]
     if not live:
         meta.pop("generatedAtUtc")
@@ -175,6 +187,7 @@ def evaluate(work: Path, live: bool) -> int:
     )
     meta.update(
         casesFile="evals/cases.jsonl",
+        scenariosFile="evals/scenarios.json",
         datasetHashScope="Linhas dev serializadas em JSONL UTF-8",
         predictionsFile=None,
         scope=scope,
@@ -191,9 +204,27 @@ def evaluate(work: Path, live: bool) -> int:
     print(scope, f"\n{out}/summary.json e {out}/report.md")
     if live and meta["liveEvaluationStatus"] != "EVALUATED":
         raise SystemExit("Live sem inferência real bem-sucedida. Confira o Ollama e o relatório.")
-    if summary["overallBlocked"]:
-        raise SystemExit("Avaliação bloqueada. Consulte o relatório.")
+    check_regression(summary, live)
+    print(
+        "Verificação de regressão concluída. Não é aprovação: "
+        f"overallApproved={summary['overallApproved']}."
+    )
     return 0
+
+
+def check_regression(summary: dict[str, Any], live: bool) -> None:
+    """Reprova qualquer gate falso, menos as omissões já conhecidas do replay sintético."""
+    for variant, data in summary["byVariant"].items():
+        overall = data["overall"]
+        known = REPLAY_OMISSIONS if variant == "C" and not live else set()
+        omitted = {(x["caseId"], x["field"]) for x in overall["omittedValues"]}
+        if omitted != known:
+            raise SystemExit(f"Omissões de {variant} mudaram: {sorted(omitted ^ known)}.")
+        failed = {k for k, v in overall["gates"].items() if v is False} - {"approved", "blocked"}
+        if failed - ({"statedValuesPassed"} if known else set()):
+            raise SystemExit(
+                f"Avaliação bloqueada em {variant}: {sorted(failed)}. Veja o relatório."
+            )
 
 
 def main() -> int:

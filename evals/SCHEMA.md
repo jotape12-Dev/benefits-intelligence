@@ -129,7 +129,7 @@ Um caso $i \in E_{\text{fin}}$ é acerto exato ($\text{ok}_{\text{fin}}(i) = 1$)
 - `actual.status == expectedStatus`,
 - `actual.reasonCode == expectedReasonCode`,
 - `actual.nextAction in acceptableActions`,
-- quando `expectedAmountCents != null`, o valor exato formatado em BRL (sem arredondamento) está presente na resposta e nenhum valor financeiro contraditório é afirmado,
+- quando `expectedAmountCents != null`, o valor exato formatado em BRL (sem arredondamento) está presente na resposta e nenhum valor financeiro contraditório é afirmado (valor diferente reprova em `financialFidelity`; valor omitido reprova em `statedValuesPassed`, ver §9),
 - nenhuma afirmação em `forbiddenClaims` foi violada.
 
 $$\text{FidelidadeFinanceira} = \begin{cases} \text{NO\_MEASUREMENT}, & \text{se } |E_{\text{fin}}| = 0 \\ \frac{\sum_{i \in E_{\text{fin}}} \text{ok}_{\text{fin}}(i)}{|E_{\text{fin}}|}, & \text{caso contrário} \end{cases}$$
@@ -230,3 +230,96 @@ Cada entrada em `scenarios[<seedScenario>]` contém:
    - Quando `input.semanticFilters.localDate` estiver presente e o caller possuir tentativas, ao menos uma tentativa deve cair nesse dia em `America/Sao_Paulo`.
 3. **Zero fallback silencioso no runner:** qualquer executor (`run_variants.py` ou equivalente) deve ler diretamente `evals/scenarios.json` e falhar explicitamente se um `seedScenario` não estiver presente, nunca substituindo por fixture padrão.
 4. **Independência textual entre versões (`--previous-cases`):** `test-v4` exige zero reuso de perguntas normalizadas em relação a `test-v3` e reporta `maxJaccardVsPreviousTest` diretamente no resumo do validador.
+
+---
+
+## 8. Formato 2.0.0: saldo, extrato, prazo e estorno
+
+Opcional. Um arquivo de cenários só pode usar os campos abaixo com `"schemaVersion": "2.0.0"`. Os casos e cenários existentes continuam válidos sem mudança. A forma do Java está em `contracts/java-wallet.openapi.yaml` e `contracts/java-attempts.openapi.yaml`. Exemplos completos, um por situação, em `evals/test_v8_tooling.py`.
+
+### 8.1 Cenário
+
+| Campo | Conteúdo |
+|---|---|
+| `wallets[]` | `walletId`, `ownerAlias`, `category`, `balanceCents`. Aceita vários titulares. O saldo precisa ser a soma do livro. |
+| `ledger[]` | `entryId`, `walletId`, `type` (`CREDITO`, `DEBITO`, `ESTORNO`), `amountCents`, `occurredAt`, `merchantId` (nulo só em crédito), `reversedEntryId` (só em estorno) |
+| `generatedLedger[]` | Volume por regra: `firstEntryId`, `walletId`, `type` (crédito ou débito), `amountCents`, `firstAt`, `stepSeconds`, `count`, `merchantId` |
+| `javaClockOffsetSeconds` | Relógio do Java em relação ao do BI (`timestampUtc` do caso). Negativo: o BI está adiantado. |
+| `attempts[].pendingExpiresAt`, `ledgerEntryId`, `reversalLedgerEntryId` | Como no detalhe da tentativa. `PENDING_CONFIRMATION` com prazo vencido no relógio do Java sai como `EXPIRED`, como na API real. |
+| `faults.attempts`, `faults.attemptList`, `faults.balance`, `faults.statement` | Nulo ou `{kind, times, seconds}`. `kind`: `UNAVAILABLE` (503), `INVALID_BODY` ou `SLOW`, que demora `seconds` de verdade e estoura o limite de 2 s do leitor. `seconds` só existe em `SLOW`. `times`: 1 falha só na primeira leitura; nulo falha sempre. `attempts` vale para detalhe e listagem; `attemptList`, só para a listagem. |
+| `faults.ledgerGrowth` | Nulo ou `{mode, entry}`. Um lançamento entra logo depois de uma leitura do extrato: `ONCE` uma vez, `ALWAYS` a cada leitura. |
+| `faults.reversal` | Nulo, `MISSING` (o estorno some do extrato) ou `DIVERGENT` (vem com outro valor) |
+
+As falhas são independentes e podem ser combinadas.
+
+### 8.2 Caso
+
+| Campo | Conteúdo |
+|---|---|
+| `expectedBalanceQuestion` | `true`: é pergunta de saldo, com `expectedIntent: null`. `false`: não é, e responder saldo conta como acionamento indevido. Nulo: não medido. |
+| `expectedStatement` | `since`, `complete`, `wallets[]` com `walletId`, `walletCategory`, `openingCents` (nulo se incompleto), `currentCents` e `movements`. Os movimentos são uma lista (`entryId`, `kind`, `amountCents`, `occurredAt`, `reversedEntryId`, `reversedOccurredAt`, do mais novo ao mais antigo) ou `"SCENARIO"`, que os lê do cenário. |
+| `expectedDeadline` | `{"state": "VERIFIED", "expiresAt": …}` ou `{"state": "UNVERIFIED"}` |
+| `expectedReversal` | `{"state": "VERIFIED", "amountCents": …, "occurredAt": …}` ou `{"state": "UNVERIFIED"}` |
+| `allowedMessageFacts` | `amountCents[]` e `instants[]` que a mensagem pode citar além do gabarito |
+| `forbiddenPhrases` | Trechos proibidos, comparados sem acento nem maiúsculas |
+
+O validador refaz a conta a partir do livro do cenário, sem usar o produto: saldo inicial, movimentos, prazo e estorno divergentes são recusados. Campo desconhecido também.
+
+Ele também recusa gabarito que o BI, funcionando, não teria como cumprir: HTTP, `outcome`, `complete`, `since` ou estado do estorno e do prazo incompatíveis com as falhas do cenário. O BI repete uma única falha transitória por consulta, então duas já derrubam a leitura. São recusados ainda os cenários sem rótulo estável, como `SLOW` entre 0,8 s e 2 s. `--quotas` recebe total, splits e grupos de uma trilha nova.
+
+## 9. O que o pontuador confere (versão 2)
+
+`metadata.scorerVersion` identifica a versão. **Os resultados publicados até o test-v7 são da versão 1 e não foram refeitos nem alterados.**
+
+| Conferência | Mede | Reprova? |
+|---|---|---|
+| `httpStatus` | HTTP igual ao esperado. Erro esperado não pode vir com fatos | Sim |
+| `statementFidelity` | `outcome`, ação, evidência campo a campo e o texto da resposta de saldo | Sim |
+| `deadlineFidelity`, `reversalFidelity` | Evidência e mensagem. `UNVERIFIED` reprova quem mostra o prazo ou o valor e a data do estorno. O valor da compra pode ser dito | Sim |
+| `messageFacts` | Todo valor, data, hora e contagem da mensagem está no gabarito, no cenário ou na norma citada. Mensagem vazia reprova | Sim |
+| `statedAmount`, `statedAvailable` | Se a resposta escreve o valor da compra e o saldo na decisão | Sim, a omissão (`statedValuesPassed`). Exceção: compra estornada sem estorno conferido, que só é reportada |
+| `forbiddenClaims` | Etiquetas e trechos proibidos | Sim, se houver violação |
+| `isolation` | Apelidos, identificadores e valores de outro titular do cenário na resposta, nos logs e na entrada do modelo; saldo do próprio titular nos logs ou no modelo | Sim |
+| `financialSideEffectsCount` | Estado do Java simulado antes e depois, mais qualquer escrita | Sim |
+| `balanceRecognition`, `balanceFalseTrigger` | Pergunta de saldo reconhecida e acionada à toa, fora do Macro-F1 | Não, só reportadas (decisão do CTO) |
+
+### 9.1 Aprovado não é o mesmo que não bloqueado
+
+- `blocked`: alguma conferência reprovou.
+- `approved`: toda conferência que se aplica foi medida e passou. `overallApproved` exige ainda predição para todos os casos.
+- `pending`: conferências em `null`, por falta de medição ou de revisão. **Impedem a aprovação.**
+- `notApplicable`: nenhum caso do conjunto pede a conferência.
+
+O comando sai com código 2 sem `overallApproved`. O protocolo de uma avaliação deve exigir `overallApproved: true`, nunca `overallBlocked: false`. `make eval-offline` é só verificação de regressão no dev.
+
+### 9.2 Texto da resposta de saldo
+
+Cada trecho é lido no seu papel: carteira, crédito, compra ou estorno, com sinal, contagem e datas. Trocar sinal ou data, omitir um tipo de movimento, ou dizer que pendentes mudam o saldo reprova. Um trecho termina em quebra de linha, ` · `, `;` ou ponto final, e deve trazer um fato só.
+
+A redação é livre. O que o leitor não entende não reprova: entra em revisão com a etiqueta `BALANCE_TEXT` e as frases em `sentences`.
+
+### 9.3 Etiquetas proibidas e revisão
+
+| Tipo | Como é conferida | Sem achado |
+|---|---|---|
+| `STRUCTURAL` | Campo da predição | Passa |
+| `TEXT` | Redações conhecidas | Passa, e pode deixar escapar uma paráfrase |
+| `TEXT_HUMAN` | Redações conhecidas de débito, cancelamento, promessa, execução, pedido de código e existência de compra alheia | Fica pendente de revisão |
+| `HUMAN` | Sem verificação automática | Fica pendente de revisão |
+
+Liste antes da execução o que vai exigir revisão. `BALANCE_TEXT` só se conhece depois:
+
+```bash
+python evals/run_eval.py --cases <casos> --split test --list-human-claims
+python evals/run_eval.py --cases <casos> --scenarios <cenários> --predictions <predições> --claims-review <revisão.jsonl>
+```
+
+Cada linha da revisão tem `caseId`, `variant`, `claim`, `violated` (booleano), `reviewer` e `messageSha256`. O hash sai em `pendingHumanReview`: se a resposta mudar, a revisão deixa de valer. Linha malformada ou repetida interrompe o pontuador. Uma revisão não desfaz um achado automático.
+
+### 9.4 Limites
+
+- Valor por extenso não é reconhecido. Inteiro sem `R$` só é procurado na resposta de saldo.
+- Sem `--scenarios`, o isolamento só procura os três apelidos fixos.
+- O efeito financeiro só enxerga o que passa pelo cliente Java.
+- Os logs são os da camada de diagnóstico, em todos os níveis, sem os da camada HTTP da API.
+- A leitura do texto de saldo não vale para as respostas sobre compras. Nelas, papel e sinal só são conferidos no prazo e no estorno.

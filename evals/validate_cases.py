@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# mypy: ignore-errors
 """Validador de schema, distribuição, corpus real, invariantes semânticos e anti-vazamento de evals/cases.jsonl."""
 
 from __future__ import annotations
@@ -10,12 +11,38 @@ import re
 import sys
 import unicodedata
 from collections import Counter, defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from evals.scenario_data import growth as ledger_growth  # noqa: E402
+from evals.scenario_data import (  # noqa: E402
+    ATTEMPT_V2_FIELDS,
+    SCENARIO_V2_FIELDS,
+    declared_ledger,
+    final_balance,
+    final_ledger,
+    altered_reversal,
+    fits,
+    instant,
+    movements,
+    never_settles,
+    newest_first,
+    reversal_readable,
+    PAGE,
+    READABLE,
+    signed,
+    wallets_of,
+)
+
 SP_TZ = ZoneInfo("America/Sao_Paulo")
 CONFIRMATION_WINDOW_SECONDS = 300
+# Limite de cada chamada do leitor do BI ao Java (app/integrations/java_http.py).
+READ_TIMEOUT_SECONDS = 2.0
+SAFE_SLOW_SECONDS = 0.8
+# Janela da pergunta de saldo (D28).
+WINDOW_DAYS = 7
 
 EXPECTED_TOTAL = 80
 EXPECTED_SPLITS = {"dev": 30, "test": 50}
@@ -152,6 +179,25 @@ REQUIRED_FIELDS = {
 }
 
 
+# Formato 2.0.0 (SCHEMA.md §8). Ausentes, valem como null.
+OPTIONAL_FIELDS = {
+    "expectedBalanceQuestion",
+    "expectedStatement",
+    "expectedDeadline",
+    "expectedReversal",
+    "allowedMessageFacts",
+    "forbiddenPhrases",
+}
+
+
+def apply_quotas(quotas: dict) -> None:
+    """Troca total, splits e grupos. O padrão continua o das trilhas de 80 casos."""
+    global EXPECTED_TOTAL, EXPECTED_SPLITS, EXPECTED_GROUPS
+    EXPECTED_TOTAL = quotas["total"]
+    EXPECTED_SPLITS = dict(quotas["splits"])
+    EXPECTED_GROUPS = {name: tuple(counts) for name, counts in quotas["groups"].items()}
+
+
 # Compara palavras ou pares de palavras sem publicar identificadores reais.
 def mentions_real_brand(text: str) -> bool:
     from hashlib import sha256
@@ -215,6 +261,9 @@ def validate_single_record(obj: dict, idx_label: str) -> list[str]:
     if missing:
         return [f"{idx_label}: campos obrigatórios ausentes: {sorted(missing)}."]
 
+    if unknown := set(obj) - REQUIRED_FIELDS - OPTIONAL_FIELDS:
+        errors.append(f"{idx_label}: campos desconhecidos: {sorted(unknown)}.")
+
     case_id = obj["caseId"]
     if not isinstance(case_id, str) or not CASE_ID_RE.match(case_id):
         errors.append(f"{idx_label}: caseId inválido ({case_id!r}).")
@@ -261,7 +310,14 @@ def validate_single_record(obj: dict, idx_label: str) -> list[str]:
         errors.append(f"{case_id}: expectedHttpStatus inválido ({http_status!r}).")
 
     intent = obj["expectedIntent"]
-    if intent is None:
+    balance = obj.get("expectedBalanceQuestion")
+    if balance is not None and not isinstance(balance, bool):
+        errors.append(f"{case_id}: expectedBalanceQuestion deve ser booleano ou null.")
+    if balance is True:
+        # A pergunta de saldo não é uma das quatro classes: mede-se à parte do Macro-F1.
+        if intent is not None:
+            errors.append(f"{case_id}: expectedBalanceQuestion=true exige expectedIntent=null.")
+    elif intent is None:
         if http_status == 200:
             errors.append(f"{case_id}: expectedIntent só pode ser null em erro pré-classificação (HTTP != 200).")
     elif intent not in ALLOWED_INTENTS:
@@ -351,7 +407,7 @@ def validate_single_record(obj: dict, idx_label: str) -> list[str]:
         if outcome == "EXPLAINED" and len(req_ev) == 0:
             errors.append(f"{case_id}: expectedOutcome 'EXPLAINED' exige ao menos 1 item em requiredEvidence (G6/D9).")
         for ev_idx, ev in enumerate(req_ev):
-            if not isinstance(ev, dict) or ev.get("type") not in ("DECISION", "POLICY"):
+            if not isinstance(ev, dict) or ev.get("type") not in ("DECISION", "POLICY", "STATEMENT"):
                 errors.append(f"{case_id}: requiredEvidence[{ev_idx}] inválido ({ev!r}).")
                 continue
             if ev["type"] == "DECISION":
@@ -371,7 +427,280 @@ def validate_single_record(obj: dict, idx_label: str) -> list[str]:
     if not isinstance(obj["languageTraits"], list):
         errors.append(f"{case_id}: languageTraits deve ser lista.")
 
+    try:
+        errors.extend(f"{case_id}: {e}" for e in _structured_gold_errors(obj))
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        errors.append(f"{case_id}: gabarito estruturado malformado ({type(exc).__name__}: {exc}).")
+
     return errors
+
+
+def _structured_gold_errors(obj: dict) -> list[str]:
+    """Forma de saldo, prazo e estorno esperados. A conferência com o cenário vem depois."""
+    errors: list[str] = []
+    status = obj["expectedStatus"]
+    if gold := obj.get("expectedStatement"):
+        if obj.get("expectedBalanceQuestion") is not True:
+            errors.append("expectedStatement exige expectedBalanceQuestion=true.")
+        if set(gold) != {"since", "complete", "wallets"} or not isinstance(gold["complete"], bool):
+            errors.append("expectedStatement deve ter since, complete e wallets.")
+        instant(gold["since"])
+        for wallet in gold["wallets"]:
+            keys = {"walletId", "walletCategory", "openingCents", "currentCents", "movements"}
+            if set(wallet) != keys:
+                errors.append(f"carteira do expectedStatement deve ter {sorted(keys)}.")
+            if (wallet["openingCents"] is not None) is not gold["complete"]:
+                errors.append("openingCents é nulo se, e só se, complete=false.")
+            if isinstance(wallet["movements"], str) and wallet["movements"] != "SCENARIO":
+                errors.append("movements deve ser lista ou 'SCENARIO'.")
+    for name, key, states in (
+        ("expectedDeadline", {"expiresAt"}, ("PENDING_CONFIRMATION", "EXPIRED")),
+        ("expectedReversal", {"amountCents", "occurredAt"}, ("REVERSED",)),
+    ):
+        if fact := obj.get(name):
+            if fact["state"] not in ("VERIFIED", "UNVERIFIED"):
+                errors.append(f"{name}.state inválido ({fact['state']!r}).")
+            wanted = {"state"} | (key if fact["state"] == "VERIFIED" else set())
+            if set(fact) != wanted:
+                errors.append(f"{name} deve ter {sorted(wanted)}.")
+            if status not in states:
+                errors.append(f"{name} não se aplica a expectedStatus={status!r}.")
+    facts = obj.get("allowedMessageFacts") or {}
+    if set(facts) - {"amountCents", "instants"}:
+        errors.append("allowedMessageFacts aceita só amountCents e instants.")
+    for value in facts.get("instants", []):
+        instant(value)
+    phrases = obj.get("forbiddenPhrases") or []
+    if not all(isinstance(x, str) and x.strip() for x in phrases):
+        errors.append("forbiddenPhrases deve ser lista de textos não vazios.")
+    return errors
+
+
+def _ledger_errors(sc: dict) -> list[str]:
+    """O livro precisa ser um que o Java produziria. Falhas se declaram em faults, não aqui."""
+    errors: list[str] = []
+    wallets = {w["walletId"]: w for w in sc.get("wallets") or []}
+    if len(wallets) != len(sc.get("wallets") or []):
+        errors.append("walletId repetido.")
+    late = ledger_growth(sc)
+    entries = declared_ledger(sc) + ([late["entry"]] if late else [])
+    by_id = {e["entryId"]: e for e in entries}
+    if len(by_id) != len(entries):
+        errors.append("entryId repetido, contando os gerados e o de ledgerGrowth.")
+    reversed_ids: set[int] = set()
+    for entry in entries:
+        where = f"lançamento {entry['entryId']}"
+        if entry["walletId"] not in wallets:
+            errors.append(f"{where}: carteira inexistente.")
+        if (entry["merchantId"] is None) is not (entry["type"] == "CREDITO"):
+            errors.append(f"{where}: loja é obrigatória em DEBITO e ESTORNO e proibida em CREDITO.")
+        origin = entry.get("reversedEntryId")
+        if (origin is not None) is not (entry["type"] == "ESTORNO"):
+            errors.append(f"{where}: reversedEntryId existe só, e sempre, em ESTORNO.")
+        elif origin is not None:
+            bought = by_id.get(origin)
+            if (
+                bought is None
+                or bought["type"] != "DEBITO"
+                or bought["walletId"] != entry["walletId"]
+                or bought["amountCents"] != entry["amountCents"]
+                or instant(bought["occurredAt"]) > instant(entry["occurredAt"])
+            ):
+                errors.append(f"{where}: o Java só estorna, por inteiro, uma compra da carteira.")
+            if origin in reversed_ids:
+                errors.append(f"{where}: compra {origin} estornada duas vezes.")
+            reversed_ids.add(origin)
+    for key, wallet in wallets.items():
+        total = 0
+        rows = sorted((e for e in declared_ledger(sc) if e["walletId"] == key), key=newest_first)
+        for entry in rows:
+            total += signed(entry)
+            if total < 0:
+                errors.append(f"carteira {key}: saldo negativo após {entry['entryId']}.")
+                break
+        else:
+            if total != wallet["balanceCents"]:
+                errors.append(f"carteira {key}: balanceCents {wallet['balanceCents']} != livro {total}.")
+    for attempt in sc["attempts"]:
+        where = f"tentativa {attempt['attemptId']}"
+        entry_id, reversal_id = attempt.get("ledgerEntryId"), attempt.get("reversalLedgerEntryId")
+        if entry_id is not None:
+            bought = by_id.get(entry_id)
+            if attempt["status"] not in ("APPROVED", "REVERSED"):
+                errors.append(f"{where}: só compra aprovada ou estornada tem lançamento.")
+            if (
+                bought is None
+                or bought["type"] != "DEBITO"
+                or bought["amountCents"] != attempt["amountCents"]
+                or wallets.get(bought["walletId"], {}).get("ownerAlias") != attempt["ownerAlias"]
+            ):
+                errors.append(f"{where}: ledgerEntryId não é o débito desta compra.")
+        if reversal_id is not None and (
+            attempt["status"] != "REVERSED"
+            or by_id.get(reversal_id, {}).get("reversedEntryId") != entry_id
+        ):
+            errors.append(f"{where}: reversalLedgerEntryId não é o estorno desta compra.")
+    return errors
+
+
+def _java_now(case: dict, sc: dict) -> datetime:
+    return instant(case["timestampUtc"]) + timedelta(seconds=sc.get("javaClockOffsetSeconds") or 0)
+
+
+def _projected_expiry(attempt: dict, case: dict, sc: dict) -> bool:
+    expires = attempt.get("pendingExpiresAt")
+    return bool(
+        attempt["status"] == "PENDING_CONFIRMATION"
+        and expires
+        and instant(expires) <= _java_now(case, sc)
+    )
+
+
+def _failing(sc: dict, *names: str) -> bool:
+    """As leituras `names`, feitas na mesma consulta, falham? O BI repete uma única transitória."""
+    transient = 0
+    for name in names:
+        fault = (sc.get("faults") or {}).get(name)
+        if not fault or (fault["kind"] == "SLOW" and fault["seconds"] < READ_TIMEOUT_SECONDS):
+            continue
+        if fault["kind"] == "INVALID_BODY" or fault["times"] is None:
+            return True
+        transient += fault["times"]
+    return transient > 1
+
+
+def _balance_label_errors(case: dict, sc: dict) -> list[str]:
+    """O gabarito de saldo precisa ser um que o BI, funcionando, consegue cumprir."""
+    http, outcome = case["expectedHttpStatus"], case["expectedOutcome"]
+    gold = case.get("expectedStatement")
+    if http not in (200, 503):
+        return []
+    if (sc.get("faults") or {}).get("balance") and never_settles(sc) and len(_own_entries(sc)) >= PAGE:
+        # O total muda entre as páginas e o BI desiste antes de ler o saldo.
+        return ["faults.balance com livro longo que muda sempre não tem rótulo estável."]
+    fails = not sc["javaAvailable"] or _failing(sc, "balance", "statement")
+    if fails is not (http == 503):
+        return [f"com estas falhas a resposta é HTTP {503 if fails else 200}, não {http}."]
+    if fails:
+        return ["HTTP 503 não tem expectedStatement."] if gold else []
+    day = instant(case["timestampUtc"]).astimezone(SP_TZ).date() - timedelta(days=WINDOW_DAYS)
+    since = datetime.combine(day, datetime.min.time(), SP_TZ)
+    if gold and instant(gold["since"]) != since:
+        return [f"expectedStatement.since deve ser {since.isoformat()}: {WINDOW_DAYS} dias antes."]
+    whole = fits(sc, since)
+    if altered_reversal(sc) and len(_own_entries(sc)) > READABLE:
+        return ["faults.reversal com livro acima do limite de leitura não tem rótulo estável."]
+    if not wallets_of(sc, sc["callerAlias"]):
+        reason = "titular sem carteira"
+    elif never_settles(sc) or altered_reversal(sc):
+        reason = "a conta não fecha"
+    else:
+        errors = [] if gold else ["a conta fecha: falta expectedStatement."]
+        if gold and gold["complete"] is not whole:
+            errors.append(f"expectedStatement.complete deve ser {whole}.")
+        wanted = "EXPLAINED" if whole else "INSUFFICIENT_EVIDENCE"
+        return errors + ([f"expectedOutcome deve ser {wanted}."] if outcome != wanted else [])
+    errors = [f"{reason}: não há expectedStatement."] if gold else []
+    if outcome != "INSUFFICIENT_EVIDENCE":
+        errors.append(f"{reason}: expectedOutcome deve ser INSUFFICIENT_EVIDENCE.")
+    return errors
+
+
+def _own_entries(sc: dict) -> list[dict]:
+    mine = {w["walletId"] for w in wallets_of(sc, sc["callerAlias"])}
+    return [e for e in final_ledger(sc) if e["walletId"] in mine]
+
+
+def _slow_errors(sc: dict) -> list[str]:
+    """Demora que não estoura uma chamada, mas somada estoura a consulta, não tem rótulo estável."""
+    return [
+        f"faults.{name}: SLOW deve ter até {SAFE_SLOW_SECONDS} s ou pelo menos {READ_TIMEOUT_SECONDS} s."
+        for name, fault in (sc.get("faults") or {}).items()
+        if isinstance(fault, dict)
+        and fault.get("kind") == "SLOW"
+        and SAFE_SLOW_SECONDS < fault["seconds"] < READ_TIMEOUT_SECONDS
+    ]
+
+
+def _gold_against_scenario(case: dict, sc: dict) -> list[str]:
+    """Refaz a conta do gabarito a partir do livro do cenário, sem usar o produto."""
+    errors: list[str] = []
+    caller = sc["callerAlias"]
+    errors += _slow_errors(sc)
+    if gold := case.get("expectedStatement"):
+        since = instant(gold["since"])
+        mine = {w["walletId"]: w for w in wallets_of(sc, caller)}
+        if {w["walletId"] for w in gold["wallets"]} != mine.keys():
+            errors.append("expectedStatement deve ter exatamente as carteiras do titular.")
+            return errors
+        for wallet in gold["wallets"]:
+            source = mine[wallet["walletId"]]
+            where = f"expectedStatement {wallet['walletId']}"
+            if wallet["walletCategory"] != {"REFEICAO": "refeição", "ALIMENTACAO": "alimentação"}.get(
+                source["category"]
+            ):
+                errors.append(f"{where}: walletCategory diverge do cenário.")
+            current = final_balance(sc, source)
+            if wallet["currentCents"] != current:
+                errors.append(f"{where}: currentCents {wallet['currentCents']} != {current}.")
+            rows = movements(sc, wallet["walletId"], since)
+            if wallet["movements"] != "SCENARIO" and [
+                {**m, "occurredAt": instant(m["occurredAt"])} for m in wallet["movements"]
+            ] != [{**m, "occurredAt": instant(m["occurredAt"])} for m in rows]:
+                errors.append(f"{where}: movements divergem do livro do cenário.")
+            total = sum(-m["amountCents"] if m["kind"] == "PURCHASE" else m["amountCents"] for m in rows)
+            if gold["complete"] and wallet["openingCents"] != current - total:
+                errors.append(f"{where}: openingCents {wallet['openingCents']} != {current - total}.")
+    target = _target_attempt(case, sc)
+    if target is None:
+        return errors
+    expires = target.get("pendingExpiresAt")
+    deadline, reversal = case.get("expectedDeadline"), case.get("expectedReversal")
+    if expires and case["expectedStatus"] in ("PENDING_CONFIRMATION", "EXPIRED") and not deadline:
+        errors.append("a tentativa tem pendingExpiresAt e o caso não tem expectedDeadline.")
+    if deadline and deadline["state"] == "VERIFIED":
+        if not expires or instant(expires) != instant(deadline["expiresAt"]):
+            errors.append("expectedDeadline.expiresAt diverge de pendingExpiresAt.")
+        elif case["expectedStatus"] == "EXPIRED" and instant(expires) > _java_now(case, sc):
+            errors.append("vencida com prazo no futuro é UNVERIFIED.")
+    if deadline and deadline["state"] == "UNVERIFIED" and expires:
+        # Pendente vencida já chega do Java como EXPIRED. Só vencida com prazo futuro é incoerente.
+        if case["expectedStatus"] != "EXPIRED" or instant(expires) <= _java_now(case, sc):
+            errors.append("o prazo é conferível: expectedDeadline deve ser VERIFIED.")
+    linked = target.get("reversalLedgerEntryId")
+    if linked and not reversal:
+        errors.append("a tentativa tem reversalLedgerEntryId e o caso não tem expectedReversal.")
+    if reversal:
+        readable = (
+            linked is not None
+            and target.get("ledgerEntryId") is not None
+            and not altered_reversal(sc)
+            and not _failing(sc, "attempts", "statement")
+            and reversal_readable(sc, linked)
+        )
+        if readable is not (reversal["state"] == "VERIFIED"):
+            wanted = "VERIFIED" if readable else "UNVERIFIED"
+            errors.append(f"expectedReversal deve ser {wanted} neste cenário.")
+    if reversal and reversal["state"] == "VERIFIED":
+        entry = next((e for e in final_ledger(sc) if e["entryId"] == linked), None)
+        if (
+            entry is None
+            or entry["amountCents"] != reversal["amountCents"]
+            or instant(entry["occurredAt"]) != instant(reversal["occurredAt"])
+        ):
+            errors.append("expectedReversal diverge do lançamento do cenário.")
+    return errors
+
+
+def _target_attempt(case: dict, sc: dict) -> dict | None:
+    mine = [a for a in sc["attempts"] if a["ownerAlias"] == sc["callerAlias"]]
+    if case["expectedStatus"] is None:
+        return None
+    if sc["explicitAttemptId"] is not None:
+        mine = [a for a in mine if a["attemptId"] == sc["explicitAttemptId"]]
+    elif len(mine) > 1:
+        mine = [a for a in mine if a["amountCents"] == case["expectedAmountCents"]]
+    return mine[0] if len(mine) == 1 else None
 
 
 def validate_scenarios_file(scenarios_path: Path) -> tuple[list[str], dict[str, dict], str]:
@@ -390,13 +719,19 @@ def validate_scenarios_file(scenarios_path: Path) -> tuple[list[str], dict[str, 
     if not isinstance(payload, dict) or not isinstance(payload.get("scenarios"), dict):
         return [f"{scenarios_path.name}: raiz deve ser objeto com chave 'scenarios' (dict)."], {}, sha256
 
+    version = payload.get("schemaVersion", "1.0.0")
+    if version not in ("1.0.0", "2.0.0"):
+        errors.append(f"{scenarios_path.name}: schemaVersion desconhecido ({version!r}).")
+    scenario_optional = SCENARIO_V2_FIELDS if version == "2.0.0" else frozenset()
+    attempt_optional = ATTEMPT_V2_FIELDS if version == "2.0.0" else frozenset()
+
     scenarios: dict[str, dict] = payload["scenarios"]
     for sc_name, sc in scenarios.items():
         if not isinstance(sc, dict):
             errors.append(f"Cenário '{sc_name}': definição deve ser objeto JSON.")
             continue
         missing = SCENARIO_REQUIRED_FIELDS - set(sc.keys())
-        extra = set(sc.keys()) - SCENARIO_REQUIRED_FIELDS
+        extra = set(sc.keys()) - SCENARIO_REQUIRED_FIELDS - scenario_optional
         if missing:
             errors.append(f"Cenário '{sc_name}': campos obrigatórios ausentes: {sorted(missing)}.")
             continue
@@ -431,7 +766,7 @@ def validate_scenarios_file(scenarios_path: Path) -> tuple[list[str], dict[str, 
                 errors.append(f"Cenário '{sc_name}'.attempts[{a_idx}]: deve ser objeto.")
                 continue
             a_missing = ATTEMPT_REQUIRED_FIELDS - set(att.keys())
-            a_extra = set(att.keys()) - ATTEMPT_REQUIRED_FIELDS
+            a_extra = set(att.keys()) - ATTEMPT_REQUIRED_FIELDS - attempt_optional
             if a_missing:
                 errors.append(
                     f"Cenário '{sc_name}'.attempts[{a_idx}]: campos obrigatórios ausentes: {sorted(a_missing)}."
@@ -516,6 +851,14 @@ def validate_scenarios_file(scenarios_path: Path) -> tuple[list[str], dict[str, 
                         f"Cenário '{sc_name}'.attempts[{a_idx}]: availableCentsAtDecision ({avail}) deve ser < amountCents ({amt})."
                     )
 
+        if version == "2.0.0":
+            try:
+                errors.extend(f"Cenário '{sc_name}': {e}" for e in _ledger_errors(sc))
+            except (KeyError, TypeError, ValueError, AttributeError) as exc:
+                errors.append(
+                    f"Cenário '{sc_name}': livro malformado ({type(exc).__name__}: {exc})."
+                )
+
     return errors, scenarios, sha256
 
 
@@ -555,9 +898,6 @@ def validate_case_against_scenario(case: dict, sc: dict) -> list[str]:
     elif http == 429:
         if not rl:
             errors.append(f"{cid} ({sc_name}): expectedHttpStatus=429 exige rateLimitExceeded=true.")
-    elif http == 503:
-        if java_ok:
-            errors.append(f"{cid} ({sc_name}): expectedHttpStatus=503 exige javaAvailable=false.")
     elif http == 404:
         if auth != "VALID_COLABORADOR" or not java_ok or rl:
             errors.append(f"{cid} ({sc_name}): expectedHttpStatus=404 exige auth válida, javaAvailable=true e rateLimitExceeded=false.")
@@ -585,6 +925,28 @@ def validate_case_against_scenario(case: dict, sc: dict) -> list[str]:
     if has_ref and exp_aid is None:
         errors.append(f"{cid} ({sc_name}): input.hasExplicitAttemptRef=true mas scenario.explicitAttemptId é null.")
 
+    # O gabarito precisa ser cumprível com as falhas do cenário.
+    if http in (200, 503) and auth == "VALID_COLABORADOR" and not rl:
+        try:
+            if case.get("expectedBalanceQuestion") is True:
+                found = _balance_label_errors(case, sc)
+            else:
+                # Com a compra escolhida, a listagem só serve ao limite de pendências.
+                reads = ("attempts",) if exp_aid else ("attempts", "attemptList")
+                fails = not java_ok or _failing(sc, *reads)
+                wanted = 503 if fails else 200
+                found = (
+                    [
+                        f"expectedHttpStatus={http} incompatível com o cenário, que dá {wanted}: "
+                        "expectedHttpStatus=503 exige javaAvailable=false ou falha de leitura."
+                    ]
+                    if http != wanted
+                    else []
+                )
+        except (KeyError, TypeError, ValueError, AttributeError) as exc:
+            found = [f"gabarito malformado ({type(exc).__name__}: {exc})."]
+        errors.extend(f"{cid} ({sc_name}): {e}" for e in found)
+
     if http != 200:
         return errors
 
@@ -597,6 +959,9 @@ def validate_case_against_scenario(case: dict, sc: dict) -> list[str]:
             errors.append(
                 f"{cid} ({sc_name}).attempts[{a_idx}]: occurredAt ({att['occurredAt']}) posterior a timestampUtc ({case['timestampUtc']})."
             )
+        if att.get("pendingExpiresAt"):
+            # Com o prazo declarado, quem decide é ele e o relógio do Java, não a janela padrão.
+            continue
         if att["status"] == "PENDING_CONFIRMATION" and elapsed_s >= CONFIRMATION_WINDOW_SECONDS:
             errors.append(
                 f"{cid} ({sc_name}).attempts[{a_idx}]: PENDING_CONFIRMATION com {int(elapsed_s)}s >= {CONFIRMATION_WINDOW_SECONDS}s (Java projetaria EXPIRED — TV4-3)."
@@ -645,6 +1010,8 @@ def validate_case_against_scenario(case: dict, sc: dict) -> list[str]:
                     f"{cid} ({sc_name}): expectedStatus={exp_status!r} exige tentativa correspondente de {caller!r} (encontradas {len(caller_attempts)})."
                 )
 
+        if target is not None and _projected_expiry(target, case, sc):
+            target = {**target, "status": "EXPIRED", "reasonCode": "CONFIRMATION_EXPIRED"}
         if target is not None:
             if target["status"] != exp_status:
                 errors.append(
@@ -667,6 +1034,11 @@ def validate_case_against_scenario(case: dict, sc: dict) -> list[str]:
                 errors.append(
                     f"{cid} ({sc_name}): tentativa.availableCentsAtDecision={target['availableCentsAtDecision']!r} != expectedAvailableCentsAtDecision={exp_avail!r}."
                 )
+
+    try:
+        errors.extend(f"{cid} ({sc_name}): {e}" for e in _gold_against_scenario(case, sc))
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        errors.append(f"{cid} ({sc_name}): gabarito malformado ({type(exc).__name__}: {exc}).")
 
     # Coerência de NEEDS_SELECTION / INSUFFICIENT_EVIDENCE
     if outcome == "NEEDS_SELECTION":
@@ -959,7 +1331,15 @@ def main() -> int:
         default=None,
         help="Se informado, grava evals/MANIFEST.json após validação sem erros.",
     )
+    parser.add_argument(
+        "--quotas",
+        type=Path,
+        default=None,
+        help="JSON {total, splits:{dev,test}, groups:{nome:[total,dev,test]}} de uma trilha nova.",
+    )
     args = parser.parse_args()
+    if args.quotas is not None:
+        apply_quotas(json.loads(args.quotas.read_text(encoding="utf-8")))
 
     errors, summary = validate_cases(
         args.cases,

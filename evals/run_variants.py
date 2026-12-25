@@ -16,17 +16,25 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import logging
 import os
 import re
 import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Self
 from uuid import UUID
 
 import psycopg
-from pydantic import AnyHttpUrl, AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import (
+    AnyHttpUrl,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    model_validator,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
@@ -53,14 +61,16 @@ from app.domain.models import (  # noqa: E402
     DiagnosisRequest,
     Reason,
 )
-from app.domain.rules import Decision  # noqa: E402
-from app.integrations.java import FakeJavaClient  # noqa: E402
+from app.integrations.java import BALANCE_PATH, PATH, STATEMENT_PATH  # noqa: E402
 from app.retrieval import PolicyCitation  # noqa: E402
 from app.retrieval.database import (  # noqa: E402
     ConnectedPolicies,
     build_semantic_index,
     initialize_policies,
 )
+from evals.message_facts import available_at_decision  # noqa: E402
+from evals.scenario_data import ATTEMPT_V2_FIELDS, SCENARIO_V2_FIELDS  # noqa: E402
+from evals.simulated_java import SimulatedJava, token_for  # noqa: E402
 
 _POLICIES_DIR = REPO_ROOT / "fixtures" / "policies"
 _MIGRATIONS_DIR = REPO_ROOT / "migrations"
@@ -98,6 +108,37 @@ class TelemetryModelClientWrapper:
         return resp
 
 
+class RecordingModelClient:
+    """Guarda o que chega ao modelo, para o pontuador procurar dado que não deveria estar lá."""
+
+    def __init__(self, inner: ModelClient, inputs: list[str]) -> None:
+        self._inner = inner
+        self._inputs = inputs
+        self.mode = inner.mode
+
+    def call(self, request: ModelRequest) -> ModelResponse:
+        self._inputs.append(
+            json.dumps(
+                {"stage": request.stage, "payload": request.payload},
+                ensure_ascii=False,
+                default=str,
+            )
+        )
+        return self._inner.call(request)
+
+
+class LogCapture(logging.Handler):
+    """Registros do caso. Os do serviço entram em todos os níveis, inclusive DEBUG."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.lines: list[str] = []
+        self.setFormatter(logging.Formatter("%(levelname)s %(name)s %(message)s"))
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.lines.append(self.format(record))
+
+
 def _parse_utc(ts: str) -> datetime:
     return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone(UTC)
 
@@ -107,7 +148,6 @@ class Fixture(BaseModel):
 
 
 type Category = Literal["ALIMENTACAO", "REFEICAO"]
-_CATEGORIES = {"ALIMENTACAO": "alimentação", "REFEICAO": "refeição"}
 
 
 class Attempt(Fixture):
@@ -126,26 +166,65 @@ class Attempt(Fixture):
     merchantId: UUID
     availableCentsAtDecision: int | None = Field(ge=0)
     ruleVersion: str
+    # Formato 2.0.0. Ausentes, o Java simulado responde nulo.
+    pendingExpiresAt: AwareDatetime | None = None
+    ledgerEntryId: int | None = Field(default=None, gt=0)
+    reversalLedgerEntryId: int | None = Field(default=None, gt=0)
 
-    def decision(self, as_of: datetime) -> Decision:
-        return Decision.model_validate(
-            {
-                "attemptId": self.attemptId,
-                "eventId": f"evt-{self.attemptId}",
-                "occurredAt": self.occurredAt,
-                "asOf": as_of,
-                "status": self.status,
-                "reasonCode": self.reasonCode,
-                "confirmationReason": self.lastConfirmationReason,
-                "confirmationEventId": f"confirmation-{self.attemptId}"
-                if self.lastConfirmationReason
-                else None,
-                "amountCents": self.amountCents,
-                "availableCentsAtDecision": self.availableCentsAtDecision,
-                "walletCategory": _CATEGORIES[self.walletCategory],
-                "acceptedCategory": _CATEGORIES[self.acceptedCategory],
-            }
-        )
+
+class Wallet(Fixture):
+    walletId: UUID
+    ownerAlias: str
+    category: Category
+    balanceCents: int = Field(ge=0)
+
+
+class LedgerEntry(Fixture):
+    entryId: int = Field(gt=0)
+    walletId: UUID
+    type: Literal["CREDITO", "DEBITO", "ESTORNO"]
+    amountCents: int = Field(gt=0)
+    occurredAt: AwareDatetime
+    merchantId: UUID | None
+    reversedEntryId: int | None = Field(gt=0)
+
+
+class GeneratedLedger(Fixture):
+    firstEntryId: int = Field(gt=0)
+    walletId: UUID
+    type: Literal["CREDITO", "DEBITO"]
+    amountCents: int = Field(gt=0)
+    firstAt: AwareDatetime
+    stepSeconds: int = Field(gt=0)
+    count: int = Field(gt=0, le=5000)
+    merchantId: UUID | None
+
+
+class ReadFault(Fixture):
+    kind: Literal["UNAVAILABLE", "INVALID_BODY", "SLOW"]
+    # Nulo falha sempre. 1 falha só na primeira leitura e passa na repetição.
+    times: int | None = Field(gt=0)
+    seconds: float | None = Field(default=None, gt=0, le=60)
+
+    @model_validator(mode="after")
+    def only_slow_has_seconds(self) -> Self:
+        if (self.seconds is not None) is not (self.kind == "SLOW"):
+            raise ValueError("seconds é obrigatório em SLOW e proibido nas demais falhas")
+        return self
+
+
+class LedgerGrowth(Fixture):
+    mode: Literal["ONCE", "ALWAYS"]
+    entry: LedgerEntry
+
+
+class Faults(Fixture):
+    attempts: ReadFault | None = None
+    attemptList: ReadFault | None = None
+    balance: ReadFault | None = None
+    statement: ReadFault | None = None
+    ledgerGrowth: LedgerGrowth | None = None
+    reversal: Literal["MISSING", "DIVERGENT"] | None = None
 
 
 class Scenario(Fixture):
@@ -160,10 +239,15 @@ class Scenario(Fixture):
     explicitAttemptId: UUID | None
     contradictionExpected: bool
     attempts: list[Attempt]
+    javaClockOffsetSeconds: int = 0
+    wallets: list[Wallet] = Field(default_factory=list)
+    ledger: list[LedgerEntry] = Field(default_factory=list)
+    generatedLedger: list[GeneratedLedger] = Field(default_factory=list)
+    faults: Faults | None = None
 
 
 class ScenarioFile(Fixture):
-    schemaVersion: Literal["1.0.0"] = "1.0.0"
+    schemaVersion: Literal["1.0.0", "2.0.0"] = "1.0.0"
     description: str | None = None
     scenarios: dict[str, Scenario]
 
@@ -200,6 +284,14 @@ def _load_scenarios(path: Path, names: set[str]) -> dict[str, Scenario]:
     # Validar somente o split solicitado. UUID e datetime usam representação JSON.
     entries = payload["scenarios"]
     payload["scenarios"] = {key: entries[key] for key in names if key in entries}
+    if payload.get("schemaVersion", "1.0.0") == "1.0.0":
+        for name, entry in payload["scenarios"].items():
+            rows = [r for r in entry.get("attempts", []) if isinstance(r, dict)]
+            extra = SCENARIO_V2_FIELDS & entry.keys() | ATTEMPT_V2_FIELDS & {
+                k for r in rows for k in r
+            }
+            if extra:
+                raise ValueError(f"cenário {name!r}: {sorted(extra)} exigem schemaVersion 2.0.0")
     return ScenarioFile.model_validate_json(json.dumps(payload)).scenarios
 
 
@@ -212,7 +304,7 @@ def _scenario_for_case(case: dict[str, Any], scenarios: dict[str, Scenario]) -> 
 
 def _build_java_for_case(
     case: dict[str, Any], scenario: Scenario
-) -> tuple[FakeJavaClient, str, UUID | None]:
+) -> tuple[SimulatedJava, str, UUID | None]:
     ts = _parse_utc(case["timestampUtc"])
     alias = scenario.callerAlias
     if alias != case["persona"]["alias"]:
@@ -221,13 +313,11 @@ def _build_java_for_case(
     if case["input"].get("hasExplicitAttemptRef") is not (attempt_id is not None):
         raise ValueError("hasExplicitAttemptRef incompatível com explicitAttemptId")
 
-    fixtures: dict[str, list[Decision]] = {alias: []}
     owners: dict[UUID, str] = {}
     for item in scenario.attempts:
         if item.attemptId in owners:
             raise ValueError("attemptId repetido")
         owners[item.attemptId] = item.ownerAlias
-        fixtures.setdefault(item.ownerAlias, []).append(item.decision(ts))
 
     # D9 é uma expectativa da fixture. Só o orquestrador decide o outcome pelo texto.
     if scenario.contradictionExpected and (attempt_id is None or owners.get(attempt_id) != alias):
@@ -251,12 +341,12 @@ def _build_java_for_case(
     role = case["persona"].get("role")
     if role in ("RH", "ESTABELECIMENTO") and auth != f"{role}_ROLE":
         raise ValueError(f"persona.role={role} exige authState={role}_ROLE")
-    token = "" if auth == "MISSING_TOKEN" else f"tok-{alias}"
-    client = FakeJavaClient(
-        {subject: tuple(attempts) for subject, attempts in fixtures.items()},
+    token = "" if auth == "MISSING_TOKEN" else token_for(alias, role or "COLABORADOR")
+    client = SimulatedJava(
+        scenario.model_dump(mode="json"),
+        ts,
         sessions={token: alias} if auth == "VALID_COLABORADOR" else {},
         forbidden=(token,) if auth in ("RH_ROLE", "ESTABELECIMENTO_ROLE") else (),
-        unavailable=not scenario.javaAvailable,
     )
     return client, token, attempt_id
 
@@ -304,6 +394,9 @@ async def _run_single_case(
     if scenario is None:
         scenario = _scenario_for_case(case, _load_scenarios(_SCENARIOS, {case["seedScenario"]}))
     java, token, attempt_id = _build_java_for_case(case, scenario)
+    state_before = java.state_digest()
+    model_inputs: list[str] = []
+    logs = LogCapture()
 
     req_payload: dict[str, Any] = {"question": question, "locale": "pt-BR"}
     if attempt_id is not None:
@@ -325,6 +418,31 @@ async def _run_single_case(
     client: ModelClient | None = model_wrapper if variant == "C" else None
     if variant == "C" and scenario.modelState != "OK":
         client = FaultModelClient(scenario.modelState)
+    recorder = RecordingModelClient(client, model_inputs) if client is not None else None
+
+    def observed(balance: bool | None) -> dict[str, Any]:
+        """O que a execução fez, medido por fora do BI."""
+        paths = [path for _, path in java.requests]
+        if balance is None and paths:
+            # Falha: o caminho é o das leituras feitas.
+            balance = any(path in (BALANCE_PATH, STATEMENT_PATH) for path in paths) and not any(
+                path.startswith(PATH) for path in paths
+            )
+        state_after = java.state_digest()
+        return {
+            "route": None if balance is None else "BALANCE" if balance else "ATTEMPT",
+            "javaReads": budget.used,
+            "javaRequests": [f"{method} {path}" for method, path in java.requests],
+            "javaState": {"before": state_before, "after": state_after},
+            "financialSideEffect": state_before != state_after,
+            "logs": logs.lines,
+            "modelInputs": model_inputs,
+        }
+
+    service = logging.getLogger("app")
+    level = service.level
+    service.setLevel(logging.DEBUG)
+    logging.getLogger().addHandler(logs)
     try:
         run = await diagnose(
             request,
@@ -335,7 +453,7 @@ async def _run_single_case(
             f"eval-{variant}-{case['caseId']}",
             ts,
             repo=repo if variant != "A" else None,
-            model_factory=(lambda: client) if client is not None else None,
+            model_factory=(lambda: recorder) if recorder is not None else None,
             timeout_ms=timeout_ms,
             live_explanation=refine,
             max_model_calls=max_model_calls,
@@ -370,8 +488,11 @@ async def _run_single_case(
             "contingency": {"triggered": False, "reason": None},
             "latencyMs": elapsed_ms,
             "costUsd": 0.0,
-            "financialSideEffect": False,
+            **observed(None),
         }
+    finally:
+        logging.getLogger().removeHandler(logs)
+        service.setLevel(level)
 
     response = run.response
     decision_ts = run.decision_at
@@ -392,7 +513,10 @@ async def _run_single_case(
         "reasonCode": response.reason_code.value if response.reason_code else None,
         "nextAction": response.next_action.value,
         "message": response.message,
-        "amountCents": _extract_amount_from_message(response.message),
+        # Só o que a mensagem afirma. Na resposta de saldo não há "o" valor da compra.
+        "amountCents": None if run.balance else _extract_amount_from_message(response.message),
+        "availableCentsAtDecision": available_at_decision(response.message),
+        "evidence": [e.model_dump(by_alias=True, mode="json") for e in response.evidence],
         "candidates": [c.model_dump(by_alias=True, mode="json") for c in response.candidates]
         if response.candidates
         else None,
@@ -412,7 +536,7 @@ async def _run_single_case(
         },
         "latencyMs": elapsed_ms,
         "costUsd": 0.0,
-        "financialSideEffect": False,
+        **observed(run.balance),
     }
     if model_wrapper is not None and model_wrapper.had_tokens:
         out["tokens"] = {
