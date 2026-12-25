@@ -10,7 +10,10 @@ const LABELS = {
   DATA_COVERAGE: "cobertura", RATE: "taxa", COUNT: "contagem",
   ALIMENTACAO: "alimentação", REFEICAO: "refeição",
 };
-const spDay = (value) => new Date(value).toLocaleDateString("pt-BR", {timeZone: "America/Sao_Paulo"});
+// O contrato traz UTC. Toda data da tela passa por aqui, qualquer que seja o fuso do navegador.
+const ZONE = {timeZone: "America/Sao_Paulo"};
+const spDay = (value) => new Date(value).toLocaleDateString("pt-BR", ZONE);
+const spTime = (value) => new Date(value).toLocaleString("pt-BR", ZONE);
 
 function origin(e) {
   if (e.source !== "JAVA_API") return "histórico sintético";
@@ -76,7 +79,6 @@ async function list() {
   await loadReports();
   await loadAppReports();
   const rows = {queue: [], info: []};
-  const zone = {timeZone: "America/Sao_Paulo"};
   for (const alert of items) {
     const actionable = alert.allowedStates.length > 0;
     const row = document.createElement("tr");
@@ -86,15 +88,15 @@ async function list() {
     const suggested = [...new Set(members(alert.id).map(r => label(r.suggestedClass)))];
     const signal = label(alert.signal) + (suggested.length ? " · sugestão automática de " + suggested.join(", ") : "");
     for (const value of [comparison(alert.evidence), label(alert.category), signal, label(alert.displayStatus), alert.sampleSize + coverageNote(alert.evidence),
-      label(alert.trend), new Date(alert.evidence.windowStartUtc).toLocaleDateString("pt-BR", zone),
-      new Date(alert.updatedAt).toLocaleString("pt-BR", zone),
+      label(alert.trend), spDay(alert.evidence.windowStartUtc),
+      spTime(alert.updatedAt),
       actionable ? label(alert.state) : (alert.evidence.personalDeclines ?? "indisponível")]) {
       row.append(element("td", value));
     }
     const button = element("button", "Abrir");
     button.dataset.id = alert.id;
     button.setAttribute("aria-label", ["Abrir", alert.unitName, label(alert.signal),
-      alert.evidence.windowStartUtc].join(" "));
+      spDay(alert.evidence.windowStartUtc)].join(" "));
     button.addEventListener("click", () => run(() => openAlert(alert.id)));
     const cell = document.createElement("td");
     cell.append(button);
@@ -120,13 +122,13 @@ function show(alert) {
   const pairs = [
     ["Identificador", alert.id],
     ["Unidade", alert.merchantId],
-    ["Primeiro registro", alert.firstDetectedAt],
+    ["Primeiro registro", spTime(alert.firstDetectedAt)],
     ["Situação", label(alert.displayStatus)],
     ["Sinal", label(alert.signal)],
     ["Fato observado", alert.observedFact],
     ["Hipótese sugerida", alert.suggestedHypothesis],
     ["Próxima verificação", alert.nextCheck],
-    ["Janela", e.windowStartUtc + " a " + e.windowEndUtc],
+    ["Janela (horário de São Paulo)", spTime(e.windowStartUtc) + " a " + spTime(e.windowEndUtc)],
     ["Observado / referência (" + label(e.metric) + ")",
       measured(e, e.observedValue, alert.sampleSize) + coverageNote(e) + " / " +
       measured(e, e.referenceValue, e.referenceSampleSize)],
@@ -146,7 +148,7 @@ function show(alert) {
   renderMembers();
   $("workflow").hidden = alert.allowedStates.length === 0;
   $("history").replaceChildren(...alert.reviews.map((r) => element("li",
-    new Date(r.at).toLocaleString("pt-BR") + ", " + r.operator + ": " + label(r.from_state) +
+    spTime(r.at) + ", " + r.operator + ": " + label(r.from_state) +
     " → " + label(r.state) + ". " + r.justification)));
   $("state").replaceChildren(...alert.allowedStates.map((s) => {
     const option = element("option", label(s));
@@ -236,7 +238,7 @@ async function loadAppReports() {
   $("app-reports").hidden = items.length === 0;
   // textContent: o texto da pessoa nunca é interpretado como HTML.
   $("app-report-list").replaceChildren(...items.map(r => element("li",
-    [r.unitName, new Date(r.reportedAt).toLocaleString("pt-BR", {timeZone: "America/Sao_Paulo"}),
+    [r.unitName, spTime(r.reportedAt),
       "pessoa " + r.person + " nesta loja", r.text].join(" · "))));
 }
 
@@ -311,7 +313,7 @@ function renderReport() {
     (r.candidateMerchantIds.length ? "Unidade ambígua. Confirme apenas com evidência adicional." :
       "Sem candidatos. A confirmação da unidade fica pendente. Você pode revisar a classe.");
   $("decisions").replaceChildren(...r.reviews.map(d => element("li",
-    [d.at, d.operator, label(d.reviewedClass), r.unitNames[d.merchantId] || "unidade pendente",
+    [spTime(d.at), d.operator, label(d.reviewedClass), r.unitNames[d.merchantId] || "unidade pendente",
       d.justification].join(" · "))));
   $("return-group").hidden = !r.alertId || r.alertId !== selected?.id || $("detail").hidden;
 }
