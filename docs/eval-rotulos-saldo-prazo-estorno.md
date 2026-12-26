@@ -41,7 +41,7 @@ Pendente com prazo já passado no relógio do **Java** não existe: a API devolv
 
 ## Recusa por limite de pendências
 
-`status` é `DECLINED`, `reasonCode` é `PENDING_LIMIT_REACHED` e `outcome` é `EXPLAINED` nas três. Origem: PR #28.
+`status` é `DECLINED`, `reasonCode` é `PENDING_LIMIT_REACHED` e `outcome` é `EXPLAINED` nas três. Origem: PR #28. Quando o Java recusa: [regra numérica](java-limite-pendencias.md).
 
 | Situação | `nextAction` | A resposta diz |
 |---|---|---|
