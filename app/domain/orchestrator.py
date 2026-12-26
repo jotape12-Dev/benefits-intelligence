@@ -94,8 +94,12 @@ def selection(
     items: list[Candidate],
     cursor: str | None = None,
     *,
-    message: str = "Confirme a tentativa ou consulte as demais opções antes de continuar.",
+    message: str | None = None,
 ) -> DiagnosisResponse:
+    if message is None:
+        # Só há "demais opções" quando restam páginas: sem cursor, a lista já traz todas.
+        others = " ou consulte as demais opções" if cursor else ""
+        message = f"Confirme a tentativa{others} antes de continuar."
     return DiagnosisResponse(
         request_id=rid,
         outcome=Outcome.NEEDS_SELECTION,
