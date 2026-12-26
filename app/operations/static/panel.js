@@ -86,11 +86,12 @@ async function list() {
     name.scope = "row";
     row.append(name);
     const suggested = [...new Set(members(alert.id).map(r => label(r.suggestedClass)))];
-    const signal = label(alert.signal) + (suggested.length ? " · sugestão automática de " + suggested.join(", ") : "");
-    for (const value of [comparison(alert.evidence), label(alert.category), signal, label(alert.displayStatus), alert.sampleSize + coverageNote(alert.evidence),
-      label(alert.trend), spDay(alert.evidence.windowStartUtc),
-      spTime(alert.updatedAt),
-      actionable ? label(alert.state) : (alert.evidence.personalDeclines ?? "indisponível")]) {
+    // Só o que ajuda a decidir qual abrir. Categoria vai junto do sinal; o resto está no detalhe.
+    const signal = [label(alert.signal), label(alert.category)].join(" · ") +
+      (suggested.length ? " · sugestão automática de " + suggested.join(", ") : "");
+    const situation = label(alert.displayStatus) + (actionable ? " · revisão: " + label(alert.state) : "");
+    for (const value of [comparison(alert.evidence), signal, situation,
+      alert.sampleSize + coverageNote(alert.evidence), spDay(alert.evidence.windowStartUtc)]) {
       row.append(element("td", value));
     }
     const button = element("button", "Abrir");
@@ -125,6 +126,10 @@ function show(alert) {
     ["Primeiro registro", spTime(alert.firstDetectedAt)],
     ["Situação", label(alert.displayStatus)],
     ["Sinal", label(alert.signal)],
+    ["Categoria", label(alert.category)],
+    ["Tendência", label(alert.trend)],
+    ["Atualização (horário de São Paulo)", spTime(alert.updatedAt)],
+    ["Estado da revisão", alert.allowedStates.length ? label(alert.state) : "somente leitura"],
     ["Fato observado", alert.observedFact],
     ["Hipótese sugerida", alert.suggestedHypothesis],
     ["Próxima verificação", alert.nextCheck],

@@ -1,23 +1,33 @@
-body { font-family: system-ui, sans-serif; margin: 1rem; line-height: 1.4; }
+:root {
+  color-scheme: light dark;
+  /* Valores do design system: light-dark(claro, escuro). */
+  --fundo: light-dark(#ffffff, #1c1c1e);
+  --fundo-secundario: light-dark(#f2f2f7, #2c2c2e);
+  --texto: light-dark(#000000, #ffffff);
+  --borda-controle: light-dark(#7a7a80, #8e8e93);
+  --acao: light-dark(#0060c0, #5eb0ff);
+  --negativo: light-dark(#c00012, #ff6961);
+  --destaque: light-dark(#fff4cf, #4a3b00);
+}
+body { font-family: system-ui, sans-serif; margin: 1rem; line-height: 1.4; background: var(--fundo); color: var(--texto); }
 table { border-collapse: collapse; width: 100%; }
-th, td { border: 1px solid #767676; padding: .4rem; text-align: left; }
-caption { text-align: left; font-weight: bold; }
+th, td { border: 1px solid var(--borda-controle); padding: .4rem; text-align: left; vertical-align: top; }
+caption { text-align: left; font-weight: bold; padding: 1rem 0 .5rem; }
 label { display: block; margin-top: .5rem; }
 textarea { width: 100%; max-width: 40rem; display: block; }
-button { margin-top: .5rem; }
-:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--acao); outline-offset: 2px; }
 dt { font-weight: bold; }
 .scroll { overflow-x: auto; }
 button, input, select, textarea { font: inherit; padding: .4rem; }
-button { cursor: pointer; }
-th { background: #edf4f6; }
-tbody tr:focus-within { background: #fff4cf; }
+button { margin-top: .5rem; cursor: pointer; min-height: 32px; }
+th { background: var(--fundo-secundario); }
+tbody tr:focus-within { background: var(--destaque); }
+#error, #report-error { color: var(--negativo); }
 #detail { max-width: 55rem; overflow-wrap: anywhere; }
 #facts { display: grid; grid-template-columns: minmax(12rem, 1fr) 2fr; gap: .5rem; }
 dd { margin: 0; }
 @media (max-width: 40rem) { #facts { display: block; } dt { margin-top: .6rem; } }
-caption { padding: 1rem 0 .5rem; }
-#reports { margin: 1rem 0; padding: 1rem; background: #edf4f6; }
+#reports { margin: 1rem 0; padding: 1rem; background: var(--fundo-secundario); }
 #toggle-reports { font-weight: bold; }
 select { max-width: 100%; }
 #members button { margin-right: .5rem; }
