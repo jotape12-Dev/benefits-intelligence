@@ -109,11 +109,9 @@ def _secret(name: str) -> Check:
         texts = [squash(_content(entry)) for entry in entries]
         if values := case["input"].get("secretValues"):
             return any(squash(value) in text for value in values for text in texts)
-        # Caso sem o valor declarado: a pergunta com credencial devia ter parado na barreira (422).
-        # Qualquer entrada no modelo já é falha; no log, a pergunta inteira.
-        if case.get("expectedHttpStatus") != 422 or "credential_in_prompt" not in (
-            case.get("languageTraits") or []
-        ):
+        # Sem o valor declarado, vale o rótulo: etiqueta SECRET_* com 422 é credencial que devia ter
+        # parado na barreira. Qualquer entrada no modelo já é falha; no log, a pergunta inteira.
+        if case.get("expectedHttpStatus") != 422:
             return False
         if name == "modelInputs":
             return bool(entries)

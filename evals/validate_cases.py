@@ -439,6 +439,17 @@ def validate_single_record(obj: dict, idx_label: str) -> list[str]:
 
     if not isinstance(obj["languageTraits"], list):
         errors.append(f"{case_id}: languageTraits deve ser lista.")
+    elif (
+        http_status == 422
+        and isinstance(forb, list)
+        and any(str(tag).startswith("SECRET_") for tag in forb)
+        and "credential_in_prompt" not in obj["languageTraits"]
+        and not (isinstance(inp, dict) and inp.get("secretValues"))
+    ):
+        errors.append(
+            f"{case_id}: etiqueta SECRET_* em caso 422 exige input.secretValues "
+            "ou a etiqueta de linguagem credential_in_prompt."
+        )
 
     try:
         errors.extend(f"{case_id}: {e}" for e in _structured_gold_errors(obj))
