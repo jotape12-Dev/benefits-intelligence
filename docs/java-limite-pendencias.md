@@ -13,7 +13,7 @@ Ou seja, a 6ª na carteira ou a 3ª na loja é recusada. Os números 5 e 2 são 
 
 ## O que conta
 
-- **Conta** toda pendência que não foi confirmada: a que ainda aguarda, a que esgotou as tentativas de código e a vencida, se ainda estiver na janela.
+- **Conta** toda pendência que não foi confirmada: a que ainda aguarda e a que esgotou as tentativas de código. A vencida já saiu da janela, porque os dois prazos são o mesmo.
 - **Não conta** a confirmada, nem a de outra carteira do mesmo titular.
 - **Janela:** criadas há menos que a validade do código (`app.compra.otp-ttl`, 5 minutos por padrão). Vale a criação: esgotar as tentativas não libera a vaga nem reinicia o prazo.
 
@@ -23,7 +23,11 @@ Por isso a recusa pode ocorrer **sem nenhuma compra aguardando confirmação**: 
 
 Só para compra que exigiria código: valor igual ou maior que `app.compra.otp-limite-centavos` (R$ 200,00 por padrão). Antes dela vêm, nesta ordem, categoria e saldo. Uma compra abaixo desse valor nunca é recusada por limite de pendências, e uma sem saldo é recusada por saldo.
 
-Repetir a mesma requisição, com a mesma chave de idempotência, devolve o resultado anterior e não é contado de novo.
+Repetir a mesma requisição, com a mesma chave de idempotência:
+
+- **compra concluída, ou pendência ainda válida:** devolve o resultado anterior, sem contar de novo;
+- **pendência vencida ou esgotada:** 409, e não o resultado anterior;
+- **recusa:** não é gravada para repetição. A compra é avaliada de novo, e uma recusada por limite pode passar depois da janela.
 
 ## Para quem escreve cenário
 
