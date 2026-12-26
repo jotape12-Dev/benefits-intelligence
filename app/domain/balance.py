@@ -168,7 +168,9 @@ async def explain_balance(
     request_id: str,
     now: datetime,
     on_authorized: Callable[[], None] | None = None,
+    counted: bool = False,
 ) -> DiagnosisResponse:
+    """`counted`: outra leitura já autorizou esta pergunta e a contou no limite por usuário."""
     budget.limit = MAX_READS
     first_day = now.astimezone(LOCAL).date() - timedelta(days=WINDOW_DAYS)
     since = datetime.combine(first_day, time.min, LOCAL)
@@ -179,6 +181,8 @@ async def explain_balance(
         nonlocal owner
         if owner is None:
             owner = subject
+            if counted:
+                return
             if not limiter.allow(subject):
                 raise JavaFailure(429, limiter.retry_after(subject))
             guard_model_input(body.question)

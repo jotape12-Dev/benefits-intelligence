@@ -135,9 +135,8 @@ def main() -> None:
         for label in labels:
             group = [r for r in done if r["label"] == label]
             hits = sum(r["shows"][key] for r in group)
-            print(
-                f"  {label} ({'certo' if label == POSITIVE else 'errado'}): {wilson(hits, len(group))}"
-            )
+            meaning = "certo" if label == POSITIVE else "errado"
+            print(f"  {label} ({meaning}): {wilson(hits, len(group))}")
         times = [r["ms"][key] for r in done]
         sent = sum(r["asks"][key] for r in done)
         print(

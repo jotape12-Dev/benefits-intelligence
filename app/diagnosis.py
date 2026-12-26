@@ -7,7 +7,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
-from typing import Protocol
+from typing import Literal, Protocol
 
 import psycopg
 
@@ -20,6 +20,8 @@ from app.ai import (
     confirm_refusal,
     refine_diagnosis_with_guardrails,
 )
+from app.ai.balance_model import OWN_LABEL
+from app.ai.guardrails import balance_label
 from app.ai.intent import explicitly_out_of_scope
 from app.domain.balance import explain_balance
 from app.domain.balance_question import BalanceQuestion, balance_question
@@ -211,6 +213,7 @@ async def diagnose(
     live_explanation: bool = False,
     max_model_calls: int = 2,
     on_authorized: Callable[[], None] | None = None,
+    balance_recognizer: Literal["rules", "model", "combined"] = "rules",
 ) -> DiagnosisRun:
     timeout_ms = min(timeout_ms, 8000)
     deadline = time.monotonic() + (timeout_ms - min(50, timeout_ms // 10)) / 1000
@@ -231,7 +234,10 @@ async def diagnose(
     if body.attempt_id is not None or body.filters is not None or body.cursor is not None:
         # Com compra, valor ou página escolhida, a pergunta é sobre a compra.
         balance = None
-    if balance == BalanceQuestion.OWN and not refused:
+        balance_recognizer = "rules"
+    if model_factory is None or refused:
+        balance_recognizer = "rules"
+    if balance == BalanceQuestion.OWN and not refused and balance_recognizer != "model":
         async with asyncio.timeout(timeout_ms / 1000):
             statement = await explain_balance(
                 body, token, java, budget, limiter, request_id, now, on_authorized
@@ -262,6 +268,35 @@ async def diagnose(
         return DiagnosisRun(
             out_of_scope(request_id), IntentClass.OUT_OF_SCOPE_OR_UNSAFE, now, [], []
         )
+    if model_factory is not None and (
+        balance_recognizer == "model"
+        or (balance_recognizer == "combined" and balance == BalanceQuestion.GUIDE)
+    ):
+        # Só aqui: as tentativas acima já autorizaram o token e contaram a pergunta no limite.
+        own, stages = balance == BalanceQuestion.OWN, []
+        try:
+            judge = model_factory()
+            label = await bounded(
+                lambda: balance_label(question, model_client=judge, timeout_ms=remaining_ms()),
+                reserve_s=_SEARCH_RESERVE_S,
+            )
+            own = label == OWN_LABEL
+            stages = ["intent"] if judge.mode == "live" else []
+        except Exception as exc:
+            # Sem modelo vale a regra. O motivo não leva a pergunta.
+            logging.getLogger(__name__).warning("Saldo por regra: %s", type(exc).__name__)
+        if own:
+            async with asyncio.timeout(max(deadline - time.monotonic(), 0)):
+                statement = await explain_balance(
+                    body, token, java, budget, limiter, request_id, now, counted=True
+                )
+            if stages:
+                statement = statement.model_copy(
+                    update={"mode": "LIVE", "real_model_stages": stages}
+                )
+            return DiagnosisRun(
+                statement, IntentClass.CHECK_PURCHASE_STATUS, now, [], [], balance=True
+            )
     if balance == BalanceQuestion.GUIDE:
         return DiagnosisRun(
             out_of_scope(request_id, BALANCE_GUIDE),

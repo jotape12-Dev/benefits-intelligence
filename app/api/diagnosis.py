@@ -121,6 +121,7 @@ async def execute(
             timeout_ms=settings.diagnosis_timeout_ms,
             live_explanation=settings.live_explanation,
             max_model_calls=settings.max_model_calls,
+            balance_recognizer=settings.balance_recognizer,
             on_authorized=on_authorized,
         )
     except InvalidPolicyDate:

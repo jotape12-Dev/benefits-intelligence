@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     allow_ollama_docker_host: bool = False
     enable_semantic_search: bool = True
     live_explanation: bool = False
+    # EXPERIMENTO, só com AI_MODE=live. `model`: o modelo decide em toda pergunta sem compra
+    # escolhida. `combined`: só quando a regra fica na dúvida e orientaria.
+    balance_recognizer: Literal["rules", "model", "combined"] = "rules"
     ollama_base_url: AnyHttpUrl = AnyHttpUrl("http://127.0.0.1:11434")
     ollama_model: str = "qwen2.5:7b-instruct"
     replay_fixture_path: Path = Path("fixtures/replay/explanations.json")

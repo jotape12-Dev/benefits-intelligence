@@ -9,6 +9,9 @@ from uuid import UUID
 import httpx
 import pytest
 
+from app.ai import AIMode, ModelRequest, ModelResponse, ModelUnavailableError
+from app.ai.balance_model import BALANCE_LABELS, BALANCE_PROMPT, parse_balance_json
+from app.ai.client import _build_ollama_messages
 from app.config import Settings
 from app.domain.balance import (
     MAX_PAGES,
@@ -637,3 +640,97 @@ def test_invalid_statement_fails(change: dict[str, object]) -> None:
 def test_invalid_balance_fails(value: object) -> None:
     with pytest.raises(JavaFailure):
         asyncio.run(client(value).get_my_balances(token=TOKEN))
+
+
+# EXPERIMENTO: modelo local reconhecendo a pergunta de saldo. Desligado por padrão.
+DOUBTFUL = "fui no mercado e meu saldo despencou"
+OWN = "por que meu saldo caiu ontem?"
+
+
+class Model:
+    mode: AIMode = "live"
+
+    def __init__(self, label: str | None) -> None:
+        self.label = label
+        self.requests: list[ModelRequest] = []
+
+    def call(self, request: ModelRequest) -> ModelResponse:
+        self.requests.append(request)
+        if self.label is None:
+            raise ModelUnavailableError
+        answer = (
+            {"tipo": self.label} if request.stage == "balance" else {"intent": "POLICY_INQUIRY"}
+        )
+        return ModelResponse(json.dumps(answer), "live", True, "stub")
+
+    @property
+    def stages(self) -> list[str]:
+        return [r.stage for r in self.requests]
+
+
+def use(monkeypatch: pytest.MonkeyPatch, label: str | None, recognizer: str) -> tuple[Model, Any]:
+    java = install(monkeypatch, example())
+    model = Model(label)
+    settings = Settings(ai_mode="live", balance_recognizer=recognizer)  # type: ignore[arg-type]
+    monkeypatch.setitem(app.state._state, "settings", settings)
+    monkeypatch.setitem(app.state._state, "model_client", model)
+    return model, java
+
+
+def test_off_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert Settings.model_fields["balance_recognizer"].default == "rules"
+    model, _ = use(monkeypatch, "MEU_VALE", "rules")
+    assert post(question=DOUBTFUL).json()["outcome"] == "OUT_OF_SCOPE"
+    assert "balance" not in model.stages
+
+
+def test_combined_asks_only_when_the_rule_doubts(monkeypatch: pytest.MonkeyPatch) -> None:
+    model, _ = use(monkeypatch, "MEU_VALE", "combined")
+    body = post(question=DOUBTFUL).json()
+    assert body["nextAction"] == "VIEW_WALLET" and body["mode"] == "LIVE"
+    assert model.stages == ["balance"]
+    model.requests.clear()
+    assert post(question=OWN).json()["nextAction"] == "VIEW_WALLET"
+    assert model.stages == []
+
+
+@pytest.mark.parametrize("label", ["OUTRA_PESSOA", None])
+def test_combined_guides_when_the_model_denies_or_fails(
+    monkeypatch: pytest.MonkeyPatch, label: str | None
+) -> None:
+    _, java = use(monkeypatch, label, "combined")
+    assert post(question=DOUBTFUL).json()["outcome"] == "OUT_OF_SCOPE"
+    assert all("saldo" not in path and "extrato" not in path for _, path in java.calls)
+
+
+def test_model_decides_alone_and_failure_returns_to_the_rule(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    use(monkeypatch, "OUTRO_DINHEIRO", "model")
+    assert post(question=OWN).json()["nextAction"] != "VIEW_WALLET"
+    use(monkeypatch, None, "model")
+    assert post(question=OWN).json()["nextAction"] == "VIEW_WALLET"
+
+
+def test_question_reaches_the_model_only_after_authorization(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    model, _ = use(monkeypatch, "MEU_VALE", "model")
+    assert post("invalido", question=OWN).status_code == 401
+    assert post("rh", question=OWN).status_code == 403
+    assert post(question="meu saldo caiu, minha senha é 482913").status_code == 422
+    assert model.requests == []
+
+
+def test_model_sees_only_the_masked_question(monkeypatch: pytest.MonkeyPatch) -> None:
+    model, _ = use(monkeypatch, "MEU_VALE", "model")
+    post(question="meu saldo caiu R$ 45,00 ontem")
+    assert model.requests[0].payload == {"question": "meu saldo caiu {{AMOUNT}} ontem"}
+    assert _build_ollama_messages(model.requests[0])[0]["content"] == BALANCE_PROMPT
+
+
+@pytest.mark.parametrize("raw", ["", "[]", '{"tipo":"X"}', '{"tipo":"MEU_VALE","a":1}'])
+def test_invalid_label_is_refused(raw: str) -> None:
+    with pytest.raises(ValueError):
+        parse_balance_json(raw)
+    assert parse_balance_json('{"tipo":"MEU_VALE"}') in BALANCE_LABELS
