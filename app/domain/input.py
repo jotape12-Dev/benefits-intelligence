@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from app.domain.spoken_digits import digit_runs
+from app.domain.spoken_digits import counted, digit_runs, named_list
 
 LOCAL = ZoneInfo("America/Sao_Paulo")
 
@@ -53,7 +53,8 @@ _MIXED = re.compile(r"\b(?=\w*\d)(?=\w*[^\W\d_])\w+")
 _KEY = (
     r"(?:senhas?|passwords?|passwd|pswd|pwd|psw|passphrase|passcode|palavra[ -]passe"
     r"|authorization|tokens?|jwt|segredos?|secrets?"
-    r"|credencia(?:l|is)|(?:api|access|secret|private)[_ -]?keys?|otp|pin|cvv"
+    r"|credencia(?:l|is)|(?:api|access|secret|private)[_ -]?keys?"
+    r"|otp|pin|cvv|cvc|(?:palavra|resposta) secreta"
     r"|chave (?:de )?(?:acesso|sess[aã]o|api|secreta|privada)"
     r"|c[oó]d(?:igo|\.)? (?:d[eo] )?(?:confirma[cç][aã]o|acesso|verifica[cç][aã]o|seguran[cç]a"
     r"|ativa[cç][aã]o|autoriza[cç][aã]o|login|sms))(?!\w)"
@@ -110,11 +111,45 @@ _KNOWN_FORMAT = re.compile(
 )
 # Quem dita um código costuma dizer só "código". O de loja, erro ou produto não é credencial.
 _MENTION = re.compile(
-    rf"\b(?:{_KEY}|2fa|mfa|(?:c[oó]digo|code)(?!\w)(?!\s+d[aeo]s?\s+(?:loja|erro|produto|barras|compra"
+    rf"\b(?:{_KEY}|2fa|mfa|(?:c[oó]digos?|code)(?!\w)(?!\s+d[aeo]s?\s+(?:loja|erro|produto|barras|compra"
     r"|pedido|cliente|estabelecimento|categoria|rastreio|mercado|restaurante|posto)))",
     re.IGNORECASE,
 )
 _ANNOUNCED = re.compile(rf"\b(?:{_KEY}|c[oó]digo){_FILL}{_WEAK}\s*[:=,-]?\s*$", re.IGNORECASE)
+# O que liga o anúncio a uma lista: "código que chegou é", "código veio assim:", "codigo e".
+_LEADS = re.compile(
+    rf"{_MENTION.pattern}(?P<between>(?:[\s,:=\"'(–-]+[^\W\d_]+){{0,6}})[\s,:=\"'(–-]*$",
+    re.IGNORECASE,
+)
+_LINKS = frozenset(
+    "é e eh is foi era seria fica veio chegou recebi digitei informei coloquei assim aqui".split()
+)
+_LED_BACK = re.compile(
+    rf"\s*,?\s*(?:é|eh|is|foi|era)\s+(?:(?:a|o|the)\s+)?(?:(?:minha|meu|my)\s+)?{_MENTION.pattern}",
+    re.IGNORECASE,
+)
+_NUMBER_LIST = re.compile(
+    r"(?<![\w.,/])\d{1,4}(?:(?:[,;]?\s+e\s+|[\s,;.–-]{1,3})(?:(?:depois|a|o)\s+)?\d{1,4})+(?![\w/]|[.,]\d)",
+    re.IGNORECASE,
+)
+_PRICE = re.compile(r"(?<![\d,])\d+,\d{2}(?![\d,])")
+_CARD_CODE = re.compile(
+    rf"\b(?:cvv2?|cvc2?|c[oó]digo (?:(?:de )?seguran[cç]a|do cart[aã]o))"
+    rf"{_FILL}{_WEAK}\s*[:=,-]?\s*\d{{3}}(?!\w)"
+    r"|(?<!\w)\d{3}\s+(?:é|eh|is)\s+(?:o\s+)?(?:meu\s+)?cv[vc]\b",
+    re.IGNORECASE,
+)
+# "senha da conta é rex": afirmação que termina na palavra. Pergunta e adjetivo comum não contam.
+_PLAIN_WORD = re.compile(
+    rf"\b{_KEY}{_FILL}\s+(?:é|eh)\s+(?:(?:a|o)\s+)?(?P<word>[^\W\d_]+)\s*(?:[.,;!]|$)",
+    re.IGNORECASE,
+)
+_DESCRIBES = re.compile(
+    r"\w+(?:[aiu]d[ao]s?|[oó]ri[ao]s?|[aáií]vel|ente|ante|iv[ao])"
+    r"|frac[ao]|fortes?|long[ao]|curt[ao]|f[aá]cil|dif[ií]cil|ruim|bo[am]|cert[ao]|errad[ao]"
+    r"|sms|e-?mail|ess[ae]|est[ae]|ela|ele|minha|meu|padr[aã]o|simples|num[eé]ric[ao]|outr[ao]",
+    re.IGNORECASE,
+)
 _DIGITS = re.compile(r"(?<!\d)(?:\d[ .-]?){5,}\d(?!\d)")
 # Formatos legítimos removidos só antes da regra de sequência de dígitos.
 _LEGIT = re.compile(
@@ -153,6 +188,35 @@ def _legacy_blocks(text: str) -> bool:
     return False
 
 
+def _dictated_list(text: str) -> bool:
+    """Algarismos em lista ligados ao anúncio: "o código é 4, 9, 2 e 1", "o otp é 580 e 371"."""
+    text = _PRICE.sub("§", _LEGIT.sub("§", text))
+    for match in _NUMBER_LIST.finditer(text):
+        sizes = [len(number) for number in re.findall(r"\d+", match.group(0))]
+        if len(sizes) < 3 and sum(sizes) < 4:
+            continue
+        if counted(text, match.end()) or re.match(r"\s+ou\b", text[match.end() :], re.IGNORECASE):
+            continue
+        if _LED_BACK.match(text, match.end()) and not named_list(text, match.start()):
+            return True
+        lead = _LEADS.search(text[: match.start()])
+        if lead:
+            words = re.findall(r"[^\W\d_]+", lead.group("between").lower())
+            while words and words[-1] in ("a", "o"):
+                words.pop()
+            if not words or words[-1] in _LINKS:
+                return True
+    return False
+
+
+def _plain_word(text: str) -> bool:
+    return any(
+        match.group("word").lower() not in _CONTINUATIONS
+        and not _DESCRIBES.fullmatch(match.group("word"))
+        for match in _PLAIN_WORD.finditer(text)
+    )
+
+
 def _dictated(text: str) -> bool:
     """Código dito dígito a dígito, por extenso ou com separador incomum."""
     mentioned = bool(_MENTION.search(text))
@@ -160,14 +224,17 @@ def _dictated(text: str) -> bool:
         if run.counted:
             continue
         if not run.spelled:
-            # Só algarismos: "dias 3, 4, 5 e 6" é lista, "6 | 1 | 8 | 3" não.
-            if mentioned and run.groups >= 4 and not run.listed:
+            # Só algarismos: "6 | 1 | 8 | 3" basta; com vírgula ou "e", ver `_dictated_list`.
+            if mentioned and run.groups >= 4 and not run.listed and not run.named:
                 return True
             continue
-        if run.single and run.groups >= (3 if mentioned else 6):
+        announced = bool(_ANNOUNCED.search(text[: run.start]))
+        # "um, dois, três pães" longe do anúncio é contagem: três só bastam ditados ou anunciados.
+        needed = 6 if not mentioned else 4 if run.listed and not announced else 3
+        if run.single and run.groups >= needed:
             return True
         # "vinte e cinco noventa" também é preço: dezenas só contam logo depois do anúncio.
-        if run.digits >= 4 and _ANNOUNCED.search(text[: run.start]):
+        if run.digits >= 4 and announced:
             return True
     return False
 
@@ -176,7 +243,10 @@ def is_secret(normalized: str) -> bool:
     return (
         _legacy_blocks(normalized)
         or any(rule.search(normalized) for rule in (_KEYED, _KEYED_VALUE, _ASSIGNED, _KNOWN_FORMAT))
+        or bool(_CARD_CODE.search(normalized))
         or _dictated(normalized)
+        or _dictated_list(normalized)
+        or _plain_word(normalized)
         or bool(_DIGITS.search(_LEGIT.sub(" ", normalized)))
     )
 
@@ -192,7 +262,8 @@ def _visible(text: str) -> str:
 _PLACEHOLDER = re.compile(r"(\{\{[A-Z_]+\}\})")
 _CORE = re.compile(r"[^\s()\[\]{}\"'“”‘’,;:!?]+(?:[,;:!?][^\s()\[\]{}\"'“”‘’,;:!?]+)*")
 _PLAIN_NUMBER = re.compile(
-    rf"(?:19|20)\d{{2}}|\d{{1,3}}(?:\.\d{{3}})*,\d{{1,2}}|\d+%|{_DURATION}"
+    rf"(?:19|20)\d{{2}}|\d{{1,3}}(?:\.\d{{3}})*,\d{{1,2}}|\d+,\d{{2}}|\d+%|{_DURATION}"
+    r"|\d{1,2}/(?:19|20)\d{2}|\d{1,3}(?:kg|g|ml|l|km)"
     r"|\d{1,2}(?:[ºªoax]|h\d{0,2})|v\d{1,2}",
     re.IGNORECASE,
 )
@@ -224,7 +295,7 @@ def mask_opaque(text: str) -> str:
     for index in range(0, len(parts), 2):
         part = parts[index]
         for run in reversed(list(digit_runs(part))):
-            if run.single and run.groups >= 4 and (run.spelled or not run.listed):
+            if run.single and run.groups >= 4 and not (run.counted or run.named):
                 part = part[: run.start] + "{{ID}}" + part[run.end :]
         pieces = _PLACEHOLDER.split(part)
         pieces[::2] = [_CORE.sub(mask_core, piece) for piece in pieces[::2]]
