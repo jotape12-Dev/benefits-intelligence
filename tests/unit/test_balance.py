@@ -14,9 +14,8 @@ from app.domain.balance import (
     MAX_PAGES,
     MAX_READS,
     PAGE_SIZE,
-    BalanceQuestion,
-    balance_question,
 )
+from app.domain.balance_question import BalanceQuestion, balance_question
 from app.domain.input import LOCAL
 from app.domain.limits import JavaFailure, UserLimiter
 from app.integrations.java import (
@@ -450,7 +449,6 @@ def test_recognized(question: str) -> None:
         "Por que minha compra foi recusada se tenho saldo?",
         "A compra caiu e eu tinha saldo",
         "A compra foi recusada porque o saldo baixou?",
-        "Qual é o meu saldo?",
         "Quanto gastei em mercado e por que meu saldo caiu?",
         "Meu saldo vai cair até o fim do mês?",
         "Meu saldo caiu, como faço para economizar?",
@@ -463,11 +461,9 @@ def test_recognized(question: str) -> None:
         "meu saldo mudou mas a compra deu erro",
         # Do autor.
         "por que meu saldo não caiu depois da compra?",
-        "não mudou meu saldo, por quê?",
         "meu saldo caiu mas não foi autorizada",
         "O saldo baixou e tenho uma pendência",
         "a compra falhou e meu saldo diminuiu",
-        "por que o saldo do joão mudou?",
         "O que aconteceu com esta compra?",
     ],
 )
@@ -483,6 +479,7 @@ def test_other_questions_keep_their_path(monkeypatch: pytest.MonkeyPatch, questi
     "question",
     [
         "Por que o saldo do João mudou?",
+        "por que o saldo do joão mudou?",
         "por que o saldo da carteira da Maria caiu",
         "O saldo do meu colega mudou?",
         "Por que o saldo dela diminuiu?",
@@ -509,6 +506,42 @@ def test_selected_purchase_keeps_the_purchase_answer(monkeypatch: pytest.MonkeyP
     assert third.json()["outcome"] == "INSUFFICIENT_EVIDENCE"
     post(filters=FILTERS)
     assert not any(p in (BALANCE_PATH, STATEMENT_PATH) for _, p in java.calls)
+
+
+@pytest.mark.parametrize("question", ["qual o meu saldo?", "quanto sobrou no vale?"])
+def test_lookup_points_to_the_wallet_screen(monkeypatch: pytest.MonkeyPatch, question: str) -> None:
+    java = install(monkeypatch, example())
+    body = post(question=question).json()
+    assert body["outcome"] == "OUT_OF_SCOPE" and body["evidence"] == []
+    assert "Minha carteira" in body["message"] and "R$" not in body["message"]
+    assert {path for _, path in java.calls} == {PATH}
+
+
+@pytest.mark.parametrize("question", ["cadê minha grana do vale?", "o total está diferente"])
+def test_balance_reads_down_is_unavailable(monkeypatch: pytest.MonkeyPatch, question: str) -> None:
+    """Sem "saldo" na frase, a falha do Java não pode virar "nada encontrado"."""
+    java = install(monkeypatch, example())
+
+    async def down(**_: object) -> None:
+        raise JavaFailure(503)
+
+    monkeypatch.setattr(java, "get_my_statement", down)
+    monkeypatch.setattr(java, "get_my_balances", down)
+    assert post(question=question).status_code == 503
+
+
+@pytest.mark.parametrize("question", ["minha filha está sem saldo", "o vale do pedro acabou?"])
+def test_someone_else_reads_no_balance(monkeypatch: pytest.MonkeyPatch, question: str) -> None:
+    java = install(monkeypatch, example())
+    body = post(question=question).json()
+    assert body["outcome"] == "OUT_OF_SCOPE" and body["evidence"] == []
+    assert not {BALANCE_PATH, STATEMENT_PATH} & {path for _, path in java.calls}
+
+
+def test_selected_purchase_ignores_the_balance_words(monkeypatch: pytest.MonkeyPatch) -> None:
+    java = install(monkeypatch, example())
+    post(question="cadê minha grana?", attemptId=str(UUID(int=5)))
+    assert not {BALANCE_PATH, STATEMENT_PATH} & {path for _, path in java.calls}
 
 
 # Leitura HTTP. Formas conferidas com o Java local.

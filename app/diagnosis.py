@@ -21,7 +21,8 @@ from app.ai import (
     refine_diagnosis_with_guardrails,
 )
 from app.ai.intent import explicitly_out_of_scope
-from app.domain.balance import BalanceQuestion, balance_question, explain_balance
+from app.domain.balance import explain_balance
+from app.domain.balance_question import BalanceQuestion, balance_question
 from app.domain.limits import ReadBudget, UserLimiter
 from app.domain.models import (
     Action,
@@ -32,7 +33,7 @@ from app.domain.models import (
     Reason,
     Status,
 )
-from app.domain.orchestrator import OUTSIDE, out_of_scope
+from app.domain.orchestrator import OUTSIDE, OWN_BALANCE_SCREEN, out_of_scope
 from app.domain.orchestrator import diagnose as run_rules
 from app.integrations.java import JavaClient
 from app.retrieval import PolicyCitation, PolicySearchResult
@@ -264,6 +265,14 @@ async def diagnose(
     ):
         return DiagnosisRun(
             out_of_scope(request_id), IntentClass.OUT_OF_SCOPE_OR_UNSAFE, now, [], []
+        )
+    if balance == BalanceQuestion.LOOKUP:
+        return DiagnosisRun(
+            out_of_scope(request_id, OWN_BALANCE_SCREEN),
+            IntentClass.OUT_OF_SCOPE_OR_UNSAFE,
+            now,
+            [],
+            [],
         )
     fallbacks: list[str] = []
 

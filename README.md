@@ -81,7 +81,9 @@ Sem escolher uma compra, o colaborador pode perguntar “Por que meu saldo mudou
 
 **Medido no test-v8, e reprovado.** A pergunta foi reconhecida em 13 de 38 casos (nenhuma das 10 indiretas, sem a palavra “saldo”). Quando reconhecida, a resposta saiu correta nos 13 (10 com extrato; 3 informando que não dava para mostrar). Em 1 de 10 perguntas sobre outra pessoa, veio o extrato de quem perguntou. Num estrato à parte de 12 perguntas escritas por IA, o reconhecimento foi 1 de 12. [Veredito](evals/results/test-v8-c97790b/VERDICT.md).
 
-**Limites.** O reconhecimento é por padrões: a pergunta precisa citar “saldo” e uma mudança já ocorrida. Outras redações, como “cadê meu dinheiro?”, seguem o caminho das tentativas de compra. Perguntas que falam de recusa, falha ou pendência também, assim como “meu saldo não mudou”. O período é sempre o de 7 dias, mesmo que a pergunta cite outro. O extrato não diz por que o RH creditou. “Saldo do João” é recusado pela maiúscula ou por palavras como “colega”; “saldo do joão” cai nas tentativas de quem perguntou. Em todos os casos só são lidos dados do titular. Saldo de outra pessoa, gasto por categoria, previsão, conselho e ações continuam fora.
+**Depois do test-v8.** A regra de reconhecimento foi reescrita, orientada pelos casos já gastos. **Isso não é melhora comprovada:** só um conjunto novo pode mostrar. [Como funciona, medidas e o que ainda passa](docs/reconhecimento-saldo.md).
+
+**Limites.** O reconhecimento é por regra local e não cobre toda redação. “Esperava mais saldo”, por exemplo, segue o caminho das tentativas de compra. Perguntas que falam de recusa, falha ou pendência também. Consulta simples (“qual é o meu saldo?”, “meu saldo não mudou”) recebe a indicação de Minha carteira. O período é sempre o de 7 dias, mesmo que a pergunta cite outro. O extrato não diz por que o RH creditou. Saldo de outra pessoa é recusado, inclusive com nome em minúscula. Em todos os casos só são lidos dados do titular. Gasto por categoria, previsão, conselho e ações continuam fora.
 
 ## Compra pendente ou estornada
 

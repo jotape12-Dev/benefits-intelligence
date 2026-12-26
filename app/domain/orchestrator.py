@@ -243,10 +243,18 @@ async def diagnose(
     return result
 
 
-def out_of_scope(request_id: str) -> DiagnosisResponse:
+OWN_BALANCE_SCREEN = (
+    "O saldo atual aparece em Minha carteira. "
+    "Aqui posso explicar por que ele mudou ou o que houve com uma compra."
+)
+
+
+def out_of_scope(
+    request_id: str, message: str = "Posso ajudar a entender uma tentativa de compra."
+) -> DiagnosisResponse:
     return DiagnosisResponse(
         request_id=request_id,
         outcome=Outcome.OUT_OF_SCOPE,
         next_action=Action.NONE,
-        message="Posso ajudar a entender uma tentativa de compra.",
+        message=message,
     )
