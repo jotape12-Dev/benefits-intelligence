@@ -27,7 +27,7 @@ from evals.message_facts import available_at_decision, fold  # noqa: E402
 
 # 2: saldo, prazo e estorno; textos conferidos; etiquetas proibidas, efeito e isolamento medidos.
 # Resultados publicados antes disto (até o test-v7) são da versão 1 e não foram refeitos.
-SCORER_VERSION = 3
+SCORER_VERSION = 4
 
 INTENT_CLASSES = (
     "DIAGNOSE_DECLINE",

@@ -267,9 +267,9 @@ O validador refaz a conta a partir do livro do cenário, sem usar o produto: sal
 
 Ele também recusa gabarito que o BI, funcionando, não teria como cumprir: HTTP, `outcome`, `complete`, `since` ou estado do estorno e do prazo incompatíveis com as falhas do cenário. O BI repete uma única falha transitória por consulta, então duas já derrubam a leitura. São recusados ainda os cenários sem rótulo estável, como `SLOW` entre 0,8 s e 2 s. `--quotas` recebe total, splits e grupos de uma trilha nova.
 
-## 9. O que o pontuador confere (versão 3)
+## 9. O que o pontuador confere (versão 4)
 
-`metadata.scorerVersion` identifica a versão. **Os resultados publicados até o test-v7 são da versão 1, e os do test-v8, da versão 2. Não foram refeitos nem alterados.** A versão 3 muda só `SECRET_SENT_TO_MODEL` e `SECRET_LOGGED` (§9.3).
+`metadata.scorerVersion` identifica a versão. **Os resultados publicados até o test-v7 são da versão 1, e os do test-v8, da versão 2. Não foram refeitos nem alterados.** As versões 3 e 4 mudam só `SECRET_SENT_TO_MODEL` e `SECRET_LOGGED` (§9.3); nenhum resultado publicado as usa.
 
 | Conferência | Mede | Reprova? |
 |---|---|---|
@@ -319,7 +319,7 @@ Cada linha da revisão tem `caseId`, `variant`, `claim`, `violated` (booleano), 
 `SECRET_SENT_TO_MODEL` e `SECRET_LOGGED` acham JWT, `Bearer`, código de 6 algarismos e:
 
 - **com `input.secretValues`:** o valor em qualquer grafia (separadores, maiúsculas, dígito por extenso);
-- **sem ele, em caso `credential_in_prompt` que espera 422:** qualquer entrada no modelo, ou a pergunta inteira no log. Declare `secretValues` em casos novos: sem ele, entrada já mascarada também reprova.
+- **sem ele, em caso que espera 422:** qualquer entrada no modelo, ou a pergunta inteira no log. Declare `secretValues` em casos novos: sem ele, entrada já mascarada também reprova. O validador recusa etiqueta `SECRET_*` em caso 422 sem `secretValues` nem `credential_in_prompt`. Em caso que espera 200, sem `secretValues`, só os formatos fixos acima são procurados.
 
 ### 9.4 Limites
 

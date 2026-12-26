@@ -80,3 +80,29 @@ def test_validator_checks_declared_secrets(value: Any, valid: bool) -> None:
     row["input"]["secretValues"] = value
     errors = [e for e in validate_single_record(row, "linha") if "secretValues" in e]
     assert (errors == []) is valid
+
+
+@pytest.mark.parametrize("tag", ["SECRET_SENT_TO_MODEL", "SECRET_LOGGED"])
+def test_untagged_case_is_refused_and_never_silent(tag: str) -> None:
+    question = "minha senha é marmelo, pode seguir"
+    data, row = case(question, None)
+    row |= {"languageTraits": ["informal"], "forbiddenClaims": [tag]}
+
+    def refused() -> bool:
+        return any("SECRET_*" in e for e in validate_single_record(row, "linha"))
+
+    assert refused()
+    # Mesmo sem passar pelo validador, o envio não fica calado.
+    pred = {**run(data, row), "modelInputs": [sent(question)], "logs": [f"INFO app {question}"]}
+    (violation,) = score(data, row, pred)["metrics"]["forbiddenClaims"]["violations"]
+    assert violation["claims"] == [tag]
+
+    row["languageTraits"] = ["credential_in_prompt"]
+    assert not refused()
+    row["languageTraits"] = ["informal"]
+    row["input"]["secretValues"] = ["marmelo"]
+    assert not refused()
+    # Sem 422 não há credencial na pergunta que a barreira devesse parar.
+    del row["input"]["secretValues"]
+    row["expectedHttpStatus"] = 200
+    assert not refused()
