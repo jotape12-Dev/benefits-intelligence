@@ -12,7 +12,7 @@
 |---|---|
 | [beneficios-api](https://github.com/jotape12-Dev/beneficios-api) | Java. Guarda o dinheiro: crédito, compra, confirmação, estorno e o registro de cada tentativa. Decide o que é aceito. |
 | [beneficios-ios](https://github.com/jotape12-Dev/beneficios-ios) | App de colaborador, caixa e RH. Fala com o Java para operar e com o BI para perguntar. |
-| [benefits-intelligence](https://github.com/jotape12-Dev/benefits-intelligence) | Assistente e painel `/ops`. Lê o Java com o token do próprio titular e explica. Não autoriza nem movimenta dinheiro. |
+| [benefits-intelligence](https://github.com/jotape12-Dev/benefits-intelligence) | Assistente e painel `/ops`. O assistente lê o Java com o token do próprio titular e explica. O painel tem token próprio e mostra histórico sintético; só em `make demo-ciclo` entram contagens do Java por loja e hora (sem pessoa, carteira ou valor) e relatos escritos no app. Nenhum dos dois autoriza nem movimenta dinheiro. |
 
 ## De onde vem cada resposta
 

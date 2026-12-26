@@ -1,6 +1,6 @@
 # Roteiro de demonstração
 
-> A IA deste projeto **não está aprovada** ([test-v8](../evals/results/test-v8-c97790b/VERDICT.md)). O roteiro mostra o que funciona como demonstração, no modo de regras, sem modelo. Ele não mede a qualidade das respostas. Use só dados fictícios.
+> A IA deste projeto **não está aprovada** ([test-v8](../evals/results/test-v8-c97790b/VERDICT.md)). A entrega está bloqueada em A, B e C, inclusive no modo por regras, sem modelo. É o modo deste roteiro, que mostra as telas e o fluxo e não mede a qualidade das respostas. Use só dados fictícios.
 
 Cinco passos, com um Mac e **um** simulador de iPhone. Os requisitos estão na [demo local](../README.md#demo-local-sem-serviço-pago).
 
@@ -43,10 +43,10 @@ Em **Tentativas recentes** há duas recusas de R$ 82,00 com a mesma aparência. 
 
 ## 5. Painel de operação
 
-Abra <http://127.0.0.1:18000/ops>. Copie o conteúdo de `.local/ops_token` para **Token operacional**, sem mostrá-lo em tela compartilhada. A fila mostra alertas sintéticos. **Abrir** mostra o fato observado, a hipótese e a próxima verificação. Um alerta não bloqueia loja nem muda o resultado de compra.
+Abra <http://127.0.0.1:18000/ops>. Copie o conteúdo de `.local/ops_token` para **Token operacional**, sem mostrá-lo em tela compartilhada. A fila mostra alertas sintéticos. **Abrir** mostra o fato observado, a hipótese e a próxima verificação. Um alerta não bloqueia loja nem muda o resultado de compra. As compras dos passos 1 a 4 **não aparecem** no painel nesta demo.
 
 ## Encerrar
 
 `python3 scripts/demo_local.py --down`. Os volumes são preservados. Para repetir com dados limpos, use outro checkout.
 
-Executado em 26/12/2026, num simulador de iPhone 17 (iOS 27.2), com `make demo-ios`: passos 1 a 4 por automação de interface, o painel pelo navegador. O comando do passo 2 foi executado à parte.
+Executado em 26/12/2026, num simulador de iPhone 17 (iOS 27.2), com `make demo-ios`: passos 1 a 4 por um teste de interface temporário, não versionado, e o painel pelo navegador. O comando do passo 2 foi executado à parte. Ninguém seguiu o roteiro à mão.
