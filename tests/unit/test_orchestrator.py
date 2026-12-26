@@ -1,4 +1,5 @@
 import asyncio
+from typing import Any
 from uuid import UUID
 
 import httpx
@@ -179,6 +180,24 @@ def test_pagination(java: FakeJavaClient) -> None:
     assert not second["candidatesHasMore"] and second["outcome"] == "NEEDS_SELECTION"
     assert [c["attemptId"] for c in second["candidates"]] == [A]
     assert post("b", filters=FILTERS, cursor=cursor).status_code == 422
+
+
+@pytest.mark.parametrize("filters", [FILTERS, None])
+def test_only_mentions_other_options_when_there_are(
+    java: FakeJavaClient, filters: dict[str, object] | None
+) -> None:
+    params: dict[str, Any] = {"filters": filters} if filters else {}
+    java.fixtures = {"ana": tuple(attempt(i) for i in range(1, 7))}
+    first = post(**params).json()
+    assert first["candidatesHasMore"] and "demais opções" in first["message"]
+    last = post(**params, cursor=first["candidatesNextCursor"]).json()
+    assert last["candidates"] and not last["candidatesHasMore"]
+    assert last["message"] == "Confirme a tentativa antes de continuar."
+    # Várias opções numa página só: todas já estão na lista.
+    java.fixtures = {"ana": (attempt(1), attempt(2))}
+    single = post(**params).json()
+    assert len(single["candidates"]) == 2 and not single["candidatesHasMore"]
+    assert single["message"] == "Confirme a tentativa antes de continuar."
 
 
 def test_single_filter_and_conflict(java: FakeJavaClient) -> None:
