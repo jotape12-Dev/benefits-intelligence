@@ -8,6 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.ai.balance_model import parse_balance_json
 from app.ai.client import (
     AIMode,
     ModelClient,
@@ -507,6 +508,20 @@ def validate_and_render_output(
         candidates_next_cursor=baseline.candidates_next_cursor,
         support_draft=baseline.support_draft,
     )
+
+
+def balance_label(question: str, *, model_client: ModelClient, timeout_ms: int) -> str:
+    """EXPERIMENTO: rótulo do modelo para a pergunta de saldo. Falhas sobem para quem chama."""
+    response = model_client.call(
+        ModelRequest(
+            stage="balance",
+            prompt_key="balance:default",
+            payload={"question": sanitize_question_for_intent(question)},
+            max_output_tokens=16,
+            timeout_ms=timeout_ms,
+        )
+    )
+    return parse_balance_json(response.raw_text)
 
 
 def confirm_refusal(

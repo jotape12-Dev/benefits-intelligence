@@ -12,11 +12,12 @@ from uuid import uuid4
 
 import httpx
 
+from app.ai.balance_model import BALANCE_LABELS, BALANCE_PROMPT
 from app.ai.intent import SCOPE_LABELS, IntentClass
 from app.config import Settings
 
 AIMode = Literal["rules", "replay", "live"]
-AIStage = Literal["intent", "scope", "explanation"]
+AIStage = Literal["intent", "scope", "balance", "explanation"]
 
 _LOCAL_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "localhost"})
 
@@ -250,6 +251,8 @@ def _build_ollama_messages(request: ModelRequest) -> list[dict[str, str]]:
             "CHECK_PURCHASE_STATUS: consultar resultado sem afirmar recusa. Inclui dúvida se "
             "foi negada, débito, duplicidade, confirmação, expiração, aprovação ou estorno."
         )
+    elif request.stage == "balance":
+        system_prompt = BALANCE_PROMPT
     elif request.stage == "scope":
         system_prompt = (
             "Você separa mensagens enviadas a um assistente de vale-alimentação e "
@@ -303,6 +306,7 @@ def _choice_schema(key: str, values: Sequence[str]) -> dict[str, object]:
 _STAGE_FORMATS: dict[AIStage, dict[str, object] | str] = {
     "intent": _choice_schema("intent", list(IntentClass)),
     "scope": _choice_schema("tipo", SCOPE_LABELS),
+    "balance": _choice_schema("tipo", BALANCE_LABELS),
     "explanation": "json",
 }
 
