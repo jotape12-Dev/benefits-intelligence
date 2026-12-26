@@ -4,7 +4,15 @@
 
 **Por que meu cartão foi recusado se tenho saldo e a compra nem aparece no extrato?** Uma recusa não gera débito. O saldo também pode ter mudado desde a tentativa. O [app iOS](https://github.com/jotape12-Dev/beneficios-ios) permite selecionar a compra, e o Benefits Intelligence (BI) consulta o registro do [serviço Java](https://github.com/jotape12-Dev/beneficios-api) para explicar o que aconteceu naquele instante.
 
-[Rodar a demo local](#demo-local-sem-serviço-pago) · [Ver três respostas](#três-respostas-da-demo) · [Consultar as rotas](HANDOFF_BENEFITS_INTELLIGENCE.md)
+[Roteiro de demonstração](docs/roteiro.md) · [Rodar a demo local](#demo-local-sem-serviço-pago) · [Ver três respostas](#três-respostas-da-demo) · [Consultar as rotas](HANDOFF_BENEFITS_INTELLIGENCE.md)
+
+## Os três repositórios
+
+| Repositório | Papel |
+|---|---|
+| [beneficios-api](https://github.com/jotape12-Dev/beneficios-api) | Java. Guarda o dinheiro: crédito, compra, confirmação, estorno e o registro de cada tentativa. Decide o que é aceito. |
+| [beneficios-ios](https://github.com/jotape12-Dev/beneficios-ios) | App de colaborador, caixa e RH. Fala com o Java para operar e com o BI para perguntar. |
+| [benefits-intelligence](https://github.com/jotape12-Dev/benefits-intelligence) | Assistente e painel `/ops`. Lê o Java com o token do próprio titular e explica. Não autoriza nem movimenta dinheiro. |
 
 ## De onde vem cada resposta
 
@@ -60,9 +68,11 @@ A [seção 4.1 do regulamento](fixtures/policies/beneficios-demo_v1_s4.1_estorno
 
 O resultado `INSUFFICIENT_EVIDENCE` oferece um rascunho para atendimento com a pergunta “O atendimento pode verificar a tentativa relatada?”.
 
-![Recusa por saldo, seleção da tentativa e busca de alternativas no simulador iOS e na demo HTTP](docs/evidence/demo.gif)
+| Recusa explicada no app | Mudança no saldo | Fila do `/ops` |
+|---|---|---|
+| <img src="docs/screenshots/app-recusa.png" alt="Recusa por categoria com o motivo registrado e a explicação" width="260"> | <img src="docs/screenshots/app-saldo.png" alt="Resposta sobre a mudança do saldo, por carteira" width="260"> | <img src="docs/screenshots/ops-fila.png" alt="Fila de alertas sintéticos em sete colunas" width="420"> |
 
-Capturas do simulador iOS (`36e59f2`, M7) e da demo local. O mapa não exibe pinos individuais. Todos os dados são fictícios.
+Capturas de 26/12/2026, da demo local com dados fictícios. São exemplos, não avaliação.
 
 ## Por que meu saldo mudou?
 
@@ -266,7 +276,7 @@ O acesso ao host exige a autorização acima. Confira `realModelStages=["intent"
 
 ## Verificação
 
-Em 22/12/2026, no commit `c1c903d`, `make test` teve 935 testes aprovados e 9 pulados. Com Docker, `make ci` reúne `make test`, `make test-db` (PostgreSQL temporário), `make eval-offline` (replay) e `make mutation-check`.
+Em 26/12/2026, no commit `20f2d2f`, `make test` teve 3698 testes aprovados e 9 pulados. Testes de software aprovados não aprovam a IA. Com Docker, `make ci` reúne `make test`, `make test-db` (PostgreSQL temporário), `make eval-offline` (replay) e `make mutation-check`.
 
 `make mutation-check` exige **100% de fidelidade, Hit@3 e cobertura de fonte** na execução de referência de B em desenvolvimento. Uma queda nessas métricas reprova o alvo e a CI. O teste altera a categoria do cenário A e a versão da seção 2.1 em cópias, confere a detecção das duas mudanças e verifica se a reversão reproduz a base. O [resultado agregado](evals/results/mutation-check/summary.json) vale para esse conjunto. Tanto o replay quanto `EVAL_LIVE=1 make eval-live` (Ollama) usam apenas o conjunto de desenvolvimento.
 
