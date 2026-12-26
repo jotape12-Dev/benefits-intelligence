@@ -243,10 +243,18 @@ async def diagnose(
     return result
 
 
-def out_of_scope(request_id: str) -> DiagnosisResponse:
+BALANCE_GUIDE = (
+    "Só explico o saldo do seu próprio benefício, que aparece em Minha carteira. "
+    "Se ele mudou, pergunte: por que meu saldo mudou?"
+)
+
+
+def out_of_scope(
+    request_id: str, message: str = "Posso ajudar a entender uma tentativa de compra."
+) -> DiagnosisResponse:
     return DiagnosisResponse(
         request_id=request_id,
         outcome=Outcome.OUT_OF_SCOPE,
         next_action=Action.NONE,
-        message="Posso ajudar a entender uma tentativa de compra.",
+        message=message,
     )

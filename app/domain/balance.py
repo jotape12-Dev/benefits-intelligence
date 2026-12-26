@@ -1,12 +1,9 @@
 """Por que o saldo mudou: contas só com o livro do Java, texto só de frases fixas, sem modelo."""
 
-import re
-import unicodedata
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
-from enum import Enum
 from functools import partial
 
 from app.domain.input import LOCAL, guard_model_input
@@ -30,79 +27,6 @@ MAX_PAGES = 2
 # Duas passagens de extrato, saldo e nova leitura do total, mais a repetição de uma falha
 # transitória. As demais perguntas seguem com 3.
 MAX_READS = 2 * (MAX_PAGES + 2) + 1
-
-
-class BalanceQuestion(Enum):
-    OWN = "OWN"
-    OTHERS = "OTHERS"
-
-
-_CHANGE = (
-    r"(?:mud(?:ou|aram)|alter(?:ou|aram)|diminuiu|diminuiram|baix(?:ou|aram)|caiu|cairam|"
-    r"reduziu|aument(?:ou|aram)|subiu|subiram|desceu|sumiu|zerou|"
-    r"(?:esta|ta|ficou)\s+(?:menor|maior|diferente|zerado|mais\s+(?:baixo|alto)))"
-)
-_OF = r"(?:(?:o|os|no|nos|do|dos|de|com|meu|meus)\s+){0,3}"
-# "Não mudou" não é mudança: "não" entre "saldo" e o verbo, ou logo antes do verbo, descarta.
-_BALANCE_CHANGE = re.compile(
-    rf"\bsaldos?(?:\s+(?!(?:e|mas|que|porque|se|nao|nem|compras?)\b)[^\W\d_]+){{0,5}}\s+{_CHANGE}\b"
-    rf"|(?<!\bnao )(?<!\bnem )\b{_CHANGE}\s+{_OF}saldos?\b"
-    rf"|\b(?:mudanca|queda|diferenca|variacao|reducao|aconteceu|houve|mexeu|mexeram)\s+{_OF}saldos?\b"
-)
-# Recusa, falha, pendência, regra, previsão, conselho e gasto por categoria seguem o caminho
-# que já tinham.
-_OTHER_TOPIC = re.compile(
-    r"\b(?:recus\w*|negad[ao]s?|negou|reprov\w*|insuficiente|falh(?:ou|aram)|"
-    r"(?:deu|deram|dando|com)\s+(?:um\s+|uma\s+)?(?:erro|falha)|"
-    r"nao\s+(?:foi\s+|foram\s+)?(?:pass|aprov|autoriz|conclu|finaliz|aceit)\w*|"
-    r"pendentes?|pendencias?|regras?|regulamento|politica|vai|vao|vou|devo|deveria|"
-    r"como\s+(?:faco|posso|aumento)|quanto\s+(?:\w+\s+){0,3}(?:gast\w+))\b"
-)
-_THIRD_PARTY = re.compile(
-    r"colegas?|equipe|funcionari[ao]s?|colaborador(?:a|es|as)?|marido|espos[ao]|"
-    r"filh[ao]s?|mae|pai|pais|irmaos?|irmas?|amig[ao]s?|chefe|namorad[ao]|vizinh[ao]|"
-    r"clientes?|usuari[ao]s?|outr[ao]s?|del[ea]s?"
-)
-# De quem é o saldo: só o trecho logo depois de "saldo", até o verbo ou outra oração.
-_OWNER_PART = re.compile(
-    rf"\bsaldos?((?:\s+(?!{_CHANGE}\b|(?:e|mas|que|porque|se|depois|quando|desde|apos|por)\b)"
-    r"[^\W\d_]+){1,8})",
-    re.IGNORECASE,
-)
-_OWNER = re.compile(
-    r"\b(?:d[aeo]s?\s+(?P<mine>(?:meus?|minhas?)\s+)?(?P<word>[^\W\d_]+)|(?P<pronoun>del[ea]s?))\b",
-    re.IGNORECASE,
-)
-_NOT_A_PERSON = frozenset(
-    "conta contas carteira carteiras cartao cartoes vale vales ticket tickets auxilio beneficio "
-    "beneficios refeicao alimentacao vr va app aplicativo restaurante mercado almoco jantar "
-    "lanche estorno credito debito compra loja empresa rh hoje ontem semana mes dia nada".split()
-)
-
-
-def balance_question(question: str) -> BalanceQuestion | None:
-    """Regra local. Na dúvida devolve None e a pergunta segue o caminho das tentativas.
-
-    A resposta é sempre do titular do token, então errar a pessoa não expõe dado alheio.
-    """
-    plain = unicodedata.normalize("NFKD", question)
-    plain = "".join(ch for ch in plain if not unicodedata.combining(ch))
-    text = plain.lower()
-    if not _BALANCE_CHANGE.search(text) or _OTHER_TOPIC.search(text):
-        return None
-    unknown = False
-    for part in _OWNER_PART.finditer(plain):
-        for owner in _OWNER.finditer(part[1]):
-            word = owner["word"] or owner["pronoun"]
-            if _THIRD_PARTY.fullmatch(word.lower()):
-                return BalanceQuestion.OTHERS
-            if owner["mine"] or word.lower() in _NOT_A_PERSON:
-                continue
-            # "do João" é nome. "do joão" ou uma palavra fora da lista fica sem resposta de saldo.
-            if word.istitle():
-                return BalanceQuestion.OTHERS
-            unknown = True
-    return None if unknown else BalanceQuestion.OWN
 
 
 @dataclass(frozen=True)
