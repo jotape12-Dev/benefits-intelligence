@@ -243,9 +243,9 @@ async def diagnose(
     return result
 
 
-OWN_BALANCE_SCREEN = (
-    "O saldo atual aparece em Minha carteira. "
-    "Aqui posso explicar por que ele mudou ou o que houve com uma compra."
+BALANCE_GUIDE = (
+    "Só explico o saldo do seu próprio benefício, que aparece em Minha carteira. "
+    "Se ele mudou, pergunte: por que meu saldo mudou?"
 )
 
 

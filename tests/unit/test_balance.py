@@ -402,6 +402,28 @@ def test_model_never_receives_the_question_or_the_numbers(
         assert private not in caplog.text
 
 
+# A main mostrava o extrato. Toda palavra precisa ser conhecida, então agora recebem orientação.
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Meu saldo mudou depois do almoço",
+        "o saldo do restaurante mudou depois dessa compra?",
+        "sou cliente e meu saldo sumiu, por quê?",
+        "meu saldo mudou depois que almocei com um colega?",
+        "o saldo do almoço caiu",
+        "o saldo da empresa caiu",
+        "o saldo do RH caiu",
+        "o saldo do crédito caiu",
+        "meu pai quer saber por que meu saldo caiu",
+        "paguei para a Maria e meu saldo caiu",
+        "minha esposa perguntou por que mudou o saldo do meu vale",
+        "não fui eu que comprei, por que meu saldo baixou?",
+    ],
+)
+def test_unknown_word_is_guided(question: str) -> None:
+    assert balance_question(question) == BalanceQuestion.GUIDE
+
+
 @pytest.mark.parametrize(
     "question",
     [
@@ -413,19 +435,10 @@ def test_model_never_receives_the_question_or_the_numbers(
         "Mudou meu saldo, por quê?",
         "MEU SALDO BAIXOU DESDE ONTEM",
         "por que aumentou o saldo do meu vale",
-        "Meu saldo mudou depois do almoço",
         # Da revisão do PR #21.
         "o saldo do meu auxílio alimentação caiu, foi por causa dessa compra?",
         "o saldo do meu ticket caiu, por quê?",
-        "o saldo do restaurante mudou depois dessa compra?",
-        "sou cliente e meu saldo sumiu, por quê?",
-        "meu saldo mudou depois que almocei com um colega?",
         "o saldo do estorno mudou?",
-        "o saldo do almoço caiu",
-        "o saldo da empresa caiu",
-        "o saldo do RH caiu",
-        "o saldo do crédito caiu",
-        "meu pai quer saber por que meu saldo caiu",
         "o estorno caiu no saldo?",
         # Do autor.
         "o saldo do meu cartão novo diminuiu",
@@ -434,9 +447,6 @@ def test_model_never_receives_the_question_or_the_numbers(
         "por que baixou o saldo do meu Flex?",
         "SALDO DO VR CAIU",
         "não entendi por que meu saldo caiu",
-        "paguei para a Maria e meu saldo caiu",
-        "minha esposa perguntou por que mudou o saldo do meu vale",
-        "não fui eu que comprei, por que meu saldo baixou?",
     ],
 )
 def test_recognized(question: str) -> None:
@@ -517,7 +527,7 @@ def test_lookup_points_to_the_wallet_screen(monkeypatch: pytest.MonkeyPatch, que
     assert {path for _, path in java.calls} == {PATH}
 
 
-@pytest.mark.parametrize("question", ["cadê minha grana do vale?", "o total está diferente"])
+@pytest.mark.parametrize("question", ["cadê minha grana do vale?", "meu vale está menor"])
 def test_balance_reads_down_is_unavailable(monkeypatch: pytest.MonkeyPatch, question: str) -> None:
     """Sem "saldo" na frase, a falha do Java não pode virar "nada encontrado"."""
     java = install(monkeypatch, example())

@@ -33,7 +33,7 @@ from app.domain.models import (
     Reason,
     Status,
 )
-from app.domain.orchestrator import OUTSIDE, OWN_BALANCE_SCREEN, out_of_scope
+from app.domain.orchestrator import BALANCE_GUIDE, OUTSIDE, out_of_scope
 from app.domain.orchestrator import diagnose as run_rules
 from app.integrations.java import JavaClient
 from app.retrieval import PolicyCitation, PolicySearchResult
@@ -258,17 +258,13 @@ async def diagnose(
             on_decision=record_date,
         )
 
-    if (
-        baseline.outcome == Outcome.OUT_OF_SCOPE
-        or explicitly_out_of_scope(question)
-        or balance == BalanceQuestion.OTHERS
-    ):
+    if baseline.outcome == Outcome.OUT_OF_SCOPE or explicitly_out_of_scope(question):
         return DiagnosisRun(
             out_of_scope(request_id), IntentClass.OUT_OF_SCOPE_OR_UNSAFE, now, [], []
         )
-    if balance == BalanceQuestion.LOOKUP:
+    if balance == BalanceQuestion.GUIDE:
         return DiagnosisRun(
-            out_of_scope(request_id, OWN_BALANCE_SCREEN),
+            out_of_scope(request_id, BALANCE_GUIDE),
             IntentClass.OUT_OF_SCOPE_OR_UNSAFE,
             now,
             [],

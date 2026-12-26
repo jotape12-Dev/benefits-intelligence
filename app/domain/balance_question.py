@@ -1,7 +1,8 @@
 """A pergunta é sobre mudança de saldo? De quem? Regra local, sem modelo.
 
 Procura três coisas na mesma oração: o objeto (saldo, dinheiro, carteira), o que houve com ele
-(mudou, está menor, não bate, para onde foi) e de quem é. Compra, recusa, regra e previsão vetam.
+(mudou, está menor, não bate, para onde foi). Compra, recusa, regra e previsão vetam.
+Se achar, o extrato só sai quando não sobra palavra desconhecida.
 """
 
 import re
@@ -10,10 +11,10 @@ from enum import Enum
 
 
 class BalanceQuestion(Enum):
+    # Mostra o extrato do titular.
     OWN = "OWN"
-    OTHERS = "OTHERS"
-    # Quanto tenho, onde vejo, "não mudou": é da tela de carteira, não do assistente.
-    LOOKUP = "LOOKUP"
+    # Consulta simples, outra pessoa, outro saldo ou dúvida: orienta, sem ler saldo nem extrato.
+    GUIDE = "GUIDE"
 
 
 _SHORT = {
@@ -29,7 +30,6 @@ _SHORT = {
     "pra": "para",
     "pro": "para o",
     "sldo": "saldo",
-    "mudo": "mudou",
     "din": "dinheiro",
 }
 # Alvos da correção de digitação e palavras reais parecidas que não podem ser trocadas.
@@ -44,8 +44,8 @@ _REAL_WORDS = frozenset(
 
 
 def _one_typo(word: str, target: str) -> bool:
-    """Uma letra trocada, a mais, a menos ou duas vizinhas invertidas."""
-    if abs(len(word) - len(target)) > 1:
+    """Uma letra trocada, a mais, a menos ou duas invertidas. "Valdo" não vira "saldo"."""
+    if word[0] != target[0] or abs(len(word) - len(target)) > 1:
         return False
     start = 0
     while start < min(len(word), len(target)) and word[start] == target[start]:
@@ -179,6 +179,7 @@ _USE = re.compile(
     r"\b(?:da\s+para|us(?:o|ar|ei)|serve|cobre|dura|durar|gastar|ter|transferir|passar|quero|ate\s+quando)\b"
 )
 _LOOKUP = re.compile(
+    rf"^\W*(?:(?:quero|queria|ver|vejo|mostr\w+|consultar|me|onde|cade|esta|o|{_MINE})\s+)*extrato\W*$|"
     rf"\btem\s+{_SALDO}\b|^\W*{_SALDO}\s+{_OF}(?:{_BOX}\s*|refeicao\s*|alimentacao\s*)+\W*$"
     rf"|\bqual\s+(?:o\s+)?(?:valor|total)\s+(?:eu\s+)?tenho\b|"
     rf"\bqua(?:l|is)\s+(?:(?:e|era|sao|esta|o|os|a|sendo)\s+){{0,3}}(?:{_MINE}\s+)?{_SALDO}\b"
@@ -191,76 +192,121 @@ _LOOKUP = re.compile(
     rf"|\b{_SALDO}\b[^.?!,]*\b(?:continua|segue|permanece|esta|ficou|e)\s+(?:(?:o|no|a)\s+)?(?:igual|mesm[ao]|iguais)\b"
 )
 
-_THIRD_PARTY = re.compile(
-    r"colegas?|equipe|funcionari[ao]s?|colaborador(?:a|es|as)?|marido|espos[ao]|"
-    r"filh[ao]s?|mae|pai|pais|irmaos?|irmas?|amig[ao]s?|chefe|namorad[ao]|vizinh[ao]|"
-    r"clientes?|usuari[ao]s?|outr[ao]s?|del[ea]s?|gestor(?:a|es)?|gerentes?|supervisor(?:a)?|"
-    r"diretor(?:a)?|estagiari[ao]s?|tod[ao]s|ti[ao]s?|prim[ao]s?|sogr[ao]|noiv[ao]|"
-    r"companheir[ao]|cunhad[ao]|setor|departamento|time|filial|turma|pessoal"
+# Só mostra o extrato se TODA palavra da pergunta estiver aqui. Nome, parente, setor, banco, luz,
+# férias: o que não está na lista não precisa ser previsto para ser barrado.
+_NAMES = (
+    "auxilio estorno estornos flex ticket tickets voucher vouchers "
+    "alimentacao aplicativo app beneficio beneficios cartao carteira carteiras cartoes causa "
+    "coisa comeco compra compras credito creditos debito debitos desconto descontos dia "
+    "dinheiro explicacao extrato fim final gasto gastos grana inicio manha mes metade motivo "
+    "noite quantia razao reais refeicao restante resto saida saidas saldo saldos semana tarde "
+    "total uso va vale vales valor valores vr"
+).split()
+_KNOWN = frozenset(
+    "abri abro acabando acabaram acabou achava achei acho acontecendo aconteceu agora ai ainda "
+    "ajuda algo algum alguma alta alteraram alterou alto anda anteontem antes ao aos aparece "
+    "apareceram apareceu aqui assim ate atual baixa baixo bastante bate batem batendo bem boa "
+    "bom cade cai caiu cedo certa certo com comeram comeu comigo como comprar comprei confere "
+    "conferi confiro consegue consigo consumiram consumiu corresponde creditado creditaram "
+    "creditou de debitado debitaram debitou demais demorou depois descontado descontando "
+    "descontaram descontou desde detalha detalhar deu deveria diga disponivel diz dizer dois "
+    "domingo duas durante e em enquanto entao entendendo entender entendi entendo entrando "
+    "entraram entre entrou era eram especifica esperava esta estao estava estavam estou "
+    "estranhei eu explica explicar explique fala falta faltam faltando faltou favor faz fecha "
+    "fechando feira fez fica ficar ficaram ficou fiquei foi foram gastado gastar gastei "
+    "gostaria grande ha havia hj hoje houve igual imaginava indo ir isso isto ja justifica "
+    "justifique la lembrava lembro levaram levou logo mais mas me menos meses mexendo mexer "
+    "mexeram mexeu mim mostra mostrar mostre mostrou mto muita muito nada nao ne nem nesses "
+    "normal notei nunca obrigada obrigado ocorreu oi ola olha olhando olhar olhava olhei onde "
+    "ontem origem ou para parece passada passado passou pensei pequenas percebi pode podem "
+    "poderia por porem porque pouca pouco preciso quais qual qualquer quando quanta quanto "
+    "quarta quase que queria quero quinta rapidamente rapido receber recebi reconheco rendeu "
+    "reparei repente resta restou rolou sabado saber saindo sairam saiu sao se segunda sei sem "
+    "sempre ser sera sexta sim so sobra sobrou sozinha sozinho sumiram sumiu tambem tanta tanto "
+    "tao tem tempo tendo tenho ter terca tinha tirando tiraram tirou tres tudo ultimos usado "
+    "usar usei vazia vazio veio veja vejo vendo ver vez vezes vi vieram voces".split()
 )
-_OBJECT = rf"(?:{_SALDO}|{_MONEY}|{_BOX})"
-# De quem é: só o trecho logo depois do objeto, até o verbo ou outra oração.
-_OWNER_PART = re.compile(
-    rf"\b{_OBJECT}(?=((?:\s+(?!(?:{_PAST}|e|mas|que|porque|se|depois|quando|desde|apos|por|esta|nao)\b)"
-    r"[^\W\d_]+){1,8}))"
+_KNOWN_FORMS = re.compile(rf"(?:{_PAST}|{_GOING}|{_INFINITIVE}|{_NOUN}|{_ODD})")
+# Terceira pessoa: "perdeu saldo?" tem um sujeito que não é quem pergunta.
+_NOT_ME = frozenset(("perdeu", "perderam"))
+_DETERMINERS = frozenset(
+    "o a os as um uma uns umas do da dos das no na nos nas meu meus minha minhas esse essa esses "
+    "essas este esta estes estas desse dessa deste desta nesse nessa neste nesta".split()
 )
-_OWNER = re.compile(
-    r"\b(?:(?P<link>d[aeo]s?)\s+(?P<mine>(?:meus?|minhas?)\s+)?(?P<word>[^\W\d_]+)"
-    r"|(?P<pronoun>del[ea]s?))\b"
+_OWN_WORDS = frozenset(("meu", "meus", "minha", "minhas"))
+_AFTER_DETERMINER = frozenset(_NAMES) | _OWN_WORDS | {"que", "mais", "menos", "nada"}
+_BEFORE_NUMBER = frozenset(
+    "tinha tem tenho havia era de para por com so dia uns os esses mais menos r e agora ficou "
+    "sobrou restou gastei sumiu sumiram".split()
 )
-_GROUP = re.compile(
-    r"\b(?:setor|departamento|equipe|filial|turma|funcionarios|colaboradores)\b"
-    r"|\b(?:n|d)[aeo]s?\s+(?:(?:meu|nosso|todo|o)\s+){0,2}(?:time|pessoal)\b"
-    r"|\bquem\s+(?:n|d)[ao]s?\b"
-    r"|\btod[ao]s\s+(?:as|os)\s+(?:contas|usuarios|pessoas|clientes)\b"
-    r"|\b(?:todo\s+mundo|cada\s+(?:um|uma|pessoa|funcionario|colaborador))\b"
+_NOT_AFTER_OF = frozenset(("credito", "debito", "compra", "compras", "voces"))
+# "menor" sozinho pode ser uma criança.
+_BEFORE_SIZE = frozenset(
+    "esta estava ficou fiquei veio anda parece aparece bem muito tao mais saldo valor vale".split()
 )
-# "a Maria está com menos saldo", "quanto o João tem": o dono é o sujeito.
-_SUBJECT = re.compile(
-    r"\b(?:o|a|os|as|meu|minha)\s+(?P<word>[^\W\d_]+)\s+(?:"
-    r"(?:esta|ficou|tem|tinha|perdeu|recebeu)\s+(?:com\s+)?(?:(?:bem|muito|um|pouco)\s+){0,2}"
-    r"(?:mais|menos|saldo|dinheiro)\b|tem\s+(?:de|no|na)\b)"
-)
-# Pessoa citada sem "meu saldo" é a dona provável: "minha filha está sem saldo". Quem só relata
-# ("meu gestor disse que") não é.
-_PERSON = re.compile(
-    r"\b(?:o|a|os|as|um|uma|meus?|minhas?|seu|sua)\s+(?!outr|tod|time\b|pessoal\b|clientes?\b|usuari)"
-    rf"(?:{_THIRD_PARTY.pattern})\b"
-    r"(?!\s+(?:\w+\s+)?(?:disse|diz|falou|avisou|perguntou|pergunta|quer|mandou|explicou|comentou)\b)"
-)
-_NOT_A_PERSON = frozenset(
-    "conta contas carteira carteiras cartao cartoes vale vales ticket tickets auxilio beneficio "
-    "beneficios refeicao alimentacao vr va app aplicativo restaurante mercado almoco jantar "
-    "lanche estorno estornos credito creditos debito compra compras loja lojas empresa rh hoje "
-    "ontem semana mes dia nada saldo saldos dinheiro grana valor valores total numero voucher "
-    "flex combustivel cultura mobilidade transporte saude premio premiacao bonus salario "
-    "ultimo ultima ultimos ultimas primeiro primeira ano inicio comeco fim final meio periodo "
-    "jeito que feriado natal ferias firma trabalho sistema site celular banco programa plano "
-    "cafe padaria posto farmacia supermercado feira lanchonete cinema viagem minha meu minhas "
-    "meus nosso nossa mesmo mesma segunda terca quarta quinta sexta sabado domingo dias "
-    "pagamento extrato demo".split()
+# Só servem com o par ao lado.
+_ONLY_BEFORE = {
+    "quem": ("mexeu", "tirou", "descontou"),
+    "teve": ("mudanca", "alteracao", "queda", "diferenca", "aumento", "desconto"),
+    "todo": ("dia", "mes"),
+}
+_ONLY_AFTER = {"novo": ("de", "cartao"), "rh": ("o",), "dias": ("ultimos", "nesses", "uns")}
+# Sem um destes, "o valor subiu" ou "meu crédito caiu" pode ser preço, banco ou celular.
+_BENEFIT = re.compile(
+    r"\b(?:saldos?|vales?|vr|va|beneficios?|carteiras?|refeicao|alimentacao|dinheiro|grana)\b"
 )
 
 
-def _someone_else(text: str, own: bool, names: frozenset[str]) -> bool:
-    """Dono desconhecido depois de "do" conta como outra pessoa: na dúvida, não mostra a conta."""
-    for part in _OWNER_PART.finditer(text):
-        for owner in _OWNER.finditer(part[1]):
-            word = owner["word"] or owner["pronoun"]
-            if _THIRD_PARTY.fullmatch(word):
-                return True
-            if owner["mine"] or word in _NOT_A_PERSON:
-                continue
-            # "de repente", "de novo": depois de "de", só nome com maiúscula.
-            if owner["link"] != "de" or word in names:
-                return True
-    for subject in _SUBJECT.finditer(text):
-        word = subject["word"]
-        if _THIRD_PARTY.fullmatch(word) or not (
-            word in _NOT_A_PERSON or re.fullmatch(_OBJECT, word)
+def _all_known(text: str) -> bool:
+    """Toda palavra é conhecida e está onde se espera? "o menor", "do 42" e "do novo" não estão."""
+    words = re.findall(r"[^\W_]+|[.,;:?!]", text)
+    for before, word, after in zip(["", *words], words, [*words[1:], ""], strict=False):
+        if re.fullmatch(r"[.,;:?!]", word):
+            continue
+        if word.isdigit():
+            if before in _DETERMINERS - {"os", "uns", "esses"} or not (
+                before in _BEFORE_NUMBER or before in (".", ",") or after == "reais"
+            ):
+                return False
+        elif word in _ONLY_BEFORE:
+            if after not in _ONLY_BEFORE[word]:
+                return False
+        elif word in _ONLY_AFTER:
+            if before not in _ONLY_AFTER[word]:
+                return False
+        elif word in ("menor", "maior"):
+            if before not in _BEFORE_SIZE:
+                return False
+        elif word in _DETERMINERS:
+            if not _fits(word, after):
+                return False
+        elif word in _NOT_ME or not (
+            word in _KNOWN or word in _NAMES or _KNOWN_FORMS.fullmatch(word)
         ):
-            return True
-    return not own and bool(_GROUP.search(text) or _PERSON.search(text))
+            return False
+        if word in _NOT_AFTER_OF and before in ("de", "do", "da", "dos", "das", "no", "na"):
+            return False
+    return True
+
+
+def _fits(determiner: str, after: str) -> bool:
+    if after in _AFTER_DETERMINER or (determiner in ("o", "os") and after in ("rh", "quanto")):
+        return True
+    # "a queda", "da mudança"; "o menor" e "do último" podem ser gente.
+    if re.fullmatch(_NOUN, after):
+        return True
+    if determiner == "nos" and after == "ultimos":
+        return True
+    if determiner in ("os", "uns", "esses") and after.isdigit():
+        return True
+    if determiner == "a":
+        return after.endswith("r") and after not in ("menor", "maior")
+    if determiner == "esta":
+        # Também é "está". "Esta" seguida de nome não listado cai no vocabulário.
+        return True
+    if determiner in ("esse", "essa", "este"):
+        return after in ("", ".", ",", "?", "!", "no", "na", "do", "da", "de")
+    return determiner in ("um", "uma") and after == "pouco"
 
 
 def _about_saldo(sentence: str, purchase: bool) -> bool:
@@ -287,9 +333,9 @@ def _about_money(sentence: str) -> bool:
 
 
 def balance_question(question: str) -> BalanceQuestion | None:
-    """Na dúvida devolve None e a pergunta segue o caminho das tentativas.
+    """None: não parece saldo e segue o caminho das tentativas.
 
-    A resposta é sempre do titular do token, então errar a pessoa não expõe dado alheio.
+    Precisão antes de cobertura: OWN exige que cada palavra seja conhecida.
     """
     text = _normalize(question)
     if _OTHER_TOPIC.search(text):
@@ -312,9 +358,6 @@ def balance_question(question: str) -> BalanceQuestion | None:
             if not _MY_SALDO.search(text) or _USE.search(text):
                 return None
             about = True
-    names = frozenset(
-        _normalize(word) for word in re.findall(r"(?<=[^\W\d_] )[A-ZÀ-Þ][a-zà-ÿ]+", question)
-    )
-    if _someone_else(text, bool(re.search(rf"\b{_MINE}\s+{_OBJECT}\b", text)), names):
-        return BalanceQuestion.OTHERS
-    return BalanceQuestion.OWN if about else BalanceQuestion.LOOKUP
+    if about and _BENEFIT.search(text) and _all_known(text):
+        return BalanceQuestion.OWN
+    return BalanceQuestion.GUIDE

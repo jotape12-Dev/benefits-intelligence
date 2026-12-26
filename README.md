@@ -83,7 +83,7 @@ Sem escolher uma compra, o colaborador pode perguntar “Por que meu saldo mudou
 
 **Depois do test-v8.** A regra de reconhecimento foi reescrita, orientada pelos casos já gastos. **Isso não é melhora comprovada:** só um conjunto novo pode mostrar. [Como funciona, medidas e o que ainda passa](docs/reconhecimento-saldo.md).
 
-**Limites.** O reconhecimento é por regra local e não cobre toda redação. “Esperava mais saldo”, por exemplo, segue o caminho das tentativas de compra. Perguntas que falam de recusa, falha ou pendência também. Consulta simples (“qual é o meu saldo?”, “meu saldo não mudou”) recebe a indicação de Minha carteira. O período é sempre o de 7 dias, mesmo que a pergunta cite outro. O extrato não diz por que o RH creditou. Saldo de outra pessoa é recusado, inclusive com nome em minúscula. Em todos os casos só são lidos dados do titular. Gasto por categoria, previsão, conselho e ações continuam fora.
+**Limites.** O extrato só aparece quando todas as palavras da pergunta são conhecidas pela regra. Nome, parente, setor, banco ou qualquer termo novo leva à orientação: “Só explico o saldo do seu próprio benefício… pergunte: por que meu saldo mudou?”. Isso reduz o risco de responder sobre a pessoa ou o assunto errado, mas não o elimina, e faz perguntas legítimas e longas receberem a orientação em vez da resposta. Pergunta que a regra nem percebe ser de saldo segue o caminho das tentativas de compra e pode ouvir que nada foi encontrado. O período é sempre o de 7 dias, mesmo que a pergunta cite outro. O extrato não diz por que o RH creditou. Só são lidos dados do titular do token. Gasto por categoria, previsão, conselho e ações continuam fora.
 
 ## Compra pendente ou estornada
 
