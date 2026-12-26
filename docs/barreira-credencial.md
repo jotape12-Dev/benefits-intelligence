@@ -17,6 +17,7 @@ A mesma barreira vale para o texto do **relato de problema do app** (`app_report
 - Palavra seguida de número por extenso: "senha barco setenta e sete".
 - Dígitos ditados sem espaço ("tresoitoum"), menos de três com anúncio, ou menos de quatro sem anúncio.
 - Lista de algarismos longe do anúncio, ou junto de palavra que conta coisas ("dias", "compras", "paguei", "vezes"). Sem essas palavras, a lista de quatro ou mais dígitos isolados vai mascarada.
+- Código de 3 dígitos do cartão dito por outro nome: "o código de trás do cartão é 456", "o número atrás do cartão: 456". `cvv`, `cvc`, "código de segurança" e "código do cartão" são barrados.
 - Dois blocos com cara de preço: "o código é 49,21".
 - Descrição em prosa: "começa com nove e termina com quatro".
 - Tokens só de letras separados por ponto ("token abc.def.ghi").
@@ -27,6 +28,7 @@ Letras trocadas ou espaçadas no anúncio ("s3nha", "s e n h a") escapam da barr
 ## Recusas indevidas conhecidas
 
 - "o app pede pin: isso é normal?" e "a senha é boa" recebem 422, como antes.
+- Afirmação curta sobre senha, PIN, token ou CVV pode receber 422, porque a última palavra é lida como o segredo: "o pin do cartão é opcional", "o token do app é gratuito", "o cvv é sigiloso". A lista de adjetivos aceitos é curta. Com "?" no fim, passam. Vale também para o relato do app.
 - "o código que aparece na tela é 4021, é erro?" recebe 422: não há como separar um código de erro de um código de confirmação sem o nome.
 - Seis ou mais dígitos seguidos, sem vírgula, recebem 422 mesmo sem anúncio, agora também por extenso.
 - "código" com quatro ou mais dígitos ditados na mesma pergunta recebe 422, salvo código de loja, erro, produto e semelhantes. Com três, só se vierem sem vírgula ou logo depois do anúncio.
