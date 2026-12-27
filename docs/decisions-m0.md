@@ -135,3 +135,13 @@ O M4 fica encerrado com o resultado do test-v6, sem nova rodada: **não aprovado
 **Contrato:** `outcome` e `nextAction` não ganham valores. Entra um tipo de evidência, `STATEMENT`. O app iOS em `979ee6f` o decodifica como fonte não reconhecida e mostra o texto da mensagem.
 
 **Modelo:** a pergunta é reconhecida por regra e respondida antes de criar o cliente do modelo, em qualquer modo. A classe não entrou nas intenções do classificador. Na execução de variantes ela aparece como `CHECK_PURCHASE_STATUS`; um test-v8 precisaria de rótulo próprio.
+
+## D29 (dono do produto, 27/12/2026; registrado pela Prisma) — o produto mantém a regra no reconhecimento de saldo
+
+**Contexto:** numa medição cega de 26/12/2026, combinar a regra com um modelo local aumentou o extrato nas perguntas sobre o próprio saldo de 18 para 49 em 80, mas entregou extrato em 7 perguntas sobre outra pessoa ou saldo fora do benefício, contra 0 da regra. O critério registrado antes não foi atendido (G1 e G2).
+
+**Aprovação:** em 27/12/2026, à pergunta “publicar a comparação mantendo a regra no produto?”, o dono respondeu “pode publicar” (confirmado pelo CTO).
+
+**Escolha:** manter a regra no produto. O ramo `exp/saldo-por-modelo` (`1942f305`) fica como experimento não mesclado. A comparação é publicada em [experimento-saldo-modelo.md](experimento-saldo-modelo.md).
+
+**Custo aceito:** a maioria das perguntas legítimas do conjunto ficou sem extrato. Reabrir a escolha exige conjunto novo e critério registrado antes. Isto não é um v9 e não muda o veredito do test-v8.

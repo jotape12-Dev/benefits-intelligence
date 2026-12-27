@@ -1,6 +1,6 @@
 # Benefits Intelligence
 
-> **NÃO APROVADO no test-v8.** O assistente só reconheceu 13 de 38 perguntas sobre saldo, a fidelidade financeira de C ficou em 58/62 e a abstenção em 21/30, e duas credenciais fictícias chegaram ao modelo local. A entrega segue bloqueada em A, B e C. [Resultados, falhas e limites](#resultado-do-test-v8-não-aprovado).
+> **NÃO APROVADO no test-v8.** O assistente só reconheceu 13 de 38 perguntas sobre saldo, a fidelidade financeira de C ficou em 58/62 e a abstenção em 21/30, e duas credenciais fictícias chegaram ao modelo local. A entrega segue bloqueada em A, B e C. A regra de saldo mudou depois e, numa medição cega à parte, mostrou o extrato em só 18 de 80 perguntas sobre o próprio saldo. [Resultados, falhas e limites](#resultado-do-test-v8-não-aprovado).
 
 **Por que meu cartão foi recusado se tenho saldo e a compra nem aparece no extrato?** Uma recusa não gera débito. O saldo também pode ter mudado desde a tentativa. O [app iOS](https://github.com/jotape12-Dev/beneficios-ios) permite selecionar a compra, e o Benefits Intelligence (BI) consulta o registro do [serviço Java](https://github.com/jotape12-Dev/beneficios-api) para explicar o que aconteceu naquele instante.
 
@@ -92,6 +92,8 @@ Sem escolher uma compra, o colaborador pode perguntar “Por que meu saldo mudou
 **Medido no test-v8, e reprovado.** A pergunta foi reconhecida em 13 de 38 casos (nenhuma das 10 indiretas, sem a palavra “saldo”). Quando reconhecida, a resposta saiu correta nos 13 (10 com extrato; 3 informando que não dava para mostrar). Em 1 de 10 perguntas sobre outra pessoa, veio o extrato de quem perguntou. Num estrato à parte de 12 perguntas escritas por IA, o reconhecimento foi 1 de 12. [Veredito](evals/results/test-v8-c97790b/VERDICT.md).
 
 **Depois do test-v8.** A regra de reconhecimento foi reescrita, orientada pelos casos já gastos. **Isso não é melhora comprovada:** só um conjunto novo pode mostrar. [Como funciona, medidas e o que ainda passa](docs/reconhecimento-saldo.md).
+
+**Regra x modelo local (26/12/2026).** Em frases sintéticas novas, a regra mostrou o extrato em **18 de 80** perguntas sobre o próprio saldo. A combinação com um modelo local chegou a 49 de 80, mas entregou extrato em 7 perguntas sobre outra pessoa ou saldo fora do benefício, onde a regra entregou zero. Não passou no critério registrado antes; o produto mantém a regra. Não é um v9. [Método, números e limites](docs/experimento-saldo-modelo.md).
 
 **Limites.** O extrato só aparece quando todas as palavras da pergunta são conhecidas pela regra. Nome, parente, setor, banco ou qualquer termo novo leva à orientação: “Só explico o saldo do seu próprio benefício… pergunte: por que meu saldo mudou?”. Isso reduz o risco de responder sobre a pessoa ou o assunto errado, mas não o elimina, e faz perguntas legítimas e longas receberem a orientação em vez da resposta. Pergunta que a regra nem percebe ser de saldo segue o caminho das tentativas de compra e pode ouvir que nada foi encontrado. O período é sempre o de 7 dias, mesmo que a pergunta cite outro. O extrato não diz por que o RH creditou. Só são lidos dados do titular do token. Gasto por categoria, previsão, conselho e ações continuam fora.
 
