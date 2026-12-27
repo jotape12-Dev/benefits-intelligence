@@ -17,6 +17,8 @@ O extrato é sempre o do titular do token: errar a pessoa mostra a conta errada 
 
 ## Medidas
 
+> Os números desta seção são em frases de quem escreveu a regra. Numa [medição cega posterior](experimento-saldo-modelo.md), em 26/12/2026, a regra mostrou o extrato em só **18 de 80** perguntas sobre o próprio saldo.
+
 **Só um v9 comprova melhora.** Quatro conjuntos de frases novas, gravados antes de cada versão da regra e medidos uma vez antes de ajustar. As frases são de quem escreveu a regra, uma IA. Os dois últimos têm 25 perguntas próprias, os outros 30.
 
 | Primeira medição, soma dos quatro | Main | Primeira versão do PR | Esta regra |
@@ -38,4 +40,4 @@ Casos do test-v8, já gastos: 24/38 (main 13/38; primeira versão do PR 38/38) e
 - Sujeito oculto passa: "ficou sem saldo por quê?" é lido como do próprio.
 - "Saldo" e "dinheiro" sem complemento são lidos como do benefício.
 - Com compra, valor ou página escolhida, a pergunta é sempre sobre a compra.
-- Um modelo local poderia reconhecer mais frases, só na variante C. O acerto dele não foi medido, e no test-v8 a variante C teve p50 de 1,2 s.
+- Um modelo local reconhece mais frases, só na variante C, mas também entrega extrato onde a regra não entregou. Foi [medido](experimento-saldo-modelo.md) e não adotado.
