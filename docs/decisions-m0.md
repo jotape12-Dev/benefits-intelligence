@@ -140,6 +140,8 @@ O M4 fica encerrado com o resultado do test-v6, sem nova rodada: **não aprovado
 
 **Contexto:** numa medição cega de 26/12/2026, combinar a regra com um modelo local aumentou o extrato nas perguntas sobre o próprio saldo de 18 para 49 em 80, mas entregou extrato em 7 perguntas sobre outra pessoa ou saldo fora do benefício, contra 0 da regra. O critério registrado antes não foi atendido (G1 e G2).
 
+**Aprovação:** em 27/12/2026, à pergunta “publicar a comparação mantendo a regra no produto?”, o dono respondeu “pode publicar” (confirmado pelo CTO).
+
 **Escolha:** manter a regra no produto. O ramo `exp/saldo-por-modelo` (`1942f305`) fica como experimento não mesclado. A comparação é publicada em [experimento-saldo-modelo.md](experimento-saldo-modelo.md).
 
 **Custo aceito:** a maioria das perguntas legítimas do conjunto ficou sem extrato. Reabrir a escolha exige conjunto novo e critério registrado antes. Isto não é um v9 e não muda o veredito do test-v8.

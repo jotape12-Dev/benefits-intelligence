@@ -56,6 +56,7 @@ A regra fica no produto ([D29](decisions-m0.md)). Aceitar o erro em troca da cob
 - Uma máquina, uma pergunta por vez, com outro projeto rodando nela.
 - Mede só a decisão de entregar extrato, não o texto da resposta nem o serviço completo. O prazo do modelo foi fixado em 6.500 ms e nenhuma chamada falhou, então a volta para a regra não foi exercitada.
 - Zero erro da regra nestas frases não prova ausência de erro. Intervalos de 95% (Wilson) do combinado: cobertura de 50% a 71% (regra, 15% a 33%); outra pessoa, 4% a 21%; fora do benefício, 3% a 22%.
+- Depois da medição, vimos que 2 das 210 frases são trecho de testes da regra que já estavam na `main`, e 1 é quase igual a uma frase do autor do candidato. Retirando as três, o veredito não muda (G1 e G2 continuam falhando).
 
 ## Código do experimento
 
